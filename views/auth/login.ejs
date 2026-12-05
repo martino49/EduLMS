@@ -61,25 +61,30 @@
                                     class="text-decoration-none">Sign up</a></p>
                         </div>
 
-                        <!-- Demo Accounts -->
-                        <div class="demo-accounts mt-4">
-                            <div class="card">
-                                <div class="card-body">
-                                    <h6 class="card-title">Demo Accounts</h6>
-                                    <div class="demo-account-list">
-                                        <div class="demo-account">
-                                            <strong>Admin:</strong> admin@edulms.com / admin123
-                                        </div>
-                                        <div class="demo-account">
-                                            <strong>Student:</strong> student@edulms.com / student123
-                                        </div>
-                                        <div class="demo-account">
-                                            <strong>Instructor:</strong> instructor@edulms.com / instructor123
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+<!-- Demo Accounts: development seed only; no passwords are printed on the page -->
+<% if (process.env.NODE_ENV !== 'production') { %>
+<div class="demo-accounts mt-4">
+<div class="card">
+<div class="card-body">
+<h6 class="card-title">Demo Accounts</h6>
+<div class="demo-account-list">
+<div class="demo-account">
+<strong>Admin:</strong> admin@edulms.com
+</div>
+<div class="demo-account">
+<strong>Student:</strong> student@edulms.com
+</div>
+<div class="demo-account">
+<strong>Instructor:</strong> instructor@edulms.com
+</div>
+<div class="demo-account text-muted small">
+  Seeded password: run <code>npm run seed</code> output / scripts/seed.js
+</div>
+</div>
+</div>
+</div>
+</div>
+<% } %>
     </div>
 </div>
 

@@ -1,0 +1,89 @@
+<div class="container-fluid">
+    <div class="mb-4">
+        <h4 class="mb-0">Attendance Reports</h4>
+        <p class="text-muted small mb-0">Students below 75% attendance are flagged for follow-up.</p>
+    </div>
+
+    <% if (courses && courses.length > 0) { %>
+    <form method="GET" action="/instructor/attendance/reports" class="row g-2 align-items-end mb-4">
+        <div class="col-md-4">
+            <label class="form-label">Course</label>
+            <select name="courseId" class="form-select" onchange="this.form.submit()">
+                <% courses.forEach(course => { %>
+                <option value="<%= course.id %>" <%= String(course.id) === String(selectedCourseId) ? 'selected' : '' %>>
+                    <%= course.course_code %> - <%= course.title %>
+                </option>
+                <% }); %>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">From</label>
+            <input type="date" name="from" value="<%= filters.from %>" class="form-control">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">To</label>
+            <input type="date" name="to" value="<%= filters.to %>" class="form-control">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Filter</button>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card shadow-sm"><div class="card-body"><div class="text-muted small">Records</div><h4 class="mb-0"><%= totals.total_sessions || 0 %></h4></div></div></div>
+        <div class="col-md-3"><div class="card shadow-sm"><div class="card-body"><div class="text-muted small">Present</div><h4 class="mb-0 text-success"><%= totals.present || 0 %></h4></div></div></div>
+        <div class="col-md-3"><div class="card shadow-sm"><div class="card-body"><div class="text-muted small">Late</div><h4 class="mb-0 text-warning"><%= totals.late || 0 %></h4></div></div></div>
+        <div class="col-md-3"><div class="card shadow-sm"><div class="card-body"><div class="text-muted small">Absent</div><h4 class="mb-0 text-danger"><%= totals.absent || 0 %></h4></div></div></div>
+    </div>
+
+    <% if (lowAttendance && lowAttendance.length > 0) { %>
+    <div class="alert alert-warning">
+        <strong><%= lowAttendance.length %></strong> student(s) are below the 75% attendance threshold.
+    </div>
+    <% } %>
+
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student</th>
+                        <th>Rate</th>
+                        <th>Sessions</th>
+                        <th>Present</th>
+                        <th>Absent</th>
+                        <th>Flag</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (summary && summary.length > 0) { %>
+                    <% summary.forEach(row => { %>
+                    <tr>
+                        <td><%= row.student_name %></td>
+                        <td><%= row.attendance_rate %>%</td>
+                        <td><%= row.total_sessions %></td>
+                        <td><%= row.present %></td>
+                        <td><%= row.absent %></td>
+                        <td>
+                            <% if (Number(row.attendance_rate) < 50) { %>
+                            <span class="badge bg-danger">Critical</span>
+                            <% } else if (Number(row.attendance_rate) < 75) { %>
+                            <span class="badge bg-warning text-dark">At risk</span>
+                            <% } else { %>
+                            <span class="badge bg-success">OK</span>
+                            <% } %>
+                        </td>
+                    </tr>
+                    <% }); %>
+                    <% } else { %>
+                    <tr><td colspan="6" class="text-muted text-center py-3">No data for this period.</td></tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <% } else { %>
+    <div class="alert alert-info">You have no courses yet.</div>
+    <% } %>
+</div>

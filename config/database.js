@@ -189,6 +189,7 @@ const createTables = async (connection) => {
       end_date DATE,
       duration INT DEFAULT 12,
       max_students INT DEFAULT 50,
+      current_students INT DEFAULT 0,
       academic_year VARCHAR(20),
       semester VARCHAR(10),
       syllabus TEXT,
@@ -251,6 +252,8 @@ const createTables = async (connection) => {
       description TEXT,
       due_date DATETIME,
       max_points INT DEFAULT 100,
+      instructions TEXT,
+      allowed_extensions VARCHAR(255) DEFAULT '.pdf,.doc,.docx,.txt',
       submission_type ENUM('text', 'file', 'both') DEFAULT 'both',
       file_path VARCHAR(255),
       status ENUM('draft', 'published', 'closed') DEFAULT 'draft',
@@ -432,6 +435,7 @@ const createTables = async (connection) => {
       content TEXT NOT NULL,
       type ENUM('general', 'academic', 'financial', 'urgent') DEFAULT 'general',
       audience ENUM('all', 'students', 'instructors', 'staff') DEFAULT 'all',
+      course_id INT NULL,
       created_by INT,
       is_active TINYINT(1) DEFAULT 1,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -448,6 +452,61 @@ const createTables = async (connection) => {
       setting_value TEXT,
       description TEXT,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Course Reviews table
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS course_reviews (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      course_id INT NOT NULL,
+      student_id INT NOT NULL,
+      rating INT NOT NULL,
+      comment TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+      FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE KEY uniq_course_student_review (course_id, student_id)
+    )
+  `);
+
+  // Course Progress table
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS course_progress (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      course_id INT NOT NULL,
+      student_id INT NOT NULL,
+      progress DECIMAL(5, 2) DEFAULT 0.00,
+      materials_viewed INT DEFAULT 0,
+      assignments_completed INT DEFAULT 0,
+      last_accessed DATETIME,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+      FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE KEY uniq_course_student_progress (course_id, student_id)
+    )
+  `);
+
+  // Attendance table
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS attendance (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      course_id INT NOT NULL,
+      student_id INT NOT NULL,
+      session_date DATE NOT NULL,
+      status ENUM('present', 'absent', 'late', 'excused') NOT NULL DEFAULT 'present',
+      remarks VARCHAR(255),
+      recorded_by INT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+      FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (recorded_by) REFERENCES users(id) ON DELETE SET NULL,
+      UNIQUE KEY uniq_attendance_session (course_id, student_id, session_date),
+      INDEX idx_attendance_course_date (course_id, session_date),
+      INDEX idx_attendance_student (student_id)
     )
   `);
 
@@ -571,6 +630,15 @@ const queryWithTimeout = async (sql, params = [], timeoutMs = 30000) => {
   }
 };
 
+// Primary query helper used by every model.
+// Returns rows for SELECT and the result packet (insertId, affectedRows) for
+// INSERT/UPDATE/DELETE -- mysql2's pool.query resolves to [rows, fields], so the
+// first element covers both cases.
+const query = async (sql, params = []) => {
+  const [rows] = await pool.query(sql, params);
+  return rows;
+};
+
 // Safe initialization tool
 const safeInitialize = async () => {
   try {
@@ -582,6 +650,7 @@ const safeInitialize = async () => {
 
 module.exports = {
   pool,
+  query,
   checkDatabaseHealth,
   initializeDatabase: safeInitialize,
   gracefulShutdown,

@@ -1,4 +1,9 @@
 const { pool: db } = require('../../../config/database');
+const Attendance = require('../../models/Attendance');
+const fs = require('fs');
+const path = require('path');
+
+const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
 
 // Add helpers for initials and data formatting
 const Helpers = {
@@ -23,6 +28,42 @@ const Helpers = {
   }
 };
 
+// Attendance: read-only view of the student's own record
+exports.getAttendance = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    const [records, summary, enrolled] = await Promise.all([
+      Attendance.getByStudent(studentId),
+      Attendance.getStudentSummary(studentId),
+      db.query(`
+        SELECT c.id, c.title, c.course_code
+        FROM enrollments e
+        JOIN courses c ON e.course_id = c.id
+        WHERE e.student_id = ? AND e.status = 'active'
+        ORDER BY c.title
+      `, [studentId])
+    ]);
+
+    const perCourse = {};
+    for (const course of enrolled) {
+      const rows = await Attendance.getStudentSummary(studentId, course.id);
+      perCourse[String(course.id)] = { course, summary: rows[0] || null };
+    }
+
+    res.render('student/attendance', {
+      title: 'My Attendance - EduLMS',
+      records,
+      summary: summary[0] || { total_sessions: 0, present: 0, late: 0, excused: 0, absent: 0, attendance_rate: 0 },
+      perCourse
+    });
+  } catch (error) {
+    console.error('Student attendance error:', error);
+    req.flash('error_msg', 'Error loading your attendance');
+    res.redirect('/student/dashboard');
+  }
+};
+
 exports.dashboard = async (req, res) => {
   try {
     const studentId = req.user.id;
@@ -39,16 +80,21 @@ exports.dashboard = async (req, res) => {
       [recentActivity],
       [upcomingDeadlines]
     ] = await Promise.all([
-      // 1. Get enrolled courses
+      // 1. Get enrolled courses with progress counts
       db.query(`
         SELECT c.*, u.name as instructor_name,
-               e.enrolled_at, e.status as enrollment_status
+               e.enrolled_at, e.status as enrollment_status,
+               (SELECT COUNT(*) FROM assignments a
+                 WHERE a.course_id = c.id AND a.status = 'published') AS total_assignments,
+               (SELECT COUNT(*) FROM submissions s
+                 JOIN assignments a2 ON s.assignment_id = a2.id
+                 WHERE a2.course_id = c.id AND s.student_id = ?) AS completed_assignments
         FROM courses c
         JOIN enrollments e ON c.id = e.course_id
         JOIN users u ON c.teacher_id = u.id
         WHERE e.student_id = ? AND e.status = 'active'
         ORDER BY c.title ASC
-      `, [studentId]),
+      `, [studentId, studentId]),
 
       // 2. Get recent activity
       db.query(`
@@ -124,15 +170,17 @@ exports.dashboard = async (req, res) => {
       dueDate: Helpers.formatDate(deadline.due_date)
     }));
 
-    // Calculate statistics
-    const completedCourses = enrolledCourses.filter(course =>
-      Helpers.calculateCourseProgress(course.id, studentId) === 100
-    ).length;
+    // Per-course progress from the counts the query already returned
+    const coursesWithProgress = enrolledCourses.map(course => ({
+      ...course,
+      progress: Helpers.calculateCourseProgress(course.completed_assignments, course.total_assignments)
+    }));
 
-    const averageProgress = enrolledCourses.length > 0
-      ? Math.round(enrolledCourses.reduce((sum, course) =>
-        sum + Helpers.calculateCourseProgress(course.id, studentId), 0) / enrolledCourses.length
-      )
+    // Calculate statistics
+    const completedCourses = coursesWithProgress.filter(course => course.progress === 100).length;
+
+    const averageProgress = coursesWithProgress.length > 0
+      ? Math.round(coursesWithProgress.reduce((sum, course) => sum + course.progress, 0) / coursesWithProgress.length)
       : 0;
 
     // Get certificates count (placeholder - implement based on your logic)
@@ -299,12 +347,105 @@ exports.getGrades = async (req, res) => {
 };
 
 // Keep your other methods...
+// Submit an assignment (multipart: text + optional file)
 exports.submitAssignment = async (req, res) => {
-  // Your existing submitAssignment method...
+  try {
+    const { assignmentId } = req.params;
+    const studentId = req.user.id;
+
+    const [assignmentRows] = await db.query(`
+      SELECT a.*, c.id as course_id
+      FROM assignments a
+      JOIN courses c ON a.course_id = c.id
+      WHERE a.id = ?
+    `, [assignmentId]);
+
+    if (!assignmentRows.length) {
+      req.flash('error_msg', 'Assignment not found');
+      return res.redirect('/student/assignments');
+    }
+    const assignment = assignmentRows[0];
+
+    const [enrolled] = await db.query(
+      "SELECT id FROM enrollments WHERE course_id = ? AND student_id = ? AND status = 'active'",
+      [assignment.course_id, studentId]
+    );
+    if (enrolled.length === 0) {
+      req.flash('error_msg', 'You are not enrolled in this course');
+      return res.redirect('/student/assignments');
+    }
+
+    if (assignment.status !== 'published') {
+      req.flash('error_msg', 'This assignment is not open for submissions');
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+
+    const isLate = assignment.due_date && new Date(assignment.due_date) < new Date();
+
+    const [existing] = await db.query(
+      'SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?',
+      [assignmentId, studentId]
+    );
+    if (existing.length > 0) {
+      req.flash('error_msg', 'You have already submitted this assignment');
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+
+    const submissionText = (req.body.submission_text || '').trim();
+    const needsFile = assignment.submission_type === 'file' || assignment.submission_type === 'both';
+    const file = req.file;
+
+    if (assignment.submission_type === 'text' && !submissionText) {
+      req.flash('error_msg', 'This assignment requires a written answer');
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+    if (needsFile && !file) {
+      req.flash('error_msg', 'This assignment requires a file upload');
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+    if (file && Number(file.size) > Number(assignment.max_file_size || 10 * 1024 * 1024)) {
+      await fs.promises.unlink(file.path).catch(() => {});
+      req.flash('error_msg', `File is larger than the ${Math.round((assignment.max_file_size || 10485760) / 1048576)}MB limit`);
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+
+    await db.query(`
+      INSERT INTO submissions (assignment_id, student_id, submission_text, file_path, file_name, file_size, status, is_late)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `, [
+      assignmentId,
+      studentId,
+      submissionText || null,
+      file ? path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/') : null,
+      file ? file.originalname : null,
+      file ? file.size : null,
+      isLate ? 'late' : 'submitted',
+      isLate ? 1 : 0
+    ]);
+
+    // notify the course instructor
+    await db.query(
+      'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [assignment.teacher_id, 'New submission', `${req.user.name} submitted ${assignment.title}`, 'info', assignmentId, 'assignment']
+    ).catch(() => {});
+
+    req.flash('success_msg', isLate ? 'Assignment submitted (late)' : 'Assignment submitted successfully');
+    res.redirect(`/student/assignments/${assignmentId}`);
+  } catch (error) {
+    console.error('Submit assignment error:', error);
+    req.flash('error_msg', 'Error submitting assignment');
+    res.redirect('/student/assignments');
+  }
 };
 
 exports.markNotificationAsRead = async (req, res) => {
-  // Your existing markNotificationAsRead method...
+  try {
+    await db.query('UPDATE notifications SET status = ? WHERE id = ? AND user_id = ?', ['read', req.params.notificationId, req.user.id]);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Mark notification read error:', error);
+    res.status(500).json({ success: false, message: 'Error updating notification' });
+  }
 };
 
 exports.showAvailableCourses = async (req, res) => {

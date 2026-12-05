@@ -22,55 +22,39 @@ const authController = {
     try {
       const { first_name, last_name, email, password, phone } = req.body;
 
-      console.log('🔍 Registration attempt:', {
-        first_name, last_name, email,
-        phone: phone || 'not provided',
-        password_length: password ? password.length : 0
-      });
-
       // Check if user already exists
-      console.log('🔎 Checking if user exists with email:', email);
       const existingUser = await User.findByEmail(email);
       if (existingUser) {
-        console.log('❌ User already exists with email:', email);
         req.flash('error_msg', 'Email is already registered');
-        req.flash('oldInput', req.body);
+        req.flash('oldInput', { ...req.body, password: undefined });
         return res.redirect('/auth/register');
       }
-      console.log('✅ Email is available');
 
       // Combine first_name and last_name into a single name field
       const name = `${first_name} ${last_name}`.trim();
-      console.log('👤 Combined name:', name);
 
-      // CHANGED: Don't hash password here - let User.create() handle it
-      console.log('🔐 Password will be hashed by User model...');
-
-      // Create user with PLAIN password - User.create() will hash it
+      // Create user with PLAIN password - User.create() handles hashing.
+      // role_id 2 is the student role (see config/database.js seed data);
+      // 3 is instructor, so a self-registered account must use 2.
       const userData = {
         name,
         email,
-        password: password, // Plain password - User.create() handles hashing
+        password: password,
         phone: phone || null,
-        role_id: 3, // Default to student role
+        role_id: 2, // student
         email_verified: true // Auto-verify for now
       };
 
-      console.log('📝 Creating user with data:', { ...userData, password: '[PLAIN - will be hashed by User model]' });
-
       // Create user - User.create() will handle password hashing internally
       const userId = await User.create(userData);
-      console.log('✅ User created successfully with ID:', userId);
-
-      console.log('🎉 Registration completed successfully!');
 
       req.flash('success_msg', 'Registration successful! You can now login.');
       res.redirect('/auth/login');
 
     } catch (error) {
-      console.error('💥 Registration error:', error);
+      console.error('Registration error:', error);
       req.flash('error_msg', error.message || 'Registration failed. Please try again.');
-      req.flash('oldInput', req.body);
+      req.flash('oldInput', { ...req.body, password: undefined });
       res.redirect('/auth/register');
     }
   },
@@ -94,33 +78,51 @@ const authController = {
         return res.redirect('/auth/login');
       }
 
-      req.logIn(user, (err) => {
-        if (err) {
-          console.error('❌ Login session error:', err);
+      // Rotate the session id on login (session fixation defence): regenerate FIRST,
+      // then establish the login inside the new session (regenerating after
+      // req.logIn would wipe the passport data).
+      req.session.regenerate((regenerateErr) => {
+        if (regenerateErr) {
+          console.error('❌ Session regeneration error:', regenerateErr);
           req.flash('error_msg', 'Login failed. Please try again.');
           return res.redirect('/auth/login');
         }
 
-        console.log('✅ User logged in successfully:', user.email);
-        console.log('👤 User role:', user.role_name);
+        req.logIn(user, (loginErr) => {
+          if (loginErr) {
+            console.error('❌ Login session error:', loginErr);
+            req.flash('error_msg', 'Login failed. Please try again.');
+            return res.redirect('/auth/login');
+          }
 
-        // Redirect based on role
-        const redirectPath = getRedirectPath(user.role_id);
-        req.flash('success_msg', `Welcome back, ${user.name || user.email}!`);
-        return res.redirect(redirectPath);
+          console.log('✅ User logged in successfully:', user.email);
+
+          // Redirect based on role
+          const redirectPath = getRedirectPath(user.role_id);
+          req.flash('success_msg', `Welcome back, ${user.name || user.email}!`);
+          return res.redirect(redirectPath);
+        });
       });
     })(req, res, next);
   },
 
   // Handle user logout
-  logout: (req, res) => {
+  logout: (req, res, next) => {
     req.logout((err) => {
       if (err) {
         console.error('Logout error:', err);
         return next(err);
       }
-      req.flash('success_msg', 'You have been logged out successfully.');
-      res.redirect('/auth/login');
+      // Rotate to a fresh session id: the old one (and its server row) dies,
+      // and the goodbye flash lives in the new empty session.
+      req.session.regenerate((regenerateErr) => {
+        if (regenerateErr) {
+          console.error('Session regenerate error:', regenerateErr);
+          return res.redirect('/auth/login');
+        }
+        req.flash('success_msg', 'You have been logged out successfully.');
+        res.redirect('/auth/login');
+      });
     });
   },
 
@@ -161,16 +163,18 @@ const authController = {
   }
 };
 
-// Helper function to determine redirect path based on role
+// Helper function to determine redirect path based on role.
+// Role ids follow config/database.js seed: 1=admin, 2=student, 3=instructor,
+// 4=finance_officer.
 function getRedirectPath(roleId) {
   switch (parseInt(roleId)) {
     case 1: // Admin
       return '/admin/dashboard';
-    case 2: // Instructor
-      return '/instructor/dashboard';
-    case 3: // Student
+    case 2: // Student
       return '/student/dashboard';
-    case 4: // Finance
+    case 3: // Instructor
+      return '/instructor/dashboard';
+    case 4: // Finance officer
       return '/finance/dashboard';
     default:
       return '/dashboard';

@@ -129,11 +129,39 @@ const validate = (req, res, next) => {
     });
 };
 
+// Validate a Kenyan phone number (2547XXXXXXXX / 07XXXXXXXX / +254...)
+const isValidPhone = (phone) => {
+    if (!phone) return false;
+    const cleaned = String(phone).replace(/[\s-]/g, '');
+    return /^(\+?254|0)?[17]\d{8}$/.test(cleaned);
+};
+
+// Normalize to the 254XXXXXXXXX format M-Pesa expects
+const formatPhone = (phone) => {
+    if (!phone) return null;
+    let cleaned = String(phone).replace(/\D/g, '');
+    if (cleaned.startsWith('0')) {
+        cleaned = '254' + cleaned.substring(1);
+    } else if (cleaned.startsWith('7') || cleaned.startsWith('1')) {
+        cleaned = '254' + cleaned;
+    }
+    return cleaned;
+};
+
+// Validate a positive monetary amount
+const isValidAmount = (amount) => {
+    const value = Number(amount);
+    return Number.isFinite(value) && value > 0 && value <= 1000000;
+};
+
 module.exports = {
     userValidationRules,
     loginValidationRules,
     courseValidationRules,
     assignmentValidationRules,
     paymentValidationRules,
-    validate
+    validate,
+    isValidPhone,
+    formatPhone,
+    isValidAmount
 };

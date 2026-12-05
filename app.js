@@ -144,9 +144,15 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Session configuration
+const SESSION_FALLBACK_SECRET = 'edu-lms-session-secret-key-2024';
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  console.error('❌ SESSION_SECRET must be set in production (cookies are signed with it).');
+  process.exit(1);
+}
+
 app.use(session({
   key: 'session_cookie_name',
-  secret: process.env.SESSION_SECRET || 'edu-lms-session-secret-key-2024',
+  secret: process.env.SESSION_SECRET || SESSION_FALLBACK_SECRET,
   store: sessionStore,
   resave: false,
   saveUninitialized: false,
@@ -283,7 +289,7 @@ app.use('/auth', require('./app/routes/auth'));
 app.use('/admin', ensureAuthenticated, requireRole(['admin']), require('./app/routes/admin'));
 app.use('/student', ensureAuthenticated, requireRole(['student']), require('./app/routes/student'));
 app.use('/instructor', ensureAuthenticated, requireRole(['instructor']), require('./app/routes/instructor'));
-app.use('/finance', ensureAuthenticated, requireRole(['finance']), require('./app/routes/finance'));
+app.use('/finance', ensureAuthenticated, requireRole(['admin', 'finance_officer']), require('./app/routes/finance'));
 
 // Academic routes
 app.use('/courses', ensureAuthenticated, require('./app/routes/courses'));

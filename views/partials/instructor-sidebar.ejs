@@ -69,6 +69,13 @@
                 <span class="section-label">Analytics</span>
                 <ul class="nav-list">
                     <li class="nav-item">
+                        <a class="nav-link <%= currentPage === 'attendance' ? 'active' : '' %>"
+                            href="/instructor/attendance/view">
+                            <span class="nav-icon-box"><i class="fas fa-user-check"></i></span>
+                            <span class="nav-link-text">Attendance</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link <%= currentPage === 'gradebook' ? 'active' : '' %>"
                             href="/instructor/gradebook">
                             <span class="nav-icon-box"><i class="fas fa-chart-network"></i></span>

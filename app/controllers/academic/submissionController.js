@@ -1,12 +1,18 @@
+const db = require('../../../config/database');
+const fs = require('fs');
+const path = require('path');
 const Submission = require('../../models/Submission');
 const Assignment = require('../../models/Assignment');
-const Enrollment = require('../../models/Enrollment');
+const Course = require('../../models/Course');
 const { validationResult } = require('express-validator');
-const { fileService } = require('../../services/fileService');
+const { ROLES } = require('../../../config/constants');
+const fileService = require('../../services/fileService');
+
+const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
 
 const submissionController = {
-  // Submit assignment
-  submitAssignment: async (req, res) => {
+// Submit assignment (student)
+submitAssignment: async (req, res) => {
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
@@ -18,7 +24,7 @@ const submissionController = {
       }
 
       const { assignmentId } = req.params;
-      const { submissionText, draft = false } = req.body;
+      const { submissionText } = req.body;
 
       // Verify assignment exists and is published
       const assignment = await Assignment.findById(assignmentId);
@@ -29,77 +35,78 @@ const submissionController = {
         });
       }
 
-      if (!assignment.isPublished) {
+      if (assignment.status !== 'published') {
         return res.status(400).json({
           success: false,
           message: 'Assignment is not published'
         });
       }
 
-      // Check if due date has passed
-      if (new Date() > new Date(assignment.dueDate) && !draft) {
-        return res.status(400).json({
-          success: false,
-          message: 'Assignment due date has passed'
-        });
-      }
-
       // Verify student is enrolled in the course
-      const enrollment = await Enrollment.findOne({
-        student: req.user.id,
-        course: assignment.course,
-        status: 'active'
-      });
-
-      if (!enrollment) {
+      const isEnrolled = await Course.isStudentEnrolled(assignment.course_id, req.user.id);
+      if (!isEnrolled) {
         return res.status(403).json({
           success: false,
           message: 'You are not enrolled in this course'
         });
       }
 
-      // Check submission limit
-      const existingSubmissions = await Submission.find({
-        assignment: assignmentId,
-        student: req.user.id
-      });
+      // One submission per student per assignment
+      const existing = await db.query(
+        'SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?',
+        [assignmentId, req.user.id]
+      );
 
-      if (existingSubmissions.length >= assignment.allowedSubmissions && !draft) {
+      if (existing.length > 0) {
         return res.status(400).json({
           success: false,
-          message: `Maximum submission limit (${assignment.allowedSubmissions}) reached`
+          message: 'You have already submitted this assignment'
         });
       }
 
-      // Handle file submission
-      let submissionFiles = [];
-      if (req.files && req.files.length > 0) {
-        submissionFiles = req.files.map(file => ({
-          fileName: file.originalname,
-          filePath: file.path,
-          fileSize: file.size,
-          mimeType: file.mimetype
-        }));
+      // File submissions arrive here only when the upload middleware is mounted on
+      // the route (routes/submissions.js attaches it for form-data requests)
+      const file = req.file;
+      if (assignment.submission_type === 'file' && !file) {
+        return res.status(400).json({
+          success: false,
+          message: 'This assignment requires a file upload (multipart/form-data field "file")'
+        });
       }
 
-      const submission = new Submission({
-        assignment: assignmentId,
-        student: req.user.id,
-        submissionText: submissionText || '',
-        files: submissionFiles,
-        status: draft ? 'draft' : 'submitted',
-        submittedAt: draft ? null : new Date(),
-        attemptNumber: existingSubmissions.length + 1,
-        isLate: draft ? false : new Date() > new Date(assignment.dueDate)
+      if (file && Number(file.size) > Number(assignment.max_file_size || 10 * 1024 * 1024)) {
+        await fs.promises.unlink(file.path).catch(() => {});
+        return res.status(400).json({
+          success: false,
+          message: 'File exceeds the maximum size for this assignment'
+        });
+      }
+
+      if (!file && !submissionText) {
+        return res.status(400).json({
+          success: false,
+          message: 'A written answer or a file is required'
+        });
+      }
+
+      // create() validates the assignment state, sets is_late/status from the
+      // due date and notifies the course instructor
+      const result = await Submission.create({
+        assignment_id: assignmentId,
+        student_id: req.user.id,
+        submission_text: submissionText || null,
+        file_path: file ? path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/') : null,
+        file_name: file ? file.originalname : null,
+        file_size: file ? file.size : null
       });
 
-      await submission.save();
-      await submission.populate('assignment', 'title maxPoints dueDate');
-      await submission.populate('student', 'firstName lastName studentId');
+      const submission = await Submission.findById(result.submissionId);
 
       res.status(201).json({
         success: true,
-        message: `Assignment ${draft ? 'saved as draft' : 'submitted successfully'}`,
+        message: result.isLate
+          ? 'Assignment submitted successfully and marked as late'
+          : 'Assignment submitted successfully',
         data: submission
       });
     } catch (error) {
@@ -116,18 +123,12 @@ const submissionController = {
   getAssignmentSubmissions: async (req, res) => {
     try {
       const { assignmentId } = req.params;
-      const { 
-        page = 1, 
-        limit = 20, 
-        status, 
-        graded,
-        lateOnly = false 
-      } = req.query;
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 20;
+      const { status, lateOnly } = req.query;
 
-      // Verify assignment exists and user has access
-      const assignment = await Assignment.findById(assignmentId)
-        .populate('course', 'instructor');
-      
+      // Verify assignment exists
+      const assignment = await Assignment.findById(assignmentId);
       if (!assignment) {
         return res.status(404).json({
           success: false,
@@ -135,56 +136,35 @@ const submissionController = {
         });
       }
 
-      // Check if user is instructor or admin
-      if (assignment.course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+      // Only the instructor of the course (or an admin) may view submissions
+      const isInstructor = await isCourseInstructor(assignment.course_id, req.user.id);
+      if (!isInstructor && req.user.role_name !== ROLES.ADMIN) {
         return res.status(403).json({
           success: false,
           message: 'Access denied. Only course instructor can view submissions.'
         });
       }
 
-      const filter = { assignment: assignmentId };
-      
-      if (status) filter.status = status;
-      if (graded !== undefined) {
-        filter.points = graded === 'true' ? { $ne: null } : null;
-      }
-      if (lateOnly === 'true') filter.isLate = true;
+      const filters = { assignment_id: assignmentId };
+      if (status) filters.status = status;
+      if (lateOnly === 'true') filters.is_late = true;
 
-      const submissions = await Submission.find(filter)
-        .populate('student', 'firstName lastName studentId email')
-        .populate('gradedBy', 'firstName lastName')
-        .sort({ submittedAt: -1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
-
-      const total = await Submission.countDocuments(filter);
-
-      // Get submission statistics
-      const stats = await Submission.aggregate([
-        { $match: { assignment: assignment._id } },
-        {
-          $group: {
-            _id: '$status',
-            count: { $sum: 1 },
-            averagePoints: { $avg: '$points' }
-          }
-        }
-      ]);
+      const submissionsData = await Submission.findAll(filters, page, limit);
+      const statistics = await Submission.getAssignmentStatistics(assignmentId);
 
       res.status(200).json({
         success: true,
         data: {
-          submissions,
-          statistics: stats,
+          submissions: submissionsData.submissions,
+          statistics,
           assignment: {
             title: assignment.title,
-            maxPoints: assignment.maxPoints,
-            dueDate: assignment.dueDate
+            max_points: assignment.max_points,
+            due_date: assignment.due_date
           },
-          totalPages: Math.ceil(total / limit),
-          currentPage: page,
-          total
+          totalPages: submissionsData.totalPages,
+          currentPage: submissionsData.page,
+          total: submissionsData.total
         }
       });
     } catch (error) {
@@ -201,13 +181,8 @@ const submissionController = {
   getStudentSubmission: async (req, res) => {
     try {
       const { submissionId } = req.params;
-      const studentId = req.user.role === 'student' ? req.user.id : req.query.studentId;
 
-      const submission = await Submission.findById(submissionId)
-        .populate('assignment', 'title maxPoints dueDate allowedSubmissions')
-        .populate('student', 'firstName lastName studentId')
-        .populate('gradedBy', 'firstName lastName');
-
+      const submission = await Submission.findById(submissionId);
       if (!submission) {
         return res.status(404).json({
           success: false,
@@ -215,8 +190,10 @@ const submissionController = {
         });
       }
 
-      // Check permissions
-      if (req.user.role === 'student' && submission.student._id.toString() !== req.user.id) {
+      // Students see only their own submission; instructors only those of
+      // courses they teach
+      const canAccess = await canAccessSubmission(submissionId, req.user);
+      if (!canAccess) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
@@ -237,11 +214,11 @@ const submissionController = {
     }
   },
 
-  // Update submission (for drafts)
+  // Update submission (student, before the deadline)
   updateSubmission: async (req, res) => {
     try {
       const { submissionId } = req.params;
-      const { submissionText, draft = true } = req.body;
+      const { submissionText } = req.body;
 
       const submission = await Submission.findById(submissionId);
       if (!submission) {
@@ -251,8 +228,9 @@ const submissionController = {
         });
       }
 
-      // Check permissions
-      if (submission.student.toString() !== req.user.id) {
+      // Students may only update their own submission
+      const isOwner = await isSubmissionOwner(submissionId, req.user.id);
+      if (!isOwner) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
@@ -260,44 +238,39 @@ const submissionController = {
       }
 
       // Check if already graded
-      if (submission.points !== null) {
+      if (submission.points_earned !== null && submission.points_earned !== undefined) {
         return res.status(400).json({
           success: false,
           message: 'Cannot update graded submission'
         });
       }
 
-      const assignment = await Assignment.findById(submission.assignment);
-      
-      // Handle file updates
-      let updatedFiles = [...submission.files];
-      if (req.files && req.files.length > 0) {
-        // Delete old files if needed
-        for (const file of submission.files) {
-          await fileService.deleteFile(file.filePath);
-        }
-        
-        updatedFiles = req.files.map(file => ({
-          fileName: file.originalname,
-          filePath: file.path,
-          fileSize: file.size,
-          mimeType: file.mimetype
-        }));
+      // Updates are only allowed while the assignment is still open
+      const assignment = await Assignment.findById(submission.assignment_id);
+      if (!assignment) {
+        return res.status(404).json({
+          success: false,
+          message: 'Assignment not found'
+        });
       }
 
-      submission.submissionText = submissionText || submission.submissionText;
-      submission.files = updatedFiles;
-      submission.status = draft ? 'draft' : 'submitted';
-      submission.submittedAt = draft ? null : new Date();
-      submission.isLate = draft ? false : new Date() > new Date(assignment.dueDate);
-      submission.updatedAt = new Date();
+      if (new Date(assignment.due_date) < new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Assignment submission deadline has passed'
+        });
+      }
 
-      await submission.save();
+      await Submission.update(submissionId, {
+        submission_text: submissionText || submission.submission_text
+      });
+
+      const updated = await Submission.findById(submissionId);
 
       res.status(200).json({
         success: true,
-        message: `Submission ${draft ? 'updated' : 'submitted'} successfully`,
-        data: submission
+        message: 'Submission updated successfully',
+        data: updated
       });
     } catch (error) {
       console.error('Update submission error:', error);
@@ -322,8 +295,9 @@ const submissionController = {
         });
       }
 
-      // Check permissions
-      if (submission.student.toString() !== req.user.id && req.user.role !== 'admin') {
+      // Only the owning student (or an admin) may delete
+      const isOwner = await isSubmissionOwner(submissionId, req.user.id);
+      if (!isOwner && req.user.role_name !== ROLES.ADMIN) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
@@ -331,21 +305,19 @@ const submissionController = {
       }
 
       // Check if already graded
-      if (submission.points !== null) {
+      if (submission.points_earned !== null && submission.points_earned !== undefined) {
         return res.status(400).json({
           success: false,
           message: 'Cannot delete graded submission'
         });
       }
 
-      // Delete files
-      if (submission.files && submission.files.length > 0) {
-        for (const file of submission.files) {
-          await fileService.deleteFile(file.filePath);
-        }
+      // Remove the stored file, if any
+      if (submission.file_path) {
+        await fileService.deleteFile(submission.file_path);
       }
 
-      await Submission.findByIdAndDelete(submissionId);
+      await Submission.delete(submissionId);
 
       res.status(200).json({
         success: true,
@@ -364,7 +336,7 @@ const submissionController = {
   // Download submission file
   downloadSubmissionFile: async (req, res) => {
     try {
-      const { submissionId, fileId } = req.params;
+      const { submissionId } = req.params;
 
       const submission = await Submission.findById(submissionId);
       if (!submission) {
@@ -374,36 +346,40 @@ const submissionController = {
         });
       }
 
-      const file = submission.files.id(fileId);
-      if (!file) {
-        return res.status(404).json({
-          success: false,
-          message: 'File not found'
-        });
-      }
-
-      // Check permissions
-      const assignment = await Assignment.findById(submission.assignment).populate('course');
-      if (req.user.role === 'student' && 
-          submission.student.toString() !== req.user.id && 
-          assignment.course.instructor.toString() !== req.user.id) {
+      // Ownership/teaching rights are checked before anything is streamed
+      const canAccess = await canAccessSubmission(submissionId, req.user);
+      if (!canAccess) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
         });
       }
 
-      const fileStream = await fileService.downloadFile(file.filePath);
-      
-      res.set({
-        'Content-Type': file.mimeType,
-        'Content-Disposition': `attachment; filename="${file.fileName}"`,
-        'Content-Length': file.fileSize
-      });
+      if (!submission.file_path) {
+        return res.status(404).json({
+          success: false,
+          message: 'File not found'
+        });
+      }
 
-      fileStream.pipe(res);
+      // A missing file on disk is a 404, not a 500
+      try {
+        await fileService.getFileInfo(submission.file_path);
+      } catch (fileError) {
+        return res.status(404).json({
+          success: false,
+          message: 'File not found'
+        });
+      }
+
+      // streamFile sets Content-Type/Content-Length/Content-Disposition itself,
+      // and only once the file is known to exist
+      await fileService.streamFile(submission.file_path, res);
     } catch (error) {
       console.error('Download submission file error:', error);
+      if (res.headersSent) {
+        return res.end();
+      }
       res.status(500).json({
         success: false,
         message: 'Internal server error',
@@ -412,23 +388,51 @@ const submissionController = {
     }
   },
 
-  // Get submission history for student
+  // Get submission history for a student on one assignment
   getSubmissionHistory: async (req, res) => {
     try {
       const { assignmentId, studentId } = req.params;
-      const targetStudentId = studentId || req.user.id;
 
-      const submissions = await Submission.find({
-        assignment: assignmentId,
-        student: targetStudentId
-      })
-        .populate('assignment', 'title maxPoints')
-        .populate('gradedBy', 'firstName lastName')
-        .sort({ attemptNumber: 1 });
+      // A student may only ever ask for their own history
+      let targetStudentId = studentId || req.user.id;
+      if (req.user.role_name === ROLES.STUDENT) {
+        if (studentId && Number(studentId) !== Number(req.user.id)) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied'
+          });
+        }
+        targetStudentId = req.user.id;
+      }
+
+      // Instructors may only look at assignments of courses they teach
+      const assignment = await Assignment.findById(assignmentId);
+      if (!assignment) {
+        return res.status(404).json({
+          success: false,
+          message: 'Assignment not found'
+        });
+      }
+
+      const isInstructor = await isCourseInstructor(assignment.course_id, req.user.id);
+      if (!isInstructor && req.user.role_name !== ROLES.ADMIN && req.user.role_name !== ROLES.STUDENT) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied'
+        });
+      }
+
+      const submissionsData = await Submission.findAll({
+        assignment_id: assignmentId,
+        student_id: targetStudentId
+      });
 
       res.status(200).json({
         success: true,
-        data: submissions
+        data: {
+          submissions: submissionsData.submissions,
+          total: submissionsData.total
+        }
       });
     } catch (error) {
       console.error('Get submission history error:', error);
@@ -443,31 +447,17 @@ const submissionController = {
   // Get student's own submissions
   getMySubmissions: async (req, res) => {
     try {
-      const studentId = req.user.id;
-      const { page = 1, limit = 10, status } = req.query;
-      
-      const filter = { student: studentId };
-      if (status) filter.status = status;
+      const filters = {};
+      if (req.query.courseId) filters.course_id = req.query.courseId;
+      if (req.query.status) filters.status = req.query.status;
 
-      const submissions = await Submission.find(filter)
-        .populate('assignment', 'title course dueDate')
-        .populate({
-          path: 'assignment',
-          populate: { path: 'course', select: 'name code' }
-        })
-        .sort({ submittedAt: -1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
-
-      const total = await Submission.countDocuments(filter);
+      const submissions = await Submission.getStudentSubmissions(req.user.id, filters);
 
       res.status(200).json({
         success: true,
         data: {
           submissions,
-          totalPages: Math.ceil(total / limit),
-          currentPage: page,
-          total
+          total: submissions.length
         }
       });
     } catch (error) {
@@ -484,7 +474,7 @@ const submissionController = {
   gradeSubmission: async (req, res) => {
     try {
       const { submissionId } = req.params;
-      const { points, feedback, gradedBy } = req.body;
+      const { points, feedback } = req.body;
 
       const submission = await Submission.findById(submissionId);
       if (!submission) {
@@ -494,18 +484,81 @@ const submissionController = {
         });
       }
 
-      submission.points = points;
-      submission.feedback = feedback;
-      submission.gradedBy = gradedBy || req.user.id;
-      submission.gradedAt = new Date();
-      submission.status = 'graded';
+      // Only the instructor of the course (or an admin) may grade
+      const canAccess = await canAccessSubmission(submissionId, req.user);
+      if (!canAccess) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Only course instructor can grade submissions.'
+        });
+      }
 
-      await submission.save();
+      // Points must sit inside 0..max_points of the assignment
+      const maxPoints = Number(submission.max_points);
+      const pointsEarned = Number(points);
+      if (!Number.isFinite(pointsEarned) || pointsEarned < 0 || pointsEarned > maxPoints) {
+        return res.status(400).json({
+          success: false,
+          message: `Points must be between 0 and ${submission.max_points}`
+        });
+      }
+
+      // The grade row needs the submission's real student_id, which the
+      // findById join shadows with the user's student code
+      const rawSubmission = await db.query(
+        'SELECT assignment_id, student_id FROM submissions WHERE id = ?',
+        [submissionId]
+      );
+
+      if (rawSubmission.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Submission not found'
+        });
+      }
+
+      // graded_by is always the authenticated grader, never the request body
+      const existingGrade = await db.query(
+        'SELECT id FROM grades WHERE submission_id = ?',
+        [submissionId]
+      );
+
+      if (existingGrade.length > 0) {
+        await db.query(
+          `UPDATE grades
+           SET points_earned = ?, max_points = ?, feedback = ?, teacher_id = ?, graded_at = NOW()
+           WHERE id = ?`,
+          [pointsEarned, maxPoints, feedback || null, req.user.id, existingGrade[0].id]
+        );
+      } else {
+        await db.query(
+          `INSERT INTO grades (
+             submission_id, assignment_id, student_id, teacher_id,
+             points_earned, max_points, feedback, graded_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
+          [
+            submissionId,
+            rawSubmission[0].assignment_id,
+            rawSubmission[0].student_id,
+            req.user.id,
+            pointsEarned,
+            maxPoints,
+            feedback || null
+          ]
+        );
+      }
+
+      await db.query(
+        `UPDATE submissions SET status = 'graded', updated_at = NOW() WHERE id = ?`,
+        [submissionId]
+      );
+
+      const graded = await Submission.findById(submissionId);
 
       res.status(200).json({
         success: true,
         message: 'Submission graded successfully',
-        data: submission
+        data: graded
       });
     } catch (error) {
       console.error('Grade submission error:', error);
@@ -521,32 +574,36 @@ const submissionController = {
   getCourseSubmissions: async (req, res) => {
     try {
       const { courseId } = req.params;
-      const { page = 1, limit = 20 } = req.query;
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 20;
 
-      // Get all assignments for the course
-      const assignments = await Assignment.find({ course: courseId });
-      const assignmentIds = assignments.map(a => a._id);
+      // Verify course exists
+      const course = await Course.findById(courseId);
+      if (!course) {
+        return res.status(404).json({
+          success: false,
+          message: 'Course not found'
+        });
+      }
 
-      const submissions = await Submission.find({ 
-        assignment: { $in: assignmentIds } 
-      })
-        .populate('assignment', 'title dueDate')
-        .populate('student', 'firstName lastName studentId')
-        .sort({ submittedAt: -1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
+      // Only the instructor of the course (or an admin) may list its submissions
+      const isInstructor = await isCourseInstructor(courseId, req.user.id);
+      if (!isInstructor && req.user.role_name !== ROLES.ADMIN) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Only course instructor can view submissions.'
+        });
+      }
 
-      const total = await Submission.countDocuments({ 
-        assignment: { $in: assignmentIds } 
-      });
+      const submissionsData = await Submission.findAll({ course_id: courseId }, page, limit);
 
       res.status(200).json({
         success: true,
         data: {
-          submissions,
-          totalPages: Math.ceil(total / limit),
-          currentPage: page,
-          total
+          submissions: submissionsData.submissions,
+          totalPages: submissionsData.totalPages,
+          currentPage: submissionsData.page,
+          total: submissionsData.total
         }
       });
     } catch (error) {
@@ -559,5 +616,47 @@ const submissionController = {
     }
   }
 };
+
+// Helper functions
+
+// Does the user teach this course? (admins are checked separately, they pass everywhere)
+async function isCourseInstructor(courseId, userId) {
+  const rows = await db.query(
+    `SELECT c.id
+     FROM courses c
+     JOIN users u ON c.teacher_id = u.id
+     WHERE c.id = ? AND c.teacher_id = ?`,
+    [courseId, userId]
+  );
+  return rows.length > 0;
+}
+
+// A student sees only their own submission, an instructor only those of
+// courses they teach, and an admin sees everything. The owner and the course
+// teacher are resolved in one join, because Submission.findById shadows
+// student_id with the joining user's student code.
+async function canAccessSubmission(submissionId, user) {
+  if (user.role_name === ROLES.ADMIN) return true;
+
+  const rows = await db.query(
+    `SELECT s.id
+     FROM submissions s
+     JOIN assignments a ON s.assignment_id = a.id
+     JOIN courses c ON a.course_id = c.id
+     WHERE s.id = ? AND (s.student_id = ? OR c.teacher_id = ?)`,
+    [submissionId, user.id, user.id]
+  );
+
+  return rows.length > 0;
+}
+
+// Only the student the submission belongs to may change or remove it
+async function isSubmissionOwner(submissionId, userId) {
+  const rows = await db.query(
+    'SELECT id FROM submissions WHERE id = ? AND student_id = ?',
+    [submissionId, userId]
+  );
+  return rows.length > 0;
+}
 
 module.exports = submissionController;

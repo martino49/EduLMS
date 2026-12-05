@@ -1,152 +1,173 @@
-// Simple notification controller for testing
-console.log('🔔 Notification controller loaded');
+// Notification controller backed by the notifications table.
+const db = require('../../../config/database');
+
+const NOTIFICATION_TYPES = ['info', 'warning', 'error', 'success'];
 
 const getNotifications = async (req, res) => {
     try {
-        console.log('🔔 getNotifications function called');
-        
-        // Sample notifications data
-        const notifications = [
-            {
-                id: 1,
-                title: 'Welcome to EduLMS',
-                message: 'Welcome to our Learning Management System. We are excited to have you on board!',
-                type: 'system',
-                priority: 'normal',
-                audience: 'all',
-                status: 'sent',
-                createdAt: new Date('2024-01-15'),
-                createdBy: 1
-            },
-            {
-                id: 2,
-                title: 'System Maintenance',
-                message: 'There will be scheduled maintenance on Saturday from 2:00 AM to 4:00 AM.',
-                type: 'system',
-                priority: 'high',
-                audience: 'all',
-                status: 'unread',
-                createdAt: new Date('2024-01-16'),
-                createdBy: 1
-            },
-            {
-                id: 3,
-                title: 'New Course Available',
-                message: 'A new course "Advanced JavaScript" has been added to the curriculum.',
-                type: 'academic',
-                priority: 'normal',
-                audience: 'students',
-                status: 'sent',
-                createdAt: new Date('2024-01-14'),
-                createdBy: 1
-            }
-        ];
+        const page = parseInt(req.query.page, 10) || 1;
+        const limit = 20;
+        const offset = (page - 1) * limit;
+        const filters = {};
+        if (req.query.type) filters.type = req.query.type;
+        if (req.query.search) filters.search = req.query.search;
 
-        console.log(`🔔 Rendering with ${notifications.length} notifications`);
+        const whereConditions = [];
+        const params = [];
 
+        if (filters.type) {
+            whereConditions.push('type = ?');
+            params.push(filters.type);
+        }
+        if (filters.search) {
+            whereConditions.push('(title LIKE ? OR message LIKE ?)');
+            params.push(`%${filters.search}%`, `%${filters.search}%`);
+        }
+
+        const whereClause = whereConditions.length > 0 ? ` WHERE ${whereConditions.join(' AND ')}` : '';
+
+        const [notifications, countResult, unreadResult] = await Promise.all([
+            db.query(`SELECT * FROM notifications${whereClause} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`, params),
+            db.query(`SELECT COUNT(*) as total FROM notifications${whereClause}`, params),
+            db.query("SELECT COUNT(*) as count FROM notifications WHERE status = 'unread'")
+        ]);
+
+        const total = countResult[0].total;
         res.render('admin/notifications/list', {
             title: 'Notifications',
-            notifications: notifications,
+            notifications,
             pagination: {
-                current: 1,
-                pages: 1,
-                total: notifications.length,
-                hasNext: false,
-                hasPrev: false
+                current: page,
+                pages: Math.max(1, Math.ceil(total / limit)),
+                total,
+                hasNext: page * limit < total,
+                hasPrev: page > 1
             },
-            stats: {
-                totalStudents: 150,
-                totalInstructors: 25
-            }
+            stats: { unread: unreadResult[0].count },
+            filters
         });
-
     } catch (error) {
-        console.error('❌ Error in getNotifications:', error);
-        res.status(500).send('Error: ' + error.message);
+        console.error('Get notifications error:', error);
+        res.status(500).render('admin/notifications/list', { title: 'Notifications', notifications: [], pagination: { current: 1, pages: 1, total: 0 }, stats: {}, filters: {} });
     }
 };
 
 const getCreateNotification = async (req, res) => {
     try {
-        console.log('🔔 getCreateNotification function called');
+        const recipients = await db.query(
+            "SELECT id, name, email, role_id FROM users WHERE is_active = 1 ORDER BY name"
+        );
         res.render('admin/notifications/create', {
             title: 'Create Notification',
-            students: [],
-            instructors: [],
-            stats: {
-                totalStudents: 150,
-                totalInstructors: 25
-            }
+            recipients,
+            students: recipients.filter((user) => user.role_id === 2),
+            instructors: recipients.filter((user) => user.role_id === 3)
         });
     } catch (error) {
-        console.error('Error in getCreateNotification:', error);
+        console.error('Get create notification error:', error);
         res.redirect('/admin/system/notifications');
     }
 };
 
 const createNotification = async (req, res) => {
     try {
-        console.log('🔔 createNotification function called');
-        const { title, message, type, audience } = req.body;
-        console.log('New notification:', { title, message, type, audience });
-        
-        // For now, just redirect back
+        const { title, message, type = 'info' } = req.body;
+
+        if (!title || !message) {
+            req.flash('error_msg', 'Title and message are required');
+            return res.redirect('/admin/system/notifications/create');
+        }
+
+        const notificationType = NOTIFICATION_TYPES.includes(type) ? type : 'info';
+
+        // audience: all | students | instructors | a list of user ids
+        let recipientIds = [];
+        const audience = req.body.audience || 'all';
+        if (audience === 'students') {
+            const rows = await db.query("SELECT id FROM users WHERE role_id = 2 AND is_active = 1");
+            recipientIds = rows.map((row) => row.id);
+        } else if (audience === 'instructors') {
+            const rows = await db.query("SELECT id FROM users WHERE role_id = 3 AND is_active = 1");
+            recipientIds = rows.map((row) => row.id);
+        } else if (audience !== 'all') {
+            recipientIds = Array.isArray(req.body.recipients) ? req.body.recipients.map(Number).filter(Boolean) : [];
+        }
+        if (audience === 'all') {
+            const rows = await db.query('SELECT id FROM users WHERE is_active = 1');
+            recipientIds = rows.map((row) => row.id);
+        }
+
+        for (const userId of recipientIds) {
+            await db.query(
+                'INSERT INTO notifications (user_id, title, message, type, status) VALUES (?, ?, ?, ?, ?)',
+                [userId, title, message, notificationType, 'unread']
+            );
+        }
+
+        req.flash('success_msg', `Notification sent to ${recipientIds.length} recipient(s)`);
         res.redirect('/admin/system/notifications');
     } catch (error) {
-        console.error('Error in createNotification:', error);
+        console.error('Create notification error:', error);
+        req.flash('error_msg', 'Failed to create notification');
         res.redirect('/admin/system/notifications/create');
     }
 };
 
 const getNotificationDetails = async (req, res) => {
     try {
-        console.log('🔔 getNotificationDetails function called for ID:', req.params.id);
-        
-        const notification = {
-            id: req.params.id,
-            title: 'Sample Notification',
-            message: 'This is a sample notification details page.',
-            type: 'system',
-            priority: 'normal',
-            audience: 'all',
-            status: 'sent',
-            createdAt: new Date(),
-            createdBy: 1
-        };
+        const rows = await db.query('SELECT * FROM notifications WHERE id = ?', [req.params.id]);
+        if (rows.length === 0) {
+            req.flash('error_msg', 'Notification not found');
+            return res.redirect('/admin/system/notifications');
+        }
 
         res.render('admin/notifications/view', {
             title: 'Notification Details',
-            notification: notification,
+            notification: rows[0],
             recipients: [],
             relatedNotifications: []
         });
     } catch (error) {
-        console.error('Error in getNotificationDetails:', error);
+        console.error('Get notification details error:', error);
         res.redirect('/admin/system/notifications');
     }
 };
 
 const deleteNotification = async (req, res) => {
     try {
-        console.log('🔔 deleteNotification function called for ID:', req.params.id);
+        await db.query('DELETE FROM notifications WHERE id = ?', [req.params.id]);
         res.json({ success: true, message: 'Notification deleted' });
     } catch (error) {
-        console.error('Error in deleteNotification:', error);
+        console.error('Delete notification error:', error);
         res.status(500).json({ success: false, message: 'Error deleting notification' });
     }
 };
 
 const bulkAction = async (req, res) => {
     try {
-        console.log('🔔 bulkAction function called:', req.body);
+        const { action, ids } = req.body;
+        const idList = Array.isArray(ids) ? ids.map(Number).filter(Boolean) : [];
+
+        if (idList.length === 0) {
+            return res.status(400).json({ success: false, message: 'No notifications selected' });
+        }
+
+        const placeholders = idList.map(() => '?').join(', ');
+        if (action === 'mark-read') {
+            await db.query(`UPDATE notifications SET status = 'read' WHERE id IN (${placeholders})`, idList);
+        } else if (action === 'delete') {
+            await db.query(`DELETE FROM notifications WHERE id IN (${placeholders})`, idList);
+        } else {
+            return res.status(400).json({ success: false, message: 'Unknown action' });
+        }
+
         res.json({ success: true, message: 'Bulk action completed' });
     } catch (error) {
-        console.error('Error in bulkAction:', error);
+        console.error('Bulk action error:', error);
         res.status(500).json({ success: false, message: 'Error in bulk action' });
     }
 };
 
-// Export all functions
 module.exports = {
     getNotifications,
     getCreateNotification,

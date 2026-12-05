@@ -1,215 +1,113 @@
+// Multer upload middleware: disk storage under public/uploads, size and type
+// limits, unique filenames. Field name and limits come per-route.
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { Generators } = require('../utils');
 
-// Ensure upload directories exist
-const ensureUploadDirs = () => {
-  const directories = [
-    'public/uploads/profiles',
-    'public/uploads/assignments',
-    'public/uploads/submissions',
-    'public/uploads/course-materials',
-    'public/uploads/documents',
-    'public/uploads/temp'
-  ];
+const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
 
-  directories.forEach(dir => {
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+const FOLDERS = {
+  submissions: path.join(UPLOAD_ROOT, 'submissions'),
+  assignments: path.join(UPLOAD_ROOT, 'assignments'),
+  materials: path.join(UPLOAD_ROOT, 'course-materials'),
+  profiles: path.join(UPLOAD_ROOT, 'profiles'),
+  documents: path.join(UPLOAD_ROOT, 'documents')
+};
+
+const ensureDirs = () => {
+  for (const dir of Object.values(FOLDERS)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+};
+ensureDirs();
+
+// Accepted extensions -> mimetypes. The extension of the stored file is what
+// counts; mimetype is checked too so a renamed .exe doesn't slip through.
+const ALLOWED = {
+  '.pdf': ['application/pdf'],
+  '.doc': ['application/msword'],
+  '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  '.txt': ['text/plain'],
+  '.png': ['image/png'],
+  '.jpg': ['image/jpeg'],
+  '.jpeg': ['image/jpeg'],
+  '.zip': ['application/zip', 'application/x-zip-compressed', 'application/octet-stream']
+};
+
+const defaultFileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+  const allowedMimes = ALLOWED[ext];
+  if (!allowedMimes) {
+    return cb(new Error(`File type ${ext || 'unknown'} is not allowed`));
+  }
+  if (!allowedMimes.includes(file.mimetype)) {
+    return cb(new Error(`Mime type ${file.mimetype} does not match ${ext}`));
+  }
+  cb(null, true);
+};
+
+// uploadDisk({ folder, field, maxSize, extensions }) -> multer instance
+const uploadDisk = ({ folder = 'documents', field = 'file', maxSize = 10 * 1024 * 1024, extensions = null }) => {
+  const storage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, FOLDERS[folder] || FOLDERS.documents),
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      cb(null, Generators.generateFileName(file.originalname || `upload${ext}`));
     }
+  });
+
+  const fileFilter = extensions
+    ? (req, file, cb) => {
+        defaultFileFilter(req, file, (err) => {
+          if (err) return cb(err);
+          const ext = path.extname(file.originalname).toLowerCase();
+          if (!extensions.includes(ext)) {
+            return cb(new Error(`Only ${extensions.join(', ')} files are allowed`));
+          }
+          cb(null, true);
+        });
+      }
+    : defaultFileFilter;
+
+  return multer({
+    storage,
+    fileFilter,
+    limits: { fileSize: maxSize, files: 1 }
   });
 };
 
-ensureUploadDirs();
+// Single-file upload on `field` into `folder`, using the placeholder max size
+const uploadSingle = (folder = 'documents', field = 'file', maxSize) =>
+  uploadDisk({ folder, field, maxSize }).single(field);
 
-// Configure storage for profile images
-const profileStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'public/uploads/profiles/');
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'profile-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
+// Submission upload size comes from the assignment's max_file_size (bytes)
+const uploadSubmission = (maxSizeBytes = 10 * 1024 * 1024) =>
+  uploadDisk({
+    folder: 'submissions',
+    field: 'file',
+    maxSize: Number(maxSizeBytes) || 10 * 1024 * 1024,
+    extensions: ['.pdf', '.doc', '.docx', '.txt', '.png', '.jpg', '.jpeg', '.zip']
+  }).single('file');
 
-// Configure storage for assignment files
-const assignmentStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'public/uploads/assignments/');
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'assignment-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
-// Configure storage for submission files
-const submissionStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'public/uploads/submissions/');
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const studentId = req.user ? req.user.id : 'anonymous';
-    cb(null, `submission-${studentId}-${uniqueSuffix}${path.extname(file.originalname)}`);
-  }
-});
-
-// Configure storage for course materials
-const courseMaterialStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'public/uploads/course-materials/');
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'material-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
-// File filter function
-const fileFilter = (allowedTypes) => {
-  return (req, file, cb) => {
-    if (allowedTypes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error(`Invalid file type. Allowed types: ${allowedTypes.join(', ')}`), false);
+// Wrap a multer instance so its errors become a flash + redirect instead of a
+// 500 page (the HTML forms post directly)
+const handleUploadErrors = (uploadMiddleware) => (req, res, next) => {
+  uploadMiddleware(req, res, (err) => {
+    if (err) {
+      req.flash('error_msg', err.message || 'File upload failed');
+      return res.redirect('back');
     }
-  };
-};
-
-// Configure multer instances
-const uploadProfile = multer({
-  storage: profileStorage,
-  limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
-  },
-  fileFilter: fileFilter(['image/jpeg', 'image/jpg', 'image/png', 'image/gif'])
-});
-
-const uploadAssignment = multer({
-  storage: assignmentStorage,
-  limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB limit
-  },
-  fileFilter: fileFilter([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'text/plain',
-    'application/zip',
-    'application/x-rar-compressed'
-  ])
-});
-
-const uploadSubmission = multer({
-  storage: submissionStorage,
-  limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB limit
-  },
-  fileFilter: fileFilter([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'text/plain',
-    'application/zip',
-    'application/x-rar-compressed',
-    'image/jpeg',
-    'image/jpg',
-    'image/png'
-  ])
-});
-
-const uploadCourseMaterial = multer({
-  storage: courseMaterialStorage,
-  limits: {
-    fileSize: 100 * 1024 * 1024, // 100MB limit
-  },
-  fileFilter: fileFilter([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-powerpoint',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'text/plain',
-    'application/zip',
-    'application/x-rar-compressed',
-    'video/mp4',
-    'video/mpeg',
-    'audio/mpeg',
-    'audio/wav'
-  ])
-});
-
-// Error handling middleware for multer
-const handleUploadError = (err, req, res, next) => {
-  if (err instanceof multer.MulterError) {
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({
-        error: 'File too large. Please check the maximum file size allowed.'
-      });
-    }
-    if (err.code === 'LIMIT_FILE_COUNT') {
-      return res.status(400).json({
-        error: 'Too many files. Please check the maximum number of files allowed.'
-      });
-    }
-    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
-      return res.status(400).json({
-        error: 'Unexpected field. Please check the field name.'
-      });
-    }
-  } else if (err) {
-    return res.status(400).json({
-      error: err.message
-    });
-  }
-  next();
-};
-
-// Clean up temporary files middleware
-const cleanupTempFiles = (req, res, next) => {
-  // Clean up files older than 24 hours in temp directory
-  const tempDir = 'public/uploads/temp';
-  
-  if (fs.existsSync(tempDir)) {
-    fs.readdir(tempDir, (err, files) => {
-      if (err) {
-        console.error('Error reading temp directory:', err);
-        return;
-      }
-      
-      const now = Date.now();
-      const maxAge = 24 * 60 * 60 * 1000; // 24 hours
-      
-      files.forEach(file => {
-        const filePath = path.join(tempDir, file);
-        fs.stat(filePath, (err, stats) => {
-          if (err) {
-            console.error('Error stating file:', err);
-            return;
-          }
-          
-          if (now - stats.mtime.getTime() > maxAge) {
-            fs.unlink(filePath, err => {
-              if (err) {
-                console.error('Error deleting temp file:', err);
-              }
-            });
-          }
-        });
-      });
-    });
-  }
-  
-  next();
+    next();
+  });
 };
 
 module.exports = {
-  uploadProfile,
-  uploadAssignment,
+  UPLOAD_ROOT,
+  FOLDERS,
+  uploadDisk,
+  uploadSingle,
   uploadSubmission,
-  uploadCourseMaterial,
-  handleUploadError,
-  cleanupTempFiles
+  handleUploadErrors,
+  ALLOWED
 };

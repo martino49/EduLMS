@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
-    "test": "jest",
+    "test": "node scripts/smoke-test.js",
+    "test:routes": "node scripts/endpoint-check.js",
+    "test:auth": "node scripts/auth-flow-check.js",
+    "test:attendance": "node scripts/attendance-check.js",
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js"
   },

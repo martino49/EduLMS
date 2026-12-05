@@ -6,8 +6,26 @@ const { isAuthenticated, hasAnyRole } = require('../middleware/auth');
 // Apply authentication middleware to all routes
 router.use(isAuthenticated);
 
-// Student submission routes
-router.post('/:assignmentId/submit', submissionController.submitAssignment);
+// Student submission routes. Multipart requests get multer (size per
+// assignment); JSON requests fall through to the text path.
+router.post('/:assignmentId/submit', (req, res, next) => {
+    const contentType = req.headers['content-type'] || '';
+    if (!contentType.includes('multipart/form-data')) {
+      return next();
+    }
+    const upload = require('../middleware/upload');
+    const db = require('../../config/database');
+    db.query('SELECT max_file_size FROM assignments WHERE id = ?', [req.params.assignmentId])
+      .then((rows) => {
+        upload.uploadSubmission(rows[0] ? rows[0].max_file_size : undefined)(req, res, (err) => {
+          if (err) {
+            return res.status(400).json({ success: false, message: err.message });
+          }
+          next();
+        });
+      })
+      .catch(next);
+  }, submissionController.submitAssignment);
 router.get('/:submissionId', submissionController.getStudentSubmission);
 router.put('/:submissionId', submissionController.updateSubmission);
 router.delete('/:submissionId', submissionController.deleteSubmission);

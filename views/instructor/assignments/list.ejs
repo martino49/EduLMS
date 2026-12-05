@@ -1,8 +1,4 @@
-<%- include('../../../layouts/instructor-layout', { title: title, pageTitle: pageTitle, currentPage: 'assignments' ,
-    breadcrumbs: breadcrumbs, headerActions: [ { url: '/instructor/assignments/create' , text: 'New Assignment' ,
-    icon: 'fas fa-plus' , class: 'btn-primary' } ] }) %>
-
-    <div class="card shadow-sm mb-4">
+<div class="card shadow-sm mb-4">
         <div class="card-header bg-white py-3">
             <form class="row g-3 align-items-center">
                 <div class="col-md-4">
@@ -71,7 +67,7 @@
                                     <td>
                                         <span
                                             class="badge bg-<%= assignment.status === 'published' ? 'success' : (assignment.status === 'draft' ? 'secondary' : 'danger') %>">
-                                            <%= assignment.status.toUpperCase() %>
+                                            <%= (assignment.status || '').toUpperCase() %>
                                         </span>
                                     </td>
                                     <td class="text-end pe-4">

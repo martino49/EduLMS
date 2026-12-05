@@ -103,7 +103,7 @@ class PDFService {
         this.addFinancialSummary(doc, reportData);
         
         // Payment details
-        this.addPaymentDetails(doc, reportData.payments);
+        this.addPaymentDetails(doc, reportData.payments || reportData.rows || []);
         
         // Charts and graphs would be added here in a real implementation
         this.addFinancialCharts(doc, reportData);

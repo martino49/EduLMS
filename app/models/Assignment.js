@@ -1,5 +1,5 @@
 const db = require('../../config/database');
-const { ASSIGNMENT_STATUS } = require('../../config/constants');
+const { ASSIGNMENT_STATUS, ROLES } = require('../../config/constants');
 
 class Assignment {
   // Create new assignment
@@ -81,7 +81,9 @@ class Assignment {
       LEFT JOIN grades g ON s.id = g.submission_id
     `;
     
-    let countQuery = `SELECT COUNT(*) as total FROM assignments a`;
+    let countQuery = `SELECT COUNT(DISTINCT a.id) as total FROM assignments a
+      JOIN courses c ON a.course_id = c.id
+      JOIN users u ON a.teacher_id = u.id`;
     const params = [];
     const whereConditions = [];
 
@@ -248,19 +250,34 @@ class Assignment {
       WHERE a.id = ?
     `, [assignmentId]);
 
-    const gradeDistribution = await db.query(`
-      SELECT 
+    const gradeDistribution = await this.getGradeDistribution(assignmentId);
+    const submissionTimeline = await this.getSubmissionTimeline(assignmentId);
+
+    return {
+      overview: stats[0] || {},
+      gradeDistribution,
+      submissionTimeline
+    };
+  }
+
+  // Grade distribution for an assignment (counts and percentages)
+  static async getGradeDistribution(assignmentId) {
+    return await db.query(`
+      SELECT
         g.grade,
         COUNT(*) as count,
-        (COUNT(*) * 100.0 / (SELECT COUNT(*) FROM grades WHERE assignment_id = ?)) as percentage
+        ROUND((COUNT(*) * 100.0 / (SELECT COUNT(*) FROM grades WHERE assignment_id = ?)), 2) as percentage
       FROM grades g
       WHERE g.assignment_id = ?
       GROUP BY g.grade
       ORDER BY g.grade
     `, [assignmentId, assignmentId]);
+  }
 
-    const submissionTimeline = await db.query(`
-      SELECT 
+  // Submissions per day for an assignment
+  static async getSubmissionTimeline(assignmentId) {
+    return await db.query(`
+      SELECT
         DATE(s.submitted_at) as date,
         COUNT(*) as submissions,
         COUNT(CASE WHEN s.is_late = 1 THEN 1 END) as late_submissions
@@ -269,12 +286,222 @@ class Assignment {
       GROUP BY DATE(s.submitted_at)
       ORDER BY date
     `, [assignmentId]);
+  }
+
+  // Analytics for an assignment: counts and percentages per assignment
+  static async getAnalytics(assignmentId) {
+    const overview = await db.query(`
+      SELECT
+        COUNT(DISTINCT s.id) as total_submissions,
+        COUNT(DISTINCT g.id) as graded_submissions,
+        COUNT(DISTINCT CASE WHEN s.is_late = 1 THEN s.id END) as late_submissions,
+        COUNT(DISTINCT e.id) as total_students,
+        ROUND((COUNT(DISTINCT s.id) * 100.0 / COUNT(DISTINCT e.id)), 2) as submission_rate,
+        ROUND((COUNT(DISTINCT g.id) * 100.0 / COUNT(DISTINCT s.id)), 2) as grading_rate,
+        AVG(g.points_earned) as average_score,
+        MAX(g.points_earned) as highest_score,
+        MIN(g.points_earned) as lowest_score
+      FROM assignments a
+      LEFT JOIN enrollments e ON a.course_id = e.course_id AND e.status = 'active'
+      LEFT JOIN submissions s ON a.id = s.assignment_id
+      LEFT JOIN grades g ON s.id = g.submission_id
+      WHERE a.id = ?
+    `, [assignmentId]);
 
     return {
-      overview: stats[0] || {},
-      gradeDistribution,
-      submissionTimeline
+      overview: overview[0] || {},
+      gradeDistribution: await this.getGradeDistribution(assignmentId),
+      submissionTimeline: await this.getSubmissionTimeline(assignmentId)
     };
+  }
+
+  // Who may view an assignment: admins, the course's instructor, enrolled students
+  static async checkAccess(assignmentId, userId, roleName) {
+    const assignments = await db.query(`
+      SELECT a.course_id, a.teacher_id, c.teacher_id as course_teacher_id
+      FROM assignments a
+      JOIN courses c ON a.course_id = c.id
+      WHERE a.id = ?
+    `, [assignmentId]);
+
+    if (assignments.length === 0) {
+      return false;
+    }
+
+    const assignment = assignments[0];
+
+    if (roleName === ROLES.ADMIN) {
+      return true;
+    }
+
+    if (roleName === ROLES.INSTRUCTOR) {
+      return assignment.teacher_id === userId || assignment.course_teacher_id === userId;
+    }
+
+    if (roleName === ROLES.STUDENT) {
+      const enrollments = await db.query(
+        'SELECT id FROM enrollments WHERE course_id = ? AND student_id = ? AND status = "active"',
+        [assignment.course_id, userId]
+      );
+
+      return enrollments.length > 0;
+    }
+
+    return false;
+  }
+
+  // Who may view a submission: admins, the course's instructor, the student who sent it
+  static async canViewSubmission(submissionId, userId, roleName) {
+    const submissions = await db.query(`
+      SELECT s.student_id, c.teacher_id
+      FROM submissions s
+      JOIN assignments a ON s.assignment_id = a.id
+      JOIN courses c ON a.course_id = c.id
+      WHERE s.id = ?
+    `, [submissionId]);
+
+    if (submissions.length === 0) {
+      return false;
+    }
+
+    const submission = submissions[0];
+
+    if (roleName === ROLES.ADMIN) {
+      return true;
+    }
+
+    if (roleName === ROLES.INSTRUCTOR) {
+      return submission.teacher_id === userId;
+    }
+
+    if (roleName === ROLES.STUDENT) {
+      return submission.student_id === userId;
+    }
+
+    return false;
+  }
+
+  // Grade a submission: insert or update its grade and mark it graded
+  static async gradeSubmission(submissionId, gradeData, gradedBy) {
+    const { points, points_earned, feedback, grade, graded_by } = gradeData;
+
+    const submission = await db.query(`
+      SELECT s.assignment_id, s.student_id, a.max_points, a.title as assignment_title, a.teacher_id
+      FROM submissions s
+      JOIN assignments a ON s.assignment_id = a.id
+      WHERE s.id = ?
+    `, [submissionId]);
+
+    if (submission.length === 0) {
+      throw new Error('Submission not found');
+    }
+
+    const earned = points_earned !== undefined ? points_earned : points;
+
+    if (earned === undefined || earned === null || Number.isNaN(Number(earned))) {
+      throw new Error('Points earned is required');
+    }
+
+    if (Number(earned) > submission[0].max_points) {
+      throw new Error(`Points earned cannot exceed maximum points (${submission[0].max_points})`);
+    }
+
+    if (Number(earned) < 0) {
+      throw new Error('Points earned cannot be negative');
+    }
+
+    const teacherId = graded_by || gradedBy || submission[0].teacher_id;
+
+    const existingGrade = await db.query(
+      'SELECT id FROM grades WHERE submission_id = ?',
+      [submissionId]
+    );
+
+    if (existingGrade.length > 0) {
+      await db.query(`
+        UPDATE grades
+        SET points_earned = ?, grade = ?, feedback = ?, updated_at = NOW()
+        WHERE submission_id = ?
+      `, [earned, grade, feedback, submissionId]);
+    } else {
+      await db.query(`
+        INSERT INTO grades (submission_id, assignment_id, student_id, teacher_id, points_earned, max_points, grade, feedback)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        submissionId,
+        submission[0].assignment_id,
+        submission[0].student_id,
+        teacherId,
+        earned,
+        submission[0].max_points,
+        grade,
+        feedback
+      ]);
+    }
+
+    await db.query('UPDATE submissions SET status = "graded" WHERE id = ?', [submissionId]);
+
+    // Notify the student their submission has been graded
+    await db.query(`
+      INSERT INTO notifications (user_id, title, message, type, related_id, related_type)
+      VALUES (?, 'Assignment Graded', ?, 'info', ?, 'grade')
+    `, [
+      submission[0].student_id,
+      `Your submission for "${submission[0].assignment_title}" has been graded. You scored ${earned}/${submission[0].max_points}`,
+      submissionId
+    ]);
+
+    return {
+      success: true,
+      gradeId: existingGrade.length > 0 ? existingGrade[0].id : null,
+      points_earned: Number(earned)
+    };
+  }
+
+  // Files submitted for an assignment (for bulk download listings)
+  static async getFiles(assignmentId) {
+    return await db.query(`
+      SELECT
+        s.id as submission_id,
+        s.file_name,
+        s.file_path,
+        s.file_size,
+        s.submitted_at,
+        u.name as student_name,
+        u.student_id,
+        u.email as student_email,
+        a.title as assignment_title,
+        c.course_code
+      FROM submissions s
+      JOIN users u ON s.student_id = u.id
+      JOIN assignments a ON s.assignment_id = a.id
+      JOIN courses c ON a.course_id = c.id
+      WHERE s.assignment_id = ? AND s.file_path IS NOT NULL AND s.file_path != ''
+      ORDER BY u.name
+    `, [assignmentId]);
+  }
+
+  // The file attached to one submission
+  static async getSubmissionFile(submissionId) {
+    const files = await db.query(`
+      SELECT
+        s.id as submission_id,
+        s.file_name,
+        s.file_path,
+        s.file_size,
+        s.submitted_at,
+        u.name as student_name,
+        u.student_id,
+        u.email as student_email,
+        a.title as assignment_title,
+        a.max_points
+      FROM submissions s
+      JOIN users u ON s.student_id = u.id
+      JOIN assignments a ON s.assignment_id = a.id
+      WHERE s.id = ?
+    `, [submissionId]);
+
+    return files[0] || null;
   }
 
   // Check if student can submit to assignment

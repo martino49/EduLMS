@@ -1,8 +1,4 @@
-<%- include('../../../layouts/instructor-layout', { title: title, pageTitle: pageTitle, currentPage: 'assignments' ,
-    breadcrumbs: breadcrumbs, headerActions: [ { url: `/instructor/assignments/${assignment.id}/edit`,
-    text: 'Edit Assignment' , icon: 'fas fa-edit' , class: 'btn-outline-primary' } ] }) %>
-
-    <div class="row">
+<div class="row">
         <div class="col-md-8">
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-white py-3">
@@ -23,7 +19,7 @@
 
                     <h6 class="fw-bold text-muted mb-2 small text-uppercase">Description</h6>
                     <div class="p-3 bg-light rounded border mb-4">
-                        <%- assignment.description || 'No description provided.' %>
+                        <%= assignment.description || 'No description provided.' %>
                     </div>
 
                     <div class="row g-3">

@@ -29,7 +29,8 @@ async function seedDatabase() {
         const roles = [
             { id: 1, name: 'admin', description: 'System Administrator' },
             { id: 2, name: 'student', description: 'Student User' },
-            { id: 3, name: 'instructor', description: 'Course Instructor' }
+            { id: 3, name: 'instructor', description: 'Course Instructor' },
+            { id: 4, name: 'finance_officer', description: 'Finance Officer' }
         ];
 
         for (const role of roles) {
@@ -46,7 +47,8 @@ async function seedDatabase() {
         const users = [
             { id: 1, name: 'Main Admin', email: 'admin@edulms.com', role_id: 1, employee_id: 'EMP001' },
             { id: 2, name: 'John Student', email: 'student@edulms.com', role_id: 2, student_id: 'STU001' },
-            { id: 3, name: 'Jane Instructor', email: 'instructor@edulms.com', role_id: 3, teacher_id: 'INS001' }
+            { id: 3, name: 'Jane Instructor', email: 'instructor@edulms.com', role_id: 3, teacher_id: 'INS001' },
+            { id: 4, name: 'Mary Finance', email: 'finance@edulms.com', role_id: 4, employee_id: 'FIN001' }
         ];
 
         for (const user of users) {
@@ -102,8 +104,17 @@ async function seedDatabase() {
 
         for (const ass of assignments) {
             await pool.query(
-                'INSERT INTO assignments (id, course_id, teacher_id, title, max_points, status) VALUES (?, ?, ?, ?, ?, ?)',
-                [ass.id, ass.course_id, 3, ass.title, 100, 'published']
+                `INSERT INTO assignments
+                 (id, course_id, teacher_id, title, description, max_points, status,
+                  submission_type, allowed_extensions, max_file_size, due_date)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  ass.id, ass.course_id, 3, ass.title,
+                  'Read the brief and submit your work before the deadline.',
+                  100, 'published',
+                  'both', '.pdf,.doc,.docx,.txt', 10 * 1024 * 1024,
+                  new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+                ]
             );
         }
         console.log('✅ Seeded 3 assignments\n');

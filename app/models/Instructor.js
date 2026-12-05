@@ -517,7 +517,7 @@ class Instructor {
       syllabus, requirements, learning_outcomes, fee_amount
     } = courseData;
 
-    const [result] = await db.query(`
+    const result = await db.query(`
       INSERT INTO courses (
         course_code, title, description, teacher_id, credits,
         department, category, duration, max_students,
@@ -536,20 +536,26 @@ class Instructor {
 
   // Update course
   static async updateCourse(courseId, courseData) {
+    const allowedFields = [
+      'title', 'description', 'credits', 'department', 'category', 'status',
+      'start_date', 'end_date', 'max_students', 'academic_year', 'semester',
+      'syllabus', 'requirements', 'learning_outcomes', 'fee_amount', 'course_image',
+      'current_students'
+    ];
     const fields = [];
     const values = [];
 
-    for (const [key, value] of Object.entries(courseData)) {
-      if (value !== undefined) {
-        fields.push(`${key} = ?`);
-        values.push(value);
+    for (const field of allowedFields) {
+      if (courseData[field] !== undefined) {
+        fields.push(field + ' = ?');
+        values.push(courseData[field]);
       }
     }
 
     if (fields.length === 0) return null;
 
     values.push(courseId);
-    const [result] = await db.query(`
+    const result = await db.query(`
       UPDATE courses SET ${fields.join(', ')} WHERE id = ?
     `, values);
 
@@ -580,26 +586,30 @@ class Instructor {
 
     query += ` GROUP BY a.id ORDER BY a.due_date DESC`;
 
-    const [rows] = await db.query(query, params);
+    const rows = await db.query(query, params);
     return rows;
   }
 
   // Update assignment
   static async updateAssignment(assignmentId, assignmentData) {
+    const allowedFields = [
+      'title', 'description', 'instructions', 'due_date', 'max_points',
+      'allowed_extensions', 'max_file_size', 'submission_type', 'status'
+    ];
     const fields = [];
     const values = [];
 
-    for (const [key, value] of Object.entries(assignmentData)) {
-      if (value !== undefined) {
-        fields.push(`${key} = ?`);
-        values.push(value);
+    for (const field of allowedFields) {
+      if (assignmentData[field] !== undefined) {
+        fields.push(field + ' = ?');
+        values.push(assignmentData[field]);
       }
     }
 
     if (fields.length === 0) return null;
 
     values.push(assignmentId);
-    const [result] = await db.query(`
+    const result = await db.query(`
       UPDATE assignments SET ${fields.join(', ')} WHERE id = ?
     `, values);
 

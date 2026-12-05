@@ -128,10 +128,27 @@ const generateCourseCode = (department, level) => {
     return `${deptCode}${level}${courseNum}`;
 };
 
+// Unique upload filename: timestamp + random suffix, preserving the extension
+const generateFileName = (originalName = 'file') => {
+    const path = require('path');
+    const ext = path.extname(String(originalName)).toLowerCase();
+    const safeExt = /^\.[a-z0-9]{1,10}$/.test(ext) ? ext : '';
+    const stamp = Date.now().toString(36);
+    const rand = Math.random().toString(36).slice(2, 10);
+    return `${stamp}-${rand}${safeExt}`;
+};
+
+// Notification reference id
+const generateNotificationId = () => {
+    return `NOT${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1000)}`;
+};
+
 module.exports = {
     generateReceiptPDF,
     generateExcelReport,
     generateInvoiceNumber,
     generateSubmissionCode,
-    generateCourseCode
+    generateCourseCode,
+    generateFileName,
+    generateNotificationId
 };

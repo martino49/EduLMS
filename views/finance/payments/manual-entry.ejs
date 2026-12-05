@@ -54,10 +54,9 @@
                                         <option value="" selected disabled>Select Fee Type</option>
                                         <% if (locals.feeStructures) { %>
                                             <% feeStructures.forEach(function(fee) { %>
-                                                <option value="<%= fee.id %>" data-amount="<%= fee.amount %>">
-                                                    <%= fee.name %> (<%= fee.fee_type.replace('_', ' ' ) %>) - KES <%=
-                                                                fee.amount %>
-                                                </option>
+<option value="<%= fee.id %>" data-amount="<%= fee.amount %>">
+                                            <%= fee.name %> (<%= (fee.fee_type || '').replace('_', ' ') %>) - KES <%= fee.amount %>
+                                        </option>
                                                 <% }); %>
                                                     <% } %>
                                     </select>

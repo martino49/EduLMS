@@ -72,7 +72,7 @@
                                     </td>
                                     <td class="pe-4">
                                         <button class="btn btn-sm btn-link text-decoration-none"
-                                            onclick="alert('<%= log.details.replace(/'/g, " \\'") %>')">
+                                            onclick="alert('<%= (log.details || '').replace(/'/g, " \\'") %>')">
                                             View Details
                                         </button>
                                     </td>

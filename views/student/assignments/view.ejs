@@ -1,0 +1,98 @@
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <a href="/student/assignments" class="text-decoration-none text-muted small">&larr; All assignments</a>
+            <h4 class="mb-0 mt-1"><%= assignment.title %></h4>
+            <div class="text-muted small"><%= assignment.course_code %> - <%= assignment.course_title %></div>
+        </div>
+        <span class="badge bg-<%= assignment.status === 'published' ? 'success' : 'secondary' %>">
+            <%= assignment.status %>
+        </span>
+    </div>
+
+    <% if (error_msg && error_msg.length) { %>
+    <div class="alert alert-danger"><%= error_msg[0] %></div>
+    <% } %>
+    <% if (success_msg && success_msg.length) { %>
+    <div class="alert alert-success"><%= success_msg[0] %></div>
+    <% } %>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row text-center">
+                <div class="col-md-3">
+                    <div class="text-muted small">Due</div>
+                    <div class="fw-semibold"><%= formatDate(assignment.due_date) %></div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Points</div>
+                    <div class="fw-semibold"><%= assignment.max_points %></div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Submission type</div>
+                    <div class="fw-semibold text-capitalize"><%= assignment.submission_type %></div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Max file size</div>
+                    <div class="fw-semibold"><%= Math.round((assignment.max_file_size || 10485760) / 1048576) %> MB</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Instructions</div>
+        <div class="card-body">
+            <%= assignment.description || 'No instructions provided.' %>
+        </div>
+    </div>
+
+    <% if (submission) { %>
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+            Your submission
+            <span class="badge bg-<%= submission.status === 'graded' ? 'success' : (submission.is_late ? 'warning' : 'info') %>">
+                <%= submission.is_late ? 'late' : submission.status %>
+            </span>
+        </div>
+        <div class="card-body">
+            <% if (submission.submission_text) { %>
+            <p class="mb-2"><%= submission.submission_text %></p>
+            <% } %>
+            <% if (submission.file_name) { %>
+            <div class="d-flex align-items-center">
+                <i class="fas fa-paperclip me-2"></i>
+                <span><%= submission.file_name %></span>
+                <span class="text-muted small ms-2">(<%= Math.max(1, Math.round((submission.file_size || 0) / 1024)) %> KB)</span>
+            </div>
+            <% } %>
+            <div class="text-muted small mt-2">Submitted <%= formatDate(submission.submitted_at) %></div>
+        </div>
+    </div>
+    <% } else { %>
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Submit your work</div>
+        <div class="card-body">
+            <form action="/student/assignments/<%= assignment.id %>/submit" method="POST" enctype="multipart/form-data">
+                <% if (assignment.submission_type === 'text' || assignment.submission_type === 'both') { %>
+                <div class="mb-3">
+                    <label class="form-label">Your answer</label>
+                    <textarea name="submission_text" class="form-control" rows="5" placeholder="Type your answer here"></textarea>
+                </div>
+                <% } %>
+                <% if (assignment.submission_type === 'file' || assignment.submission_type === 'both') { %>
+                <div class="mb-3">
+                    <label class="form-label">File</label>
+                    <input type="file" name="file" class="form-control" required>
+                    <div class="form-text">
+                        PDF, Word, text, image or ZIP up to
+                        <%= Math.round((assignment.max_file_size || 10485760) / 1048576) %> MB.
+                    </div>
+                </div>
+                <% } %>
+                <button type="submit" class="btn btn-primary">Submit assignment</button>
+            </form>
+        </div>
+    </div>
+    <% } %>
+</div>

@@ -1,9 +1,10 @@
+const db = require('../../../config/database');
 const Grade = require('../../models/Grade');
 const Submission = require('../../models/Submission');
 const Assignment = require('../../models/Assignment');
 const Course = require('../../models/Course');
-const Enrollment = require('../../models/Enrollment');
 const { validationResult } = require('express-validator');
+const { Helpers } = require('../../utils');
 
 const gradeController = {
   // Grade submission
@@ -19,12 +20,9 @@ const gradeController = {
       }
 
       const { submissionId } = req.params;
-      const { points, feedback, comments, rubricScores } = req.body;
+      const { points, feedback, comments } = req.body;
 
-      const submission = await Submission.findById(submissionId)
-        .populate('assignment')
-        .populate('student', 'firstName lastName studentId');
-
+      const submission = await Submission.findById(submissionId);
       if (!submission) {
         return res.status(404).json({
           success: false,
@@ -32,80 +30,76 @@ const gradeController = {
         });
       }
 
-      // Verify user is instructor of the course
-      const course = await Course.findById(submission.assignment.course);
-      if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+      // The assignment's course decides who may grade: courses.teacher_id === req.user.id
+      const course = await getCourseForAssignment(submission.assignment_id);
+      if (!course) {
+        return res.status(404).json({
+          success: false,
+          message: 'Course not found'
+        });
+      }
+
+      if (!canManageCourse(course, req.user)) {
         return res.status(403).json({
           success: false,
           message: 'Access denied. Only course instructor can grade submissions.'
         });
       }
 
-      // Validate points
-      if (points > submission.assignment.maxPoints) {
+      const maxPoints = Number(submission.max_points);
+      const pointsEarned = Number(points);
+
+      if (!Number.isFinite(pointsEarned) || pointsEarned < 0) {
         return res.status(400).json({
           success: false,
-          message: `Points cannot exceed maximum points (${submission.assignment.maxPoints})`
+          message: 'Points must be a number of 0 or more'
         });
       }
 
-      // Update submission with grade
-      submission.points = points;
-      submission.feedback = feedback;
-      submission.comments = comments;
-      submission.rubricScores = rubricScores || [];
-      submission.gradedBy = req.user.id;
-      submission.gradedAt = new Date();
-      submission.status = 'graded';
-
-      await submission.save();
-
-      // Update or create grade record
-      let grade = await Grade.findOne({
-        student: submission.student._id,
-        course: course._id
-      });
-
-      if (!grade) {
-        grade = new Grade({
-          student: submission.student._id,
-          course: course._id,
-          assignmentGrades: []
+      if (pointsEarned > maxPoints) {
+        return res.status(400).json({
+          success: false,
+          message: `Points cannot exceed maximum points (${maxPoints})`
         });
       }
 
-      // Update assignment grade
-      const assignmentGradeIndex = grade.assignmentGrades.findIndex(
-        ag => ag.assignment.toString() === submission.assignment._id.toString()
-      );
+      const percentage = percentageOf(pointsEarned, maxPoints);
 
-      if (assignmentGradeIndex > -1) {
-        grade.assignmentGrades[assignmentGradeIndex] = {
-          assignment: submission.assignment._id,
-          points: points,
-          maxPoints: submission.assignment.maxPoints,
-          gradedAt: new Date()
-        };
+      const gradeData = {
+        submission_id: submissionId,
+        assignment_id: submission.assignment_id,
+        student_id: submission.student_id,
+        teacher_id: req.user.id,
+        points_earned: pointsEarned,
+        max_points: maxPoints,
+        grade: percentage === null ? null : Helpers.getGradeFromPercentage(percentage),
+        feedback: feedback || comments || null,
+        grade_points: gradePointsFromPercentage(percentage)
+      };
+
+      // One grade row per submission
+      const existing = await db.query('SELECT id FROM grades WHERE submission_id = ?', [submissionId]);
+
+      let gradeId;
+      if (existing.length > 0) {
+        gradeId = existing[0].id;
+        await Grade.update(gradeId, gradeData);
       } else {
-        grade.assignmentGrades.push({
-          assignment: submission.assignment._id,
-          points: points,
-          maxPoints: submission.assignment.maxPoints,
-          gradedAt: new Date()
-        });
+        gradeId = await Grade.create(gradeData);
       }
 
-      // Recalculate overall grade
-      await calculateOverallGrade(grade);
+      if (!gradeId) {
+        throw new Error('Grade could not be saved');
+      }
 
-      await grade.save();
+      const updatedSubmission = await Submission.update(submissionId, { status: 'graded' });
 
       res.status(200).json({
         success: true,
         message: 'Submission graded successfully',
         data: {
-          submission,
-          grade: grade.overallGrade
+          submission: updatedSubmission,
+          grade: percentage
         }
       });
     } catch (error) {
@@ -140,22 +134,38 @@ const gradeController = {
         });
       }
 
-      const course = await Course.findById(assignment.course);
-      if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+      const course = await getCourseForAssignment(assignmentId);
+      if (!course) {
+        return res.status(404).json({
+          success: false,
+          message: 'Course not found'
+        });
+      }
+
+      if (!canManageCourse(course, req.user)) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
         });
       }
 
+      const maxPoints = Number(assignment.max_points);
       const results = {
         successful: [],
         failed: []
       };
 
       for (const gradeData of grades) {
+        const submissionId = gradeData.submissionId || gradeData.submission_id || null;
+
         try {
-          const { submissionId, points, feedback, comments } = gradeData;
+          if (!submissionId) {
+            results.failed.push({
+              submissionId: null,
+              error: 'Submission ID is required'
+            });
+            continue;
+          }
 
           const submission = await Submission.findById(submissionId);
           if (!submission) {
@@ -166,30 +176,53 @@ const gradeController = {
             continue;
           }
 
-          if (points > assignment.maxPoints) {
+          if (Number(submission.assignment_id) !== Number(assignmentId)) {
             results.failed.push({
               submissionId,
-              error: `Points exceed maximum (${assignment.maxPoints})`
+              error: 'Submission does not belong to this assignment'
             });
             continue;
           }
 
-          submission.points = points;
-          submission.feedback = feedback;
-          submission.comments = comments;
-          submission.gradedBy = req.user.id;
-          submission.gradedAt = new Date();
-          submission.status = 'graded';
+          const pointsValue = gradeData.points !== undefined ? gradeData.points : gradeData.score;
+          const pointsEarned = Number(pointsValue);
 
-          await submission.save();
+          if (!Number.isFinite(pointsEarned) || pointsEarned < 0) {
+            results.failed.push({
+              submissionId,
+              error: 'Points must be a number of 0 or more'
+            });
+            continue;
+          }
 
-          // Update grade record
-          await updateStudentGrade(submission.student, course._id, assignment._id, points, assignment.maxPoints);
+          if (pointsEarned > maxPoints) {
+            results.failed.push({
+              submissionId,
+              error: `Points exceed maximum (${maxPoints})`
+            });
+            continue;
+          }
+
+          const percentage = percentageOf(pointsEarned, maxPoints);
+
+          await saveGradeRow({
+            submission_id: submissionId,
+            assignment_id: Number(assignmentId),
+            student_id: submission.student_id,
+            teacher_id: req.user.id,
+            points_earned: pointsEarned,
+            max_points: maxPoints,
+            grade: percentage === null ? null : Helpers.getGradeFromPercentage(percentage),
+            feedback: gradeData.feedback || null,
+            grade_points: gradePointsFromPercentage(percentage)
+          });
+
+          await Submission.update(submissionId, { status: 'graded' });
 
           results.successful.push(submissionId);
         } catch (error) {
           results.failed.push({
-            submissionId: gradeData.submissionId,
+            submissionId,
             error: error.message
           });
         }
@@ -214,7 +247,8 @@ const gradeController = {
   getCourseGrades: async (req, res) => {
     try {
       const { courseId } = req.params;
-      const { page = 1, limit = 50 } = req.query;
+      const page = parseInt(req.query.page, 10) || 1;
+      const limit = parseInt(req.query.limit, 10) || 50;
 
       // Verify course and permissions
       const course = await Course.findById(courseId);
@@ -225,49 +259,36 @@ const gradeController = {
         });
       }
 
-      // Students can only see their own grades
-      if (req.user.role === 'student') {
-        const grade = await Grade.findOne({
-          student: req.user.id,
-          course: courseId
-        })
-          .populate('student', 'firstName lastName studentId')
-          .populate('assignmentGrades.assignment', 'title maxPoints assignmentType');
+      const isStudent = req.user.role_name === 'student';
 
-        if (!grade) {
-          return res.status(404).json({
-            success: false,
-            message: 'No grades found'
-          });
-        }
-
-        return res.status(200).json({
-          success: true,
-          data: grade
+      // Students may only read their own grades; everyone else must own the course
+      if (!isStudent && !canManageCourse(course, req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Only the course instructor or an admin can read the gradebook.'
         });
       }
 
-      // Instructors and admins can see all grades
-      const grades = await Grade.find({ course: courseId })
-        .populate('student', 'firstName lastName studentId email')
-        .populate('assignmentGrades.assignment', 'title maxPoints assignmentType dueDate')
-        .sort({ 'student.lastName': 1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
+      const rows = await Grade.findByCourse(courseId);
+      const visibleRows = isStudent
+        ? rows.filter((row) => Number(row.student_id) === Number(req.user.id))
+        : rows;
 
-      const total = await Grade.countDocuments({ course: courseId });
+      const offset = (page - 1) * limit;
+      const grades = visibleRows.slice(offset, offset + limit);
 
       res.status(200).json({
         success: true,
         data: {
           grades,
           course: {
-            name: course.courseName,
-            code: course.courseCode
+            id: course.id,
+            name: course.title,
+            code: course.course_code
           },
-          totalPages: Math.ceil(total / limit),
+          totalPages: Math.max(1, Math.ceil(visibleRows.length / limit)),
           currentPage: page,
-          total
+          total: visibleRows.length
         }
       });
     } catch (error) {
@@ -283,7 +304,7 @@ const gradeController = {
   // Get student gradebook
   getStudentGradebook: async (req, res) => {
     try {
-      const studentId = req.user.role === 'student' ? req.user.id : req.params.studentId;
+      const studentId = req.user.role_name === 'student' ? req.user.id : req.params.studentId;
 
       if (!studentId) {
         return res.status(400).json({
@@ -293,30 +314,41 @@ const gradeController = {
       }
 
       // Check permissions
-      if (req.user.role === 'student' && studentId !== req.user.id) {
+      if (req.user.role_name === 'student' && Number(studentId) !== Number(req.user.id)) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
         });
       }
 
-      const grades = await Grade.find({ student: studentId })
-        .populate('course', 'courseCode courseName credits instructor')
-        .populate('assignmentGrades.assignment', 'title maxPoints assignmentType dueDate')
-        .populate({
-          path: 'course',
-          populate: { path: 'instructor', select: 'firstName lastName' }
-        });
+      const rows = await Grade.findByStudent(studentId);
 
-      // Calculate overall GPA
-      const overallStats = calculateOverallStats(grades);
+      const courseIds = [...new Set(rows.map((row) => row.course_id))];
+      const creditsByCourse = await getCreditsByCourse(courseIds);
+
+      const [student] = await db.query(
+        'SELECT id, name, student_id FROM users WHERE id = ?',
+        [studentId]
+      );
+
+      const grades = buildCourseGradebook(rows, creditsByCourse);
+
+      const overallStats = Helpers.calculateGPA(
+        grades
+          .filter((course) => course.grade !== null)
+          .map((course) => ({
+            grade_points: gradePointsFromPercentage(course.grade),
+            credits: course.credits
+          }))
+      );
+      overallStats.totalCourses = grades.length;
 
       res.status(200).json({
         success: true,
         data: {
           grades,
           overallStats,
-          student: grades[0]?.student || studentId
+          student: student || { id: studentId, name: null, student_id: null }
         }
       });
     } catch (error) {
@@ -343,62 +375,79 @@ const gradeController = {
         });
       }
 
-      // Verify permissions
-      const course = await Course.findById(grade.course);
-      if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied'
-        });
-      }
-
-      const assignmentGradeIndex = grade.assignmentGrades.findIndex(
-        ag => ag.assignment.toString() === assignmentId
-      );
-
-      if (assignmentGradeIndex === -1) {
+      if (Number(grade.assignment_id) !== Number(assignmentId)) {
         return res.status(404).json({
           success: false,
           message: 'Assignment grade not found'
         });
       }
 
-      // Get assignment for max points validation
-      const assignment = await Assignment.findById(assignmentId);
-      if (points > assignment.maxPoints) {
-        return res.status(400).json({
+      // Course ownership, through the assignment the grade belongs to
+      const course = await getCourseForAssignment(assignmentId);
+      if (!course) {
+        return res.status(404).json({
           success: false,
-          message: `Points cannot exceed maximum points (${assignment.maxPoints})`
+          message: 'Course not found'
         });
       }
 
-      grade.assignmentGrades[assignmentGradeIndex].points = points;
-      grade.assignmentGrades[assignmentGradeIndex].feedback = feedback;
-      grade.assignmentGrades[assignmentGradeIndex].updatedAt = new Date();
+      if (!canManageCourse(course, req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied'
+        });
+      }
 
-      // Recalculate overall grade
-      await calculateOverallGrade(grade);
+      // Get assignment for max points validation
+      const assignment = await Assignment.findById(assignmentId);
+      if (!assignment) {
+        return res.status(404).json({
+          success: false,
+          message: 'Assignment not found'
+        });
+      }
 
-      await grade.save();
+      const maxPoints = Number(assignment.max_points);
+      const pointsEarned = Number(points);
 
-      // Update corresponding submission
-      await Submission.findOneAndUpdate(
-        {
-          student: grade.student,
-          assignment: assignmentId
-        },
-        {
-          points: points,
-          feedback: feedback,
-          gradedBy: req.user.id,
-          gradedAt: new Date()
-        }
-      );
+      if (!Number.isFinite(pointsEarned) || pointsEarned < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Points must be a number of 0 or more'
+        });
+      }
+
+      if (pointsEarned > maxPoints) {
+        return res.status(400).json({
+          success: false,
+          message: `Points cannot exceed maximum points (${maxPoints})`
+        });
+      }
+
+      const percentage = percentageOf(pointsEarned, maxPoints);
+
+      await Grade.update(gradeId, {
+        points_earned: pointsEarned,
+        max_points: maxPoints,
+        grade: percentage === null ? null : Helpers.getGradeFromPercentage(percentage),
+        feedback,
+        grade_points: gradePointsFromPercentage(percentage)
+      });
+
+      // Points and feedback live on the grade row, so only the status is mirrored here
+      if (grade.submission_id) {
+        await db.query(
+          "UPDATE submissions SET status = 'graded', updated_at = NOW() WHERE id = ?",
+          [grade.submission_id]
+        );
+      }
+
+      const updated = await Grade.findById(gradeId);
 
       res.status(200).json({
         success: true,
         message: 'Grade updated successfully',
-        data: grade
+        data: updated
       });
     } catch (error) {
       console.error('Update grade error:', error);
@@ -415,24 +464,75 @@ const gradeController = {
     try {
       const { courseId } = req.params;
 
-      const course = await Course.findById(courseId);
-      if (!course) {
+      // Ownership comes from the join chain courses -> assignments -> grades
+      const rows = await db.query(`
+        SELECT
+          c.id,
+          c.title,
+          c.course_code,
+          c.teacher_id,
+          COUNT(DISTINCT CASE WHEN g.id IS NOT NULL THEN g.student_id END) as total_students,
+          COUNT(g.id) as graded_count,
+          COALESCE(AVG(g.points_earned), 0) as average_points,
+          COALESCE(AVG(CASE WHEN g.max_points > 0 THEN (g.points_earned / g.max_points) * 100 END), 0) as average_percentage,
+          COALESCE(MAX(CASE WHEN g.max_points > 0 THEN (g.points_earned / g.max_points) * 100 END), 0) as highest_percentage,
+          COALESCE(MIN(CASE WHEN g.max_points > 0 THEN (g.points_earned / g.max_points) * 100 END), 0) as lowest_percentage,
+          SUM(CASE WHEN g.grade = 'A' THEN 1 ELSE 0 END) as grade_a,
+          SUM(CASE WHEN g.grade = 'B' THEN 1 ELSE 0 END) as grade_b,
+          SUM(CASE WHEN g.grade = 'C' THEN 1 ELSE 0 END) as grade_c,
+          SUM(CASE WHEN g.grade = 'D' THEN 1 ELSE 0 END) as grade_d,
+          SUM(CASE WHEN g.grade = 'F' OR g.grade IS NULL THEN 1 ELSE 0 END) as grade_f
+        FROM courses c
+        LEFT JOIN assignments a ON a.course_id = c.id
+        LEFT JOIN grades g ON g.assignment_id = a.id
+        WHERE c.id = ?
+        GROUP BY c.id
+      `, [courseId]);
+
+      if (rows.length === 0) {
         return res.status(404).json({
           success: false,
           message: 'Course not found'
         });
       }
 
-      const grades = await Grade.find({ course: courseId });
+      const row = rows[0];
 
-      if (grades.length === 0) {
+      if (!canManageCourse(row, req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Only the course instructor or an admin can read grade statistics.'
+        });
+      }
+
+      const totalStudents = Number(row.total_students || 0);
+
+      if (Number(row.graded_count || 0) === 0) {
         return res.status(404).json({
           success: false,
           message: 'No grades found for this course'
         });
       }
 
-      const statistics = calculateCourseStatistics(grades, course);
+      const statistics = {
+        course: row.title,
+        courseId: row.id,
+        courseCode: row.course_code,
+        totalStudents,
+        gradedStudents: totalStudents,
+        gradedCount: Number(row.graded_count || 0),
+        averagePoints: round2(row.average_points),
+        averageGrade: round2(row.average_percentage),
+        highestGrade: round2(row.highest_percentage),
+        lowestGrade: round2(row.lowest_percentage),
+        gradeDistribution: {
+          A: Number(row.grade_a || 0),
+          B: Number(row.grade_b || 0),
+          C: Number(row.grade_c || 0),
+          D: Number(row.grade_d || 0),
+          F: Number(row.grade_f || 0)
+        }
+      };
 
       res.status(200).json({
         success: true,
@@ -452,34 +552,77 @@ const gradeController = {
   exportGrades: async (req, res) => {
     try {
       const { courseId, format = 'csv' } = req.params;
+      const isAdmin = req.user.role_name === 'admin';
 
-      const course = await Course.findById(courseId);
+      // Ownership is enforced inside the join, so a foreign course exports nothing
+      const rows = await db.query(`
+        SELECT
+          c.id,
+          c.title,
+          c.course_code,
+          g.id as grade_id,
+          g.assignment_id,
+          g.student_id,
+          g.points_earned,
+          g.max_points,
+          g.grade,
+          g.feedback,
+          g.graded_at,
+          a.title as assignment_title,
+          u.name as student_name,
+          u.student_id as student_number
+        FROM grades g
+        JOIN assignments a ON g.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        JOIN users u ON g.student_id = u.id
+        WHERE a.course_id = ?${isAdmin ? '' : ' AND c.teacher_id = ?'}
+        ORDER BY u.name, a.title
+      `, isAdmin ? [courseId] : [courseId, req.user.id]);
+
+      let course = rows.length > 0 ? rows[0] : null;
+
       if (!course) {
-        return res.status(404).json({
-          success: false,
-          message: 'Course not found'
+        const [found] = await db.query(
+          'SELECT c.id, c.title, c.course_code, c.teacher_id FROM courses c WHERE c.id = ?',
+          [courseId]
+        );
+
+        if (!found) {
+          return res.status(404).json({
+            success: false,
+            message: 'Course not found'
+          });
+        }
+
+        if (!canManageCourse(found, req.user)) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied'
+          });
+        }
+
+        course = found;
+      }
+
+      const grades = buildStudentExport(rows);
+
+      if (format !== 'csv') {
+        return res.status(200).json({
+          success: true,
+          data: grades
         });
       }
 
-      const grades = await Grade.find({ course: courseId })
-        .populate('student', 'firstName lastName studentId')
-        .populate('assignmentGrades.assignment', 'title maxPoints');
+      const csvData = convertGradesToCSV(grades, course);
 
-      if (format === 'csv') {
-        const csvData = convertGradesToCSV(grades, course);
-        
-        res.set({
-          'Content-Type': 'text/csv',
-          'Content-Disposition': `attachment; filename=grades-${course.courseCode}-${new Date().toISOString().split('T')[0]}.csv`
-        });
+      const filename = `grades-${sanitizeFilename(course.course_code)}-${Helpers.formatDate(new Date())}.csv`;
 
-        return res.send(csvData);
-      }
-
-      res.status(200).json({
-        success: true,
-        data: grades
+      res.set({
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${filename}"`
       });
+
+      return res.send(csvData);
     } catch (error) {
       console.error('Export grades error:', error);
       res.status(500).json({
@@ -492,164 +635,217 @@ const gradeController = {
 };
 
 // Helper functions
-async function calculateOverallGrade(grade) {
-  const assignments = await Assignment.find({
-    _id: { $in: grade.assignmentGrades.map(ag => ag.assignment) }
-  });
 
-  let totalWeightedPoints = 0;
-  let totalMaxPoints = 0;
-
-  grade.assignmentGrades.forEach(ag => {
-    const assignment = assignments.find(a => a._id.toString() === ag.assignment.toString());
-    if (assignment && ag.points !== null) {
-      totalWeightedPoints += ag.points;
-      totalMaxPoints += assignment.maxPoints;
-    }
-  });
-
-  grade.overallGrade = totalMaxPoints > 0 ? (totalWeightedPoints / totalMaxPoints) * 100 : 0;
-  grade.letterGrade = calculateLetterGrade(grade.overallGrade);
-  grade.updatedAt = new Date();
+// Admins own every course; an instructor owns the course they teach
+function canManageCourse(course, user) {
+  if (!user) return false;
+  if (user.role_name === 'admin') return true;
+  return Number(course.teacher_id) === Number(user.id);
 }
 
-function calculateLetterGrade(percentage) {
-  if (percentage >= 90) return 'A';
-  if (percentage >= 80) return 'B';
-  if (percentage >= 70) return 'C';
-  if (percentage >= 60) return 'D';
-  return 'F';
+// The course an assignment belongs to, with the owner who may grade it
+async function getCourseForAssignment(assignmentId) {
+  const rows = await db.query(`
+    SELECT c.id, c.title, c.course_code, c.teacher_id
+    FROM assignments a
+    JOIN courses c ON a.course_id = c.id
+    WHERE a.id = ?
+  `, [assignmentId]);
+
+  return rows[0] || null;
 }
 
-function calculateOverallStats(grades) {
-  let totalCredits = 0;
-  let totalGradePoints = 0;
+// One grade row per submission: update when it exists, insert when it does not
+async function saveGradeRow(gradeData) {
+  const existing = await db.query('SELECT id FROM grades WHERE submission_id = ?', [gradeData.submission_id]);
 
-  grades.forEach(grade => {
-    const course = grade.course;
-    if (grade.overallGrade !== null) {
-      const gradePoint = calculateGradePoint(grade.letterGrade);
-      totalGradePoints += gradePoint * course.credits;
-      totalCredits += course.credits;
-    }
-  });
-
-  return {
-    gpa: totalCredits > 0 ? totalGradePoints / totalCredits : 0,
-    totalCredits,
-    totalCourses: grades.length
-  };
-}
-
-function calculateGradePoint(letterGrade) {
-  const gradePoints = {
-    'A': 4.0,
-    'B': 3.0,
-    'C': 2.0,
-    'D': 1.0,
-    'F': 0.0
-  };
-  return gradePoints[letterGrade] || 0;
-}
-
-function calculateCourseStatistics(grades, course) {
-  const overallGrades = grades.map(g => g.overallGrade).filter(g => g !== null);
-  
-  if (overallGrades.length === 0) {
-    return {
-      course: course.courseName,
-      totalStudents: grades.length,
-      message: 'No graded students'
-    };
+  if (existing.length > 0) {
+    await Grade.update(existing[0].id, gradeData);
+    return existing[0].id;
   }
 
-  const average = overallGrades.reduce((a, b) => a + b, 0) / overallGrades.length;
-  const max = Math.max(...overallGrades);
-  const min = Math.min(...overallGrades);
+  return Grade.create(gradeData);
+}
 
-  // Grade distribution
-  const distribution = {
-    A: overallGrades.filter(g => g >= 90).length,
-    B: overallGrades.filter(g => g >= 80 && g < 90).length,
-    C: overallGrades.filter(g => g >= 70 && g < 80).length,
-    D: overallGrades.filter(g => g >= 60 && g < 70).length,
-    F: overallGrades.filter(g => g < 60).length
-  };
+function round2(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0;
+  return Math.round(number * 100) / 100;
+}
 
-  return {
-    course: course.courseName,
-    totalStudents: grades.length,
-    gradedStudents: overallGrades.length,
-    averageGrade: Math.round(average * 100) / 100,
-    highestGrade: Math.round(max * 100) / 100,
-    lowestGrade: Math.round(min * 100) / 100,
-    gradeDistribution: distribution
-  };
+// Percentage scored across a set of grade rows (null when nothing was graded)
+function percentageOf(pointsEarned, maxPoints) {
+  const earned = Number(pointsEarned);
+  const max = Number(maxPoints);
+
+  if (!Number.isFinite(earned) || !Number.isFinite(max) || max <= 0) return null;
+
+  return round2((earned / max) * 100);
+}
+
+// Grade points on the 4.0 scale, matching Instructor model grading
+function gradePointsFromPercentage(percentage) {
+  if (percentage === null) return null;
+  if (percentage >= 90) return 4.0;
+  if (percentage >= 85) return 3.7;
+  if (percentage >= 80) return 3.3;
+  if (percentage >= 75) return 3.0;
+  if (percentage >= 70) return 2.7;
+  if (percentage >= 65) return 2.3;
+  if (percentage >= 60) return 2.0;
+  if (percentage >= 55) return 1.7;
+  if (percentage >= 50) return 1.3;
+  if (percentage >= 45) return 1.0;
+  return 0.0;
+}
+
+// Course credits keyed by course id, for the GPA
+async function getCreditsByCourse(courseIds) {
+  const creditsByCourse = {};
+  if (courseIds.length === 0) return creditsByCourse;
+
+  const rows = await db.query('SELECT id, credits FROM courses WHERE id IN (?)', [courseIds]);
+  for (const row of rows) {
+    creditsByCourse[row.id] = Number(row.credits) || 0;
+  }
+
+  return creditsByCourse;
+}
+
+// Grade rows grouped per course, with the overall percentage for each
+function buildCourseGradebook(rows, creditsByCourse) {
+  const byCourse = {};
+
+  for (const row of rows) {
+    const key = row.course_id;
+
+    if (!byCourse[key]) {
+      byCourse[key] = {
+        course_id: row.course_id,
+        course_code: row.course_code,
+        course_title: row.course_title,
+        credits: creditsByCourse[row.course_id] || 0,
+        grade: null,
+        letterGrade: null,
+        assignments: []
+      };
+    }
+
+    byCourse[key].assignments.push({
+      id: row.id,
+      assignment_id: row.assignment_id,
+      assignment_title: row.assignment_title,
+      max_points: Number(row.max_points),
+      points_earned: Number(row.points_earned),
+      grade: row.grade,
+      feedback: row.feedback,
+      graded_at: row.graded_at
+    });
+  }
+
+  return Object.values(byCourse)
+    .map((course) => {
+      const percentage = percentageOf(
+        course.assignments.reduce((sum, a) => sum + a.points_earned, 0),
+        course.assignments.reduce((sum, a) => sum + a.max_points, 0)
+      );
+
+      return {
+        ...course,
+        grade: percentage,
+        letterGrade: percentage === null ? null : Helpers.getGradeFromPercentage(percentage)
+      };
+    })
+    .sort((a, b) => a.course_title.localeCompare(b.course_title));
+}
+
+// Grade rows grouped per student, with the overall percentage for each
+function buildStudentExport(rows) {
+  const byStudent = {};
+
+  for (const row of rows) {
+    const key = row.student_id;
+
+    if (!byStudent[key]) {
+      byStudent[key] = {
+        student_id: row.student_id,
+        student_number: row.student_number,
+        student_name: row.student_name,
+        overallGrade: null,
+        letterGrade: null,
+        grades: []
+      };
+    }
+
+    byStudent[key].grades.push(row);
+  }
+
+  return Object.values(byStudent).map((student) => {
+    const percentage = percentageOf(
+      student.grades.reduce((sum, row) => sum + Number(row.points_earned), 0),
+      student.grades.reduce((sum, row) => sum + Number(row.max_points), 0)
+    );
+
+    return {
+      ...student,
+      overallGrade: percentage,
+      letterGrade: percentage === null ? null : Helpers.getGradeFromPercentage(percentage)
+    };
+  });
+}
+
+// CSV formula injection: quote every cell and prefix = + - @ with a single quote
+function csvCell(value) {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const guarded = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+
+  return `"${guarded.replace(/"/g, '""')}"`;
 }
 
 function convertGradesToCSV(grades, course) {
   const headers = ['Student ID', 'Name', 'Overall Grade', 'Letter Grade'];
-  
+
   // Get all assignment titles
   const assignmentTitles = [];
-  if (grades.length > 0 && grades[0].assignmentGrades.length > 0) {
-    grades[0].assignmentGrades.forEach(ag => {
-      assignmentTitles.push(ag.assignment.title);
-    });
+  const seenTitles = new Set();
+  for (const grade of grades) {
+    for (const row of grade.grades) {
+      if (!seenTitles.has(row.assignment_title)) {
+        seenTitles.add(row.assignment_title);
+        assignmentTitles.push(row.assignment_title);
+      }
+    }
   }
 
   const allHeaders = [...headers, ...assignmentTitles];
   const csvRows = [allHeaders];
 
-  grades.forEach(grade => {
+  grades.forEach((grade) => {
+    const byTitle = new Map(grade.grades.map((row) => [row.assignment_title, row]));
+
     const row = [
-      grade.student.studentId,
-      `${grade.student.firstName} ${grade.student.lastName}`,
-      grade.overallGrade ? Math.round(grade.overallGrade * 100) / 100 : '',
+      grade.student_number,
+      grade.student_name,
+      grade.overallGrade === null ? '' : grade.overallGrade,
       grade.letterGrade || ''
     ];
 
     // Add assignment grades
-    grade.assignmentGrades.forEach(ag => {
-      row.push(ag.points !== null ? ag.points : '');
+    assignmentTitles.forEach((title) => {
+      const assignmentGrade = byTitle.get(title);
+      row.push(assignmentGrade ? `${assignmentGrade.points_earned}/${assignmentGrade.max_points}` : '');
     });
 
     csvRows.push(row);
   });
 
-  return csvRows.map(row => row.join(',')).join('\n');
+  return csvRows.map((row) => row.map(csvCell).join(',')).join('\r\n');
 }
 
-async function updateStudentGrade(studentId, courseId, assignmentId, points, maxPoints) {
-  let grade = await Grade.findOne({ student: studentId, course: courseId });
+function sanitizeFilename(value) {
+  const safe = String(value === null || value === undefined ? '' : value).replace(/[^A-Za-z0-9._-]/g, '');
 
-  if (!grade) {
-    grade = new Grade({
-      student: studentId,
-      course: courseId,
-      assignmentGrades: []
-    });
-  }
-
-  const assignmentGradeIndex = grade.assignmentGrades.findIndex(
-    ag => ag.assignment.toString() === assignmentId.toString()
-  );
-
-  if (assignmentGradeIndex > -1) {
-    grade.assignmentGrades[assignmentGradeIndex].points = points;
-    grade.assignmentGrades[assignmentGradeIndex].maxPoints = maxPoints;
-    grade.assignmentGrades[assignmentGradeIndex].updatedAt = new Date();
-  } else {
-    grade.assignmentGrades.push({
-      assignment: assignmentId,
-      points: points,
-      maxPoints: maxPoints,
-      gradedAt: new Date()
-    });
-  }
-
-  await calculateOverallGrade(grade);
-  await grade.save();
+  return safe || 'course';
 }
 
 module.exports = gradeController;

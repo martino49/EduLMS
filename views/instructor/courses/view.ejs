@@ -1,9 +1,4 @@
-<%- include('../../../layouts/instructor-layout', { title: title, pageTitle: pageTitle, currentPage: 'courses' ,
-    breadcrumbs: breadcrumbs, headerActions: [ { url: `/instructor/courses/${course.id}/edit`, text: 'Edit Course' ,
-    icon: 'fas fa-edit' , class: 'btn-outline-primary' }, { url: `/instructor/assignments/create?courseId=${course.id}`,
-    text: 'New Assignment' , icon: 'fas fa-plus' , class: 'btn-primary' } ] }) %>
-
-    <div class="row">
+<div class="row">
         <!-- Course Info Card -->
         <div class="col-md-8">
             <div class="card mb-4 shadow-sm">

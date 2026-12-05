@@ -149,7 +149,10 @@ class Submission {
       LEFT JOIN grades g ON s.id = g.submission_id
     `;
     
-    let countQuery = `SELECT COUNT(*) as total FROM submissions s`;
+    let countQuery = `SELECT COUNT(DISTINCT s.id) as total FROM submissions s
+      JOIN assignments a ON s.assignment_id = a.id
+      JOIN courses c ON a.course_id = c.id
+      JOIN users u ON s.student_id = u.id`;
     const params = [];
     const whereConditions = [];
 

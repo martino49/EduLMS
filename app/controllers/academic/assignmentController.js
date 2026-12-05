@@ -1,6 +1,66 @@
 const db = require('../../../config/database');
 const Assignment = require('../../models/Assignment');
+const Submission = require('../../models/Submission');
 const { ROLES } = require('../../../config/constants');
+
+// Admins may manage everything; instructors only the courses they teach
+const canTeachCourse = async (courseId, user) => {
+  if (user.role_name === ROLES.ADMIN) {
+    return true;
+  }
+
+  const courses = await db.query(
+    'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+    [courseId, user.id]
+  );
+
+  return courses.length > 0;
+};
+
+// An assignment belongs to a course, so ownership follows the course's teacher
+const canManageAssignment = async (assignmentId, user) => {
+  if (user.role_name === ROLES.ADMIN) {
+    return true;
+  }
+
+  const assignments = await db.query(`
+    SELECT a.id
+    FROM assignments a
+    JOIN courses c ON a.course_id = c.id
+    WHERE a.id = ? AND c.teacher_id = ?
+  `, [assignmentId, user.id]);
+
+  return assignments.length > 0;
+};
+
+// Submissions are managed through the assignment's course
+const canManageSubmission = async (submissionId, user) => {
+  if (user.role_name === ROLES.ADMIN) {
+    return true;
+  }
+
+  const submissions = await db.query(`
+    SELECT s.id
+    FROM submissions s
+    JOIN assignments a ON s.assignment_id = a.id
+    JOIN courses c ON a.course_id = c.id
+    WHERE s.id = ? AND c.teacher_id = ?
+  `, [submissionId, user.id]);
+
+  return submissions.length > 0;
+};
+
+// Keep only the fields the request actually sent (the models default the rest)
+const definedFields = (source, allowed) => {
+  const fields = {};
+  allowed.forEach((field) => {
+    if (source[field] !== undefined) {
+      fields[field] = source[field];
+    }
+  });
+
+  return fields;
+};
 
 const assignmentController = {
   // List all assignments (with pagination and filtering)
@@ -19,7 +79,7 @@ const assignmentController = {
       if (type) filters.type = type;
       if (search) filters.search = search;
 
-      const assignmentsData = await Assignment.getAssignments(filters, page, limit);
+      const assignmentsData = await Assignment.findAll(filters, page, limit);
 
       res.json({
         success: true,
@@ -49,7 +109,7 @@ const assignmentController = {
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 20;
 
-      const assignmentsData = await Assignment.getByCourse(courseId, page, limit);
+      const assignmentsData = await Assignment.findAll({ course_id: courseId }, page, limit);
 
       res.json({
         success: true,
@@ -114,7 +174,6 @@ const assignmentController = {
     try {
       const assignmentId = req.params.assignmentId;
       const studentId = req.user.id;
-      const submissionData = req.body;
 
       // Check if assignment exists and is active
       const assignment = await Assignment.findById(assignmentId);
@@ -135,23 +194,30 @@ const assignmentController = {
 
       // Check if already submitted
       const existingSubmission = await db.query(
-        'SELECT id FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?',
+        'SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?',
         [assignmentId, studentId]
       );
 
-      if (existingSubmission.length > 0 && !assignment.allow_multiple_attempts) {
+      if (existingSubmission.length > 0) {
         return res.status(400).json({
           success: false,
           message: 'You have already submitted this assignment'
         });
       }
 
-      const submissionId = await Assignment.submit(assignmentId, studentId, submissionData);
+      const submission = await Submission.create({
+        assignment_id: assignmentId,
+        student_id: studentId,
+        submission_text: req.body.submission_text || req.body.submissionText,
+        file_path: req.body.file_path,
+        file_name: req.body.file_name,
+        file_size: req.body.file_size
+      });
 
       res.json({
         success: true,
         message: 'Assignment submitted successfully',
-        data: { submissionId }
+        data: { submissionId: submission.submissionId }
       });
     } catch (error) {
       console.error('Submit assignment error:', error);
@@ -167,7 +233,7 @@ const assignmentController = {
   viewSubmission: async (req, res) => {
     try {
       const submissionId = req.params.submissionId;
-      const submission = await Assignment.getSubmission(submissionId);
+      const submission = await Submission.findById(submissionId);
 
       if (!submission) {
         return res.status(404).json({
@@ -205,11 +271,10 @@ const assignmentController = {
     try {
       const submissionId = req.params.submissionId;
       const studentId = req.user.id;
-      const updateData = req.body;
 
       // Check if submission belongs to student
       const submission = await db.query(
-        'SELECT * FROM assignment_submissions WHERE id = ? AND student_id = ?',
+        'SELECT * FROM submissions WHERE id = ? AND student_id = ?',
         [submissionId, studentId]
       );
 
@@ -220,16 +285,38 @@ const assignmentController = {
         });
       }
 
-      // Check if assignment allows updates
+      // The assignment must still be open for submissions
       const assignment = await Assignment.findById(submission[0].assignment_id);
-      if (!assignment.allow_updates) {
-        return res.status(400).json({
+      if (!assignment) {
+        return res.status(404).json({
           success: false,
-          message: 'This assignment does not allow submission updates'
+          message: 'Assignment not found'
         });
       }
 
-      await Assignment.updateSubmission(submissionId, updateData);
+      if (new Date(assignment.due_date) < new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Assignment submission deadline has passed'
+        });
+      }
+
+      const updateData = definedFields({
+        submission_text: req.body.submission_text || req.body.submissionText,
+        file_path: req.body.file_path,
+        file_name: req.body.file_name,
+        file_size: req.body.file_size,
+        status: req.body.status
+      }, ['submission_text', 'file_path', 'file_name', 'file_size', 'status']);
+
+      if (Object.keys(updateData).length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'No valid fields to update'
+        });
+      }
+
+      await Submission.update(submissionId, updateData);
 
       res.json({
         success: true,
@@ -253,7 +340,7 @@ const assignmentController = {
 
       // Check if submission belongs to student
       const submission = await db.query(
-        'SELECT * FROM assignment_submissions WHERE id = ? AND student_id = ?',
+        'SELECT * FROM submissions WHERE id = ? AND student_id = ?',
         [submissionId, studentId]
       );
 
@@ -264,7 +351,7 @@ const assignmentController = {
         });
       }
 
-      await Assignment.deleteSubmission(submissionId);
+      await Submission.delete(submissionId);
 
       res.json({
         success: true,
@@ -283,10 +370,39 @@ const assignmentController = {
   // Create assignment (instructor/admin only)
   createAssignment: async (req, res) => {
     try {
-      const instructorId = req.user.id;
-      const assignmentData = req.body;
+      const courseId = req.body.course_id || req.body.courseId;
 
-      const assignmentId = await Assignment.create(assignmentData, instructorId);
+      if (!req.body.title || !courseId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Assignment title and course are required'
+        });
+      }
+
+      // Instructors may only create assignments for their own courses
+      if (!(await canTeachCourse(courseId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to create assignments for this course'
+        });
+      }
+
+      // The teacher is always the authenticated user, never the request body
+      const assignmentData = {
+        title: req.body.title,
+        description: req.body.description,
+        instructions: req.body.instructions,
+        course_id: courseId,
+        teacher_id: req.user.id,
+        max_points: req.body.max_points || req.body.maxPoints,
+        due_date: req.body.due_date || req.body.dueDate,
+        submission_type: req.body.submission_type || req.body.submissionType,
+        max_file_size: req.body.max_file_size || req.body.maxFileSize,
+        allowed_extensions: req.body.allowed_extensions,
+        status: req.body.status
+      };
+
+      const assignmentId = await Assignment.create(assignmentData);
 
       res.json({
         success: true,
@@ -307,7 +423,36 @@ const assignmentController = {
   updateAssignment: async (req, res) => {
     try {
       const assignmentId = req.params.assignmentId;
-      const updateData = req.body;
+
+      // Only the course's instructor (or an admin) may change its assignments
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
+
+      const updateData = definedFields({
+        title: req.body.title,
+        description: req.body.description,
+        instructions: req.body.instructions,
+        max_points: req.body.max_points || req.body.maxPoints,
+        due_date: req.body.due_date || req.body.dueDate,
+        submission_type: req.body.submission_type || req.body.submissionType,
+        max_file_size: req.body.max_file_size || req.body.maxFileSize,
+        allowed_extensions: req.body.allowed_extensions,
+        status: req.body.status
+      }, [
+        'title', 'description', 'instructions', 'max_points', 'due_date',
+        'submission_type', 'max_file_size', 'allowed_extensions', 'status'
+      ]);
+
+      if (Object.keys(updateData).length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'No valid fields to update'
+        });
+      }
 
       await Assignment.update(assignmentId, updateData);
 
@@ -330,6 +475,14 @@ const assignmentController = {
     try {
       const assignmentId = req.params.assignmentId;
 
+      // Only the course's instructor (or an admin) may delete its assignments
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
+
       await Assignment.delete(assignmentId);
 
       res.json({
@@ -350,6 +503,14 @@ const assignmentController = {
   publishAssignment: async (req, res) => {
     try {
       const assignmentId = req.params.assignmentId;
+
+      // Only the course's instructor (or an admin) may publish its assignments
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
 
       await Assignment.publish(assignmentId);
 
@@ -372,7 +533,15 @@ const assignmentController = {
     try {
       const assignmentId = req.params.assignmentId;
 
-      await Assignment.unpublish(assignmentId);
+      // Only the course's instructor (or an admin) may unpublish its assignments
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
+
+      await Assignment.update(assignmentId, { status: 'draft' });
 
       res.json({
         success: true,
@@ -393,10 +562,21 @@ const assignmentController = {
     try {
       const assignmentId = req.params.assignmentId;
       const page = parseInt(req.query.page) || 1;
-      const limit = parseInt(req.query.page) || 20;
+      const limit = parseInt(req.query.limit) || 20;
       const status = req.query.status || '';
 
-      const submissionsData = await Assignment.getSubmissions(assignmentId, page, limit, status);
+      // Only the course's instructor (or an admin) may see its submissions
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
+
+      const filters = { assignment_id: assignmentId };
+      if (status) filters.status = status;
+
+      const submissionsData = await Submission.findAll(filters, page, limit);
 
       res.json({
         success: true,
@@ -425,7 +605,15 @@ const assignmentController = {
       const submissionId = req.params.submissionId;
       const gradeData = req.body;
 
-      await Assignment.gradeSubmission(submissionId, gradeData);
+      // Only the course's instructor (or an admin) may grade its submissions
+      if (!(await canManageSubmission(submissionId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to grade this submission'
+        });
+      }
+
+      await Assignment.gradeSubmission(submissionId, gradeData, req.user.id);
 
       res.json({
         success: true,
@@ -445,6 +633,15 @@ const assignmentController = {
   downloadAssignmentFiles: async (req, res) => {
     try {
       const assignmentId = req.params.assignmentId;
+
+      // Only the course's instructor (or an admin) may see its submission files
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
+
       const files = await Assignment.getFiles(assignmentId);
 
       res.json({
@@ -465,6 +662,17 @@ const assignmentController = {
   downloadSubmissionFile: async (req, res) => {
     try {
       const submissionId = req.params.submissionId;
+
+      // The submission's student, the course's instructor and admins may see it
+      const canDownload = await Assignment.canViewSubmission(submissionId, req.user.id, req.user.role_name);
+
+      if (!canDownload) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this submission'
+        });
+      }
+
       const file = await Assignment.getSubmissionFile(submissionId);
 
       if (!file) {
@@ -492,6 +700,15 @@ const assignmentController = {
   getAssignmentAnalytics: async (req, res) => {
     try {
       const assignmentId = req.params.assignmentId;
+
+      // Only the course's instructor (or an admin) may see its analytics
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
+
       const analytics = await Assignment.getAnalytics(assignmentId);
 
       res.json({
@@ -507,131 +724,20 @@ const assignmentController = {
       });
     }
   },
-  // Add these methods to your submissionController if needed:
-
-// Get student's own submissions
-getMySubmissions: async (req, res) => {
-  try {
-    const studentId = req.user.id;
-    const { page = 1, limit = 10, status } = req.query;
-    
-    const filter = { student: studentId };
-    if (status) filter.status = status;
-
-    const submissions = await Submission.find(filter)
-      .populate('assignment', 'title course dueDate')
-      .populate({
-        path: 'assignment',
-        populate: { path: 'course', select: 'name code' }
-      })
-      .sort({ submittedAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
-
-    const total = await Submission.countDocuments(filter);
-
-    res.json({
-      success: true,
-      data: {
-        submissions,
-        totalPages: Math.ceil(total / limit),
-        currentPage: page,
-        total
-      }
-    });
-  } catch (error) {
-    console.error('Get my submissions error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error loading submissions',
-      error: error.message
-    });
-  }
-},
-
-// Grade submission (instructor only)
-gradeSubmission: async (req, res) => {
-  try {
-    const { submissionId } = req.params;
-    const { points, feedback, gradedBy } = req.body;
-
-    const submission = await Submission.findById(submissionId);
-    if (!submission) {
-      return res.status(404).json({
-        success: false,
-        message: 'Submission not found'
-      });
-    }
-
-    submission.points = points;
-    submission.feedback = feedback;
-    submission.gradedBy = gradedBy || req.user.id;
-    submission.gradedAt = new Date();
-    submission.status = 'graded';
-
-    await submission.save();
-
-    res.json({
-      success: true,
-      message: 'Submission graded successfully',
-      data: submission
-    });
-  } catch (error) {
-    console.error('Grade submission error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error grading submission',
-      error: error.message
-    });
-  }
-},
-
-// Get course submissions (instructor only)
-getCourseSubmissions: async (req, res) => {
-  try {
-    const { courseId } = req.params;
-    const { page = 1, limit = 20 } = req.query;
-
-    // Get all assignments for the course
-    const assignments = await Assignment.find({ course: courseId });
-    const assignmentIds = assignments.map(a => a._id);
-
-    const submissions = await Submission.find({ 
-      assignment: { $in: assignmentIds } 
-    })
-      .populate('assignment', 'title dueDate')
-      .populate('student', 'firstName lastName studentId')
-      .sort({ submittedAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
-
-    const total = await Submission.countDocuments({ 
-      assignment: { $in: assignmentIds } 
-    });
-
-    res.json({
-      success: true,
-      data: {
-        submissions,
-        totalPages: Math.ceil(total / limit),
-        currentPage: page,
-        total
-      }
-    });
-  } catch (error) {
-    console.error('Get course submissions error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error loading course submissions',
-      error: error.message
-    });
-  }
-},
 
   // Get assignment statistics (instructor/admin only)
   getAssignmentStatistics: async (req, res) => {
     try {
       const assignmentId = req.params.assignmentId;
+
+      // Only the course's instructor (or an admin) may see its statistics
+      if (!(await canManageAssignment(assignmentId, req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to manage this assignment'
+        });
+      }
+
       const statistics = await Assignment.getStatistics(assignmentId);
 
       res.json({

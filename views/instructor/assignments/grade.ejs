@@ -1,7 +1,4 @@
-<%- include('../../../layouts/instructor-layout', { title: title, pageTitle: pageTitle, currentPage: 'submissions' ,
-    breadcrumbs: breadcrumbs }) %>
-
-    <div class="row justify-content-center">
+<div class="row justify-content-center">
         <div class="col-lg-10">
             <div class="row">
                 <!-- Submission Content -->
@@ -14,7 +11,7 @@
                             <div class="mb-4">
                                 <h6 class="fw-bold text-muted small text-uppercase mb-2">Student Response</h6>
                                 <div class="p-3 bg-light rounded border min-vh-25">
-                                    <%- submission.submission_text || 'No text content provided.' %>
+                                    <%= submission.submission_text || 'No text content provided.' %>
                                 </div>
                             </div>
 

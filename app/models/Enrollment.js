@@ -152,7 +152,10 @@ class Enrollment {
       LEFT JOIN grades g ON s.id = g.submission_id
     `;
     
-    let countQuery = `SELECT COUNT(*) as total FROM enrollments e`;
+    let countQuery = `SELECT COUNT(DISTINCT e.id) as total FROM enrollments e
+      JOIN users u ON e.student_id = u.id
+      JOIN courses c ON e.course_id = c.id
+      JOIN users inst ON c.teacher_id = inst.id`;
     const params = [];
     const whereConditions = [];
 

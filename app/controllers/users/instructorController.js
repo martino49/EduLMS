@@ -1,5 +1,6 @@
 const { pool: db } = require('../../../config/database');
 const Instructor = require('../../models/Instructor');
+const Attendance = require('../../models/Attendance');
 const { asyncHandler } = require('../../middleware/errorHandler');
 
 module.exports = {
@@ -47,13 +48,23 @@ module.exports = {
       const limit = 10;
 
       const coursesData = await Instructor.getCourses(instructorId, req.query, page, limit);
+      const courses = coursesData.courses || [];
+
+      const stats = {
+        totalCourses: courses.length,
+        activeCourses: courses.filter((course) => course.status === 'active').length,
+        totalStudents: courses.reduce((sum, course) => sum + Number(course.enrolled_students_count || 0), 0),
+        pendingAssignments: courses.reduce((sum, course) => sum + Number(course.assignments_count || 0), 0)
+      };
 
       res.render('instructor/courses/list', {
         title: 'My Courses - EduLMS',
         layout: 'layouts/instructor-layout',
         currentUser: req.user,
         currentPage: 'courses',
-        ...coursesData
+        ...coursesData,
+        stats,
+        filters: req.query
       });
     } catch (error) {
       console.error('List courses error:', error);
@@ -272,22 +283,35 @@ module.exports = {
       const page = parseInt(req.query.page) || 1;
       const limit = 10;
 
-      const assignmentsData = await db.query(`
+      const [assignments, courses, countResult] = await Promise.all([
+        db.query(`
         SELECT a.*, c.title as course_title, c.course_code
         FROM assignments a
         JOIN courses c ON a.course_id = c.id
         WHERE c.teacher_id = ?
         ORDER BY a.created_at DESC
         LIMIT ? OFFSET ?
-      `, [instructorId, limit, (page - 1) * limit]);
+      `, [instructorId, limit, (page - 1) * limit]),
+        db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]),
+        db.query(`
+        SELECT COUNT(*) as total FROM assignments a
+        JOIN courses c ON a.course_id = c.id
+        WHERE c.teacher_id = ?
+      `, [instructorId])
+      ]);
+
+      const total = countResult[0].total;
+      const filters = { courseId: req.query.courseId || '', status: req.query.status || '' };
 
       res.render('instructor/assignments/list', {
         title: 'Assignments - EduLMS',
         layout: 'layouts/instructor-layout',
         currentUser: req.user,
         currentPage: 'assignments',
-        assignments: assignmentsData,
-        pagination: { current: page, totalPages: 1 } // Simplified for now
+        assignments,
+        courses,
+        filters,
+        pagination: { current: page, totalPages: Math.max(1, Math.ceil(total / limit)), total }
       });
     } catch (error) {
       console.error('List assignments error:', error);
@@ -299,7 +323,7 @@ module.exports = {
   showCreateAssignment: asyncHandler(async (req, res) => {
     try {
       const instructorId = req.user.id;
-      const courses = await db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]);
+      const [courses] = await db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]);
 
       res.render('instructor/assignments/create', {
         title: 'Create Assignment - EduLMS',
@@ -342,7 +366,7 @@ module.exports = {
       const { assignmentId } = req.params;
       const instructorId = req.user.id;
 
-      const [assignmentResult] = await db.query(`
+      const [grades] = await db.query(`
         SELECT a.*, c.title as course_title, c.course_code
         FROM assignments a
         JOIN courses c ON a.course_id = c.id
@@ -381,7 +405,7 @@ module.exports = {
       const { assignmentId } = req.params;
       const instructorId = req.user.id;
 
-      const [assignmentResult] = await db.query(`
+      const [grades] = await db.query(`
         SELECT a.*, c.title as course_title, c.course_code
         FROM assignments a
         JOIN courses c ON a.course_id = c.id
@@ -393,7 +417,7 @@ module.exports = {
         return res.redirect('/instructor/assignments');
       }
 
-      const courses = await db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]);
+      const [courses] = await db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]);
 
       res.render('instructor/assignments/edit', {
         title: `Edit Assignment - ${assignmentResult[0].title}`,
@@ -545,23 +569,183 @@ module.exports = {
   }),
 
   gradebook: asyncHandler(async (req, res) => {
-    res.json({ message: 'Gradebook - Under construction' });
+    const { courseId } = req.params;
+    res.redirect(`/instructor/gradebook?courseId=${courseId}`);
   }),
 
+  // ---------- Attendance ----------
+
   showTakeAttendance: asyncHandler(async (req, res) => {
-    res.json({ message: 'Show take attendance form - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { courseId } = req.query;
+      const sessionDate = req.query.date || new Date().toISOString().slice(0, 10);
+
+      const [courses] = await db.query(
+        'SELECT id, title, course_code FROM courses WHERE teacher_id = ?',
+        [instructorId]
+      );
+
+      if (!courseId && courses.length === 0) {
+        return res.render('instructor/attendance/take', {
+          title: 'Take Attendance - EduLMS',
+          layout: 'layouts/instructor-layout',
+          currentUser: req.user,
+          currentPage: 'attendance',
+          courses: [],
+          students: [],
+          selectedCourseId: null,
+          sessionDate,
+          attendance: {}
+        });
+      }
+
+      const selectedCourseId = courseId || courses[0].id;
+
+      // Instructors only take attendance for their own courses
+      const owns = courses.some((course) => String(course.id) === String(selectedCourseId));
+      if (!owns && req.user.role_name !== 'admin') {
+        req.flash('error_msg', 'You can only take attendance for your own courses');
+        return res.redirect('/instructor/attendance/view');
+      }
+
+      const students = await Attendance.getSession(selectedCourseId, sessionDate);
+
+      res.render('instructor/attendance/take', {
+        title: 'Take Attendance - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'attendance',
+        courses,
+        students,
+        selectedCourseId,
+        sessionDate,
+        attendance: students.reduce((map, row) => {
+          if (row.status) map[String(row.student_id)] = row.status;
+          return map;
+        }, {})
+      });
+    } catch (error) {
+      console.error('Show take attendance error:', error);
+      req.flash('error_msg', 'Error loading attendance form');
+      res.redirect('/instructor/dashboard');
+    }
   }),
 
   takeAttendance: asyncHandler(async (req, res) => {
-    res.json({ message: 'Take attendance - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const courseId = req.body.courseId;
+      const sessionDate = req.body.sessionDate || req.body.date;
+      const records = Array.isArray(req.body.records) ? req.body.records : [];
+
+      if (!courseId || !sessionDate) {
+        return res.status(400).json({ success: false, message: 'courseId and sessionDate are required' });
+      }
+
+      const [owns] = await db.query(
+        'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, instructorId]
+      );
+      if (owns.length === 0 && req.user.role_name !== 'admin') {
+        return res.status(403).json({ success: false, message: 'You do not teach this course' });
+      }
+
+      const sanitized = records
+        .filter((record) => record && record.student_id)
+        .map((record) => ({
+          student_id: Number(record.student_id),
+          status: Attendance.VALID_STATUSES.includes(record.status) ? record.status : 'present',
+          remarks: record.remarks || null
+        }));
+
+      await Attendance.recordSession(courseId, sessionDate, sanitized, instructorId);
+
+      res.json({ success: true, message: `Attendance recorded for ${sanitized.length} student(s)` });
+    } catch (error) {
+      console.error('Take attendance error:', error);
+      res.status(500).json({ success: false, message: 'Error recording attendance', error: error.message });
+    }
   }),
 
   viewAttendance: asyncHandler(async (req, res) => {
-    res.json({ message: 'View attendance - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { courseId, from, to } = req.query;
+
+      const [courses] = await db.query(
+        'SELECT id, title, course_code FROM courses WHERE teacher_id = ?',
+        [instructorId]
+      );
+
+      let sessions = [];
+      let summary = [];
+      let selectedCourseId = courseId || (courses[0] && courses[0].id) || null;
+
+      if (selectedCourseId) {
+        sessions = await Attendance.getSessions(selectedCourseId);
+        summary = await Attendance.getCourseSummary(selectedCourseId, from || null, to || null);
+      }
+
+      res.render('instructor/attendance/view', {
+        title: 'Attendance - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'attendance',
+        courses,
+        selectedCourseId,
+        sessions,
+        summary,
+        filters: { from: from || '', to: to || '' }
+      });
+    } catch (error) {
+      console.error('View attendance error:', error);
+      req.flash('error_msg', 'Error loading attendance');
+      res.redirect('/instructor/dashboard');
+    }
   }),
 
   attendanceReports: asyncHandler(async (req, res) => {
-    res.json({ message: 'Attendance reports - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { courseId, from, to } = req.query;
+
+      const [courses] = await db.query(
+        'SELECT id, title, course_code FROM courses WHERE teacher_id = ?',
+        [instructorId]
+      );
+
+      let summary = [];
+      let totals = { total_sessions: 0, present: 0, absent: 0, late: 0, excused: 0 };
+      let selectedCourseId = courseId || (courses[0] && courses[0].id) || null;
+
+      if (selectedCourseId) {
+        summary = await Attendance.getCourseSummary(selectedCourseId, from || null, to || null);
+        const rows = await Attendance.getByCourse(selectedCourseId, from || null, to || null);
+        totals = rows.reduce((acc, row) => {
+          acc.total_sessions += 1;
+          acc[row.status] = (acc[row.status] || 0) + 1;
+          return acc;
+        }, { total_sessions: 0, present: 0, absent: 0, late: 0, excused: 0 });
+      }
+
+      res.render('instructor/attendance/reports', {
+        title: 'Attendance Reports - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'attendance',
+        courses,
+        selectedCourseId,
+        summary,
+        totals,
+        lowAttendance: summary.filter((row) => Number(row.attendance_rate) < 75),
+        filters: { from: from || '', to: to || '' }
+      });
+    } catch (error) {
+      console.error('Attendance reports error:', error);
+      req.flash('error_msg', 'Error loading attendance reports');
+      res.redirect('/instructor/attendance/view');
+    }
   }),
 
   viewProfile: asyncHandler(async (req, res) => {
@@ -632,10 +816,21 @@ module.exports = {
 
   listNotifications: asyncHandler(async (req, res) => {
     try {
-      const instructorId = req.user.id;
-      const [notifications] = await db.query(
-        'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC',
+const instructorId = req.user.id;
+      const [courses] = await db.query(
+        'SELECT id, title, course_code FROM courses WHERE teacher_id = ?',
         [instructorId]
+      );
+      const [notifications] = await db.query(
+        `SELECT n.*, c.title as course_title
+         FROM notifications n
+         LEFT JOIN courses c ON n.related_type = 'course' AND n.related_id = c.id
+         WHERE n.user_id = ? OR (n.related_type = 'course' AND n.related_id IN (
+           SELECT id FROM courses WHERE teacher_id = ?
+         ))
+         ORDER BY n.created_at DESC
+         LIMIT 50`,
+        [instructorId, instructorId]
       );
 
       res.render('instructor/notifications/list', {
@@ -644,6 +839,7 @@ module.exports = {
         currentUser: req.user,
         currentPage: 'notifications',
         notifications,
+        courses,
         pageTitle: 'My Notifications',
         breadcrumbs: [
           { title: 'Notifications', url: '/instructor/notifications', active: true }
@@ -686,7 +882,7 @@ module.exports = {
       const instructorId = req.user.id;
 
       // Get all students enrolled in the course
-      const [students] = await db.query(
+      const [notifications] = await db.query(
         'SELECT student_id FROM enrollments WHERE course_id = ? AND status = "active"',
         [courseId]
       );
@@ -776,7 +972,7 @@ module.exports = {
             ORDER BY due_date ASC
           `, [courseId]);
 
-          const [submissions] = await db.query(`
+          const [grades] = await db.query(`
             SELECT s.student_id, s.assignment_id, s.grade
             FROM submissions s
             JOIN assignments a ON s.assignment_id = a.id
@@ -816,41 +1012,41 @@ module.exports = {
     try {
       const instructorId = req.user.id;
 
-      // Basic stats for analytics dashboard
-      const [stats] = await db.query(`
-        SELECT 
-          (SELECT COUNT(*) FROM courses WHERE teacher_id = ?) as total_courses,
+// Basic stats for analytics dashboard
+  const [stats] = await db.query(`
+    SELECT
+    (SELECT COUNT(*) FROM courses WHERE teacher_id = ?) as total_courses,
           (SELECT COUNT(*) FROM enrollments e JOIN courses c ON e.course_id = c.id WHERE c.teacher_id = ?) as total_enrolled,
           (SELECT COUNT(*) FROM assignments a JOIN courses c ON a.course_id = c.id WHERE c.teacher_id = ?) as total_assignments,
           (SELECT COUNT(*) FROM submissions s JOIN assignments a ON s.assignment_id = a.id JOIN courses c ON a.course_id = c.id WHERE c.teacher_id = ?) as total_submissions
       `, [instructorId, instructorId, instructorId, instructorId]);
 
-      // Grade distribution
-      const [grades] = await db.query(`
-        SELECT 
-          CASE 
-            WHEN grade/a.max_points >= 0.9 THEN 'A'
-            WHEN grade/a.max_points >= 0.8 THEN 'B'
-            WHEN grade/a.max_points >= 0.7 THEN 'C'
-            WHEN grade/a.max_points >= 0.6 THEN 'D'
-            ELSE 'F'
-          END as letter_grade,
-          COUNT(*) as count
-        FROM submissions s
-        JOIN assignments a ON s.assignment_id = a.id
-        JOIN courses c ON a.course_id = c.id
+// Grade distribution
+  const [gradeDistribution] = await db.query(`
+    SELECT
+    CASE
+    WHEN grade/a.max_points >= 0.9 THEN 'A'
+    WHEN grade/a.max_points >= 0.8 THEN 'B'
+    WHEN grade/a.max_points >= 0.7 THEN 'C'
+    WHEN grade/a.max_points >= 0.6 THEN 'D'
+    ELSE 'F'
+    END as letter_grade,
+    COUNT(*) as count
+    FROM submissions s
+    JOIN assignments a ON s.assignment_id = a.id
+    JOIN courses c ON a.course_id = c.id
         WHERE c.teacher_id = ? AND s.grade IS NOT NULL
         GROUP BY letter_grade
       `, [instructorId]);
 
-      res.render('instructor/analytics', {
-        title: 'Analytics - EduLMS',
-        layout: 'layouts/instructor-layout',
-        currentUser: req.user,
-        currentPage: 'analytics',
-        stats: stats[0],
-        grades,
-        pageTitle: 'Performance Analytics',
+res.render('instructor/analytics', {
+      title: 'Analytics - EduLMS',
+      layout: 'layouts/instructor-layout',
+      currentUser: req.user,
+      currentPage: 'analytics',
+      stats: stats[0],
+      grades: gradeDistribution,
+      pageTitle: 'Performance Analytics',
         breadcrumbs: [
           { title: 'Analytics', url: '/instructor/analytics', active: true }
         ]
@@ -922,22 +1118,6 @@ module.exports = {
   gradebook: asyncHandler(async (req, res) => {
     const { courseId } = req.params;
     res.redirect(`/instructor/gradebook?courseId=${courseId}`);
-  }),
-
-  showTakeAttendance: asyncHandler(async (req, res) => {
-    res.json({ message: 'Show take attendance - Under construction' });
-  }),
-
-  takeAttendance: asyncHandler(async (req, res) => {
-    res.json({ message: 'Take attendance - Under construction' });
-  }),
-
-  viewAttendance: asyncHandler(async (req, res) => {
-    res.json({ message: 'View attendance - Under construction' });
-  }),
-
-  attendanceReports: asyncHandler(async (req, res) => {
-    res.json({ message: 'Attendance reports - Under construction' });
   }),
 
   courseAnalytics: asyncHandler(async (req, res) => {

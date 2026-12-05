@@ -1,18 +1,55 @@
 const { pool: db } = require('../../../config/database');
 const FinanceOfficer = require('../../models/FinanceOfficer');
 const User = require('../../models/User');
+const reportService = require('../../services/reportService');
+const pdfService = require('../../services/pdfService');
+const { Helpers } = require('../../utils');
 const { ROLES, FEE_TYPES } = require('../../../config/constants');
 
-const financeController = {
-  // Finance dashboard
-  dashboard: async (req, res) => {
-    try {
-      const timeframe = req.query.timeframe || 'month';
+const REPORT_TYPES = [
+  { value: 'revenue_summary', label: 'Revenue Summary' },
+  { value: 'fee_collection', label: 'Fee Collection' },
+  { value: 'outstanding_fees', label: 'Outstanding Fees' },
+  { value: 'payment_methods', label: 'Payment Methods' }
+];
 
+// The finance templates render payments as payment.student.user.* and use
+// camelCase field names (the older mongoose-shaped data). Flat SQL rows get
+// that shape here so the views don't need rewriting.
+const shapePayment = (payment) => ({
+  ...payment,
+  id: payment.id,
+  amount: payment.amount,
+  status: payment.status,
+  paymentMethod: payment.payment_method,
+  phoneNumber: payment.payer_phone,
+  reference: payment.transaction_reference || payment.mpesa_receipt,
+  transactionId: payment.mpesa_receipt || payment.transaction_reference,
+  mpesaReceiptNumber: payment.mpesa_receipt,
+  createdAt: payment.created_at,
+  paidAt: payment.payment_date || payment.verified_at,
+  isLate: false,
+  student: {
+    id: payment.student_id,
+    name: payment.student_name,
+    user: {
+      firstName: payment.student_name,
+      lastName: '',
+      email: payment.student_email || '',
+      avatar: null
+    }
+  }
+});
+
+const financeController = {
+// Finance dashboard
+  dashboard: async (req, res) => {
+    const timeframe = req.query.timeframe || 'month';
+    try {
       const [financialOverview, recentPayments, feeStructures, outstandingSummary] = await Promise.all([
         FinanceOfficer.getFinancialOverview(timeframe),
         db.query(`
-          SELECT 
+          SELECT
             p.*,
             u.name as student_name,
             u.student_id,
@@ -26,7 +63,7 @@ const financeController = {
         `),
         FinanceOfficer.getFeeStructures({ is_active: 1 }, 1, 5),
         db.query(`
-          SELECT 
+          SELECT
             COUNT(DISTINCT u.id) as students_with_balance,
             SUM(fs.amount) as total_fees_due,
             COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as total_collected,
@@ -40,14 +77,79 @@ const financeController = {
         `)
       ]);
 
+      // The dashboard template expects revenue buckets and chart series
+      const summary = (financialOverview.summary && financialOverview.summary[0]) || {};
+      const trends = financialOverview.paymentTrends || [];
+      const revenue = {
+        today: Number(summary.recent_revenue || 0),
+        week: 0,
+        month: Number(summary.total_revenue || 0),
+        total: Number(summary.total_revenue || 0)
+      };
+      const weekRows = trends.filter((row) => {
+        const date = new Date(row.date || row.day || row.created_at);
+        return !Number.isNaN(date.getTime()) && date >= new Date(Date.now() - 7 * 86400000);
+      });
+      revenue.week = weekRows.reduce((sum, row) => sum + Number(row.revenue || row.amount || row.total || 0), 0);
+
+      const paymentStats = {
+        labels: trends.map((row) => Helpers.formatDate(row.date || row.day || row.created_at)),
+        revenue: trends.map((row) => Number(row.revenue || row.amount || row.total || 0)),
+        counts: trends.map((row) => Number(row.count || row.transactions || row.transaction_count || 0))
+      };
+      const paymentMethods = (financialOverview.feeTypeSummary || []).map((row) => ({
+        label: row.payment_method || row.fee_type || 'other',
+        value: Number(row.count || row.total || row.amount || 0)
+      }));
+
+      // count of payments still awaiting action (dashboard quick link)
+      const [pendingPaymentsResult] = await db.query(
+        "SELECT COUNT(*) as count FROM payments WHERE status = 'pending'"
+      );
+      const pendingPayments = pendingPaymentsResult[0].count;
+
+      // students with the largest outstanding balances (dashboard list)
+      const [outstandingFeesResult] = await db.query(`
+        SELECT
+          u.id as student_id,
+          u.name as student_name,
+          u.student_id as student_number,
+          u.email,
+          COALESCE(SUM(fs.amount), 0) as total_due,
+          COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as total_paid,
+          COALESCE(SUM(fs.amount), 0) - COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as feeBalance
+        FROM users u
+        CROSS JOIN fee_structures fs
+        LEFT JOIN payments p ON u.id = p.student_id AND p.fee_structure_id = fs.id
+        WHERE u.role_id = (SELECT id FROM roles WHERE name = 'student')
+          AND u.is_active = 1
+          AND fs.is_active = 1
+        GROUP BY u.id, u.name, u.student_id, u.email
+        HAVING feeBalance > 0
+        ORDER BY feeBalance DESC
+        LIMIT 5
+      `);
+      // the template expects student.user.* and student.studentId
+      const outstandingFees = outstandingFeesResult.map((row) => ({
+        ...row,
+        studentId: row.student_number,
+        program: row.department || '-',
+        user: { firstName: row.student_name, lastName: '', email: row.email || '' }
+      }));
+
       res.render('finance/dashboard', {
         title: 'Finance Dashboard - EduLMS',
         layout: 'layouts/finance-layout',
         financialOverview,
-        recentPayments,
+        recentPayments: recentPayments.map(shapePayment),
         feeStructures: feeStructures.feeStructures,
         outstandingSummary: outstandingSummary[0] || {},
         timeframe,
+        revenue,
+        paymentStats,
+        paymentMethods,
+        pendingPayments,
+        outstandingFees,
         currentPage: 'dashboard'
       });
     } catch (error) {
@@ -60,7 +162,12 @@ const financeController = {
         recentPayments: [],
         feeStructures: [],
         outstandingSummary: {},
-        timeframe: 'month',
+        revenue: { today: 0, week: 0, month: 0, total: 0 },
+        paymentStats: { labels: [], revenue: [], counts: [] },
+        paymentMethods: [],
+        pendingPayments: 0,
+        outstandingFees: [],
+        timeframe,
         currentPage: 'dashboard'
       });
     }
@@ -130,7 +237,7 @@ const financeController = {
       }
 
       if (search) {
-        whereConditions.push('(u.name LIKE ? OR u.student_id LIKE ? OR u.email LIKE ? OR p.mpesa_receipt_number LIKE ?)');
+        whereConditions.push('(u.name LIKE ? OR u.student_id LIKE ? OR u.email LIKE ? OR p.mpesa_receipt LIKE ?)');
         params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
       }
 
@@ -150,7 +257,7 @@ const financeController = {
       ]);
 
       // Get payment summary
-      const summary = await db.query(`
+      const [summary] = await db.query(`
         SELECT 
           status,
           COUNT(*) as count,
@@ -163,10 +270,12 @@ const financeController = {
       res.render('finance/payments/records', {
         title: 'Payment Records - EduLMS',
         layout: 'layouts/finance-layout',
-        payments,
+        payments: payments.map(shapePayment),
+        total: countResult[0].total,
+        limit,
         pagination: {
           current: page,
-          pages: Math.ceil(countResult[0].total / limit),
+          pages: Math.max(1, Math.ceil(countResult[0].total / limit)),
           total: countResult[0].total
         },
         filters: { status, payment_method, fee_type, start_date, end_date, search },
@@ -668,7 +777,7 @@ const financeController = {
       const outstandingData = await FinanceOfficer.generateOutstandingFeesReport(filters);
 
       // Get unique departments for filter
-      const departments = await db.query(`
+      const [departments] = await db.query(`
         SELECT DISTINCT c.department 
         FROM courses c 
         WHERE c.department IS NOT NULL 
@@ -708,6 +817,7 @@ const financeController = {
         return res.render('finance/reports/export', {
           title: 'Generate Reports - EduLMS',
           layout: 'layouts/finance-layout',
+          reportTypes: REPORT_TYPES,
           currentPage: 'reports'
         });
       }
@@ -721,31 +831,49 @@ const financeController = {
       if (semester) filters.semester = semester;
 
       const reportData = await FinanceOfficer.generateFinancialReport(report_type, filters);
+      const rows = reportService.buildRows(reportData, report_type);
+      const stamp = new Date().toISOString().slice(0, 10);
+
+      if (format === 'csv') {
+        const csv = rows.length > 0 ? await reportService.toCsv(reportData, report_type) : 'No records for the selected period\r\n';
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${reportService.safeFilename(`${report_type}-${stamp}`)}.csv"`);
+        return res.send(csv);
+      }
+
+      if (format === 'excel') {
+        const buffer = await reportService.toExcel(reportData, report_type);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="${reportService.safeFilename(`${report_type}-${stamp}`)}.xlsx"`);
+        return res.send(Buffer.from(buffer));
+      }
 
       if (format === 'pdf') {
-        // In a real application, generate PDF using PDFKit
-        // For now, we'll return JSON
-        res.setHeader('Content-Type', 'application/json');
-        res.setHeader('Content-Disposition', `attachment; filename=${report_type}-report-${new Date().toISOString().split('T')[0]}.json`);
-        return res.json(reportData);
-      } else if (format === 'csv') {
-        // Generate CSV format
-        // This is a simplified version - in real app, you'd properly format the data
-        const csvData = Object.keys(reportData).map(key => `${key},${reportData[key]}`).join('\n');
-        res.setHeader('Content-Type', 'text/csv');
-        res.setHeader('Content-Disposition', `attachment; filename=${report_type}-report-${new Date().toISOString().split('T')[0]}.csv`);
-        return res.send(csvData);
-      } else {
-        // Display in browser
-        res.render('finance/reports/financial', {
-          title: `${report_type.replace('_', ' ').toUpperCase()} Report - EduLMS`,
-          layout: 'layouts/finance-layout',
-          reportData,
-          reportType: report_type,
-          filters,
-          currentPage: 'reports'
+        const buffer = await pdfService.generateFinancialReport({
+          title: `${report_type.replace(/_/g, ' ')} report`,
+          period: {
+            from: start_date ? Helpers.formatDate(start_date) : 'All time',
+            to: end_date ? Helpers.formatDate(end_date) : 'Today'
+          },
+          summary: reportData.summary || {},
+          rows
         });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${reportService.safeFilename(`${report_type}-${stamp}`)}.pdf"`);
+        return res.send(Buffer.from(buffer));
       }
+
+      // Display in browser
+      res.render('finance/reports/financial', {
+        title: `${report_type.replace(/_/g, ' ')} report - EduLMS`,
+        layout: 'layouts/finance-layout',
+        reportData,
+        rows,
+        reportType: report_type,
+        reportLabel: REPORT_TYPES.find((type) => type.value === report_type)?.label || report_type,
+        filters,
+        currentPage: 'reports'
+      });
 
     } catch (error) {
       console.error('Generate report error:', error);
@@ -790,7 +918,7 @@ const financeController = {
           LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
           WHERE p.payment_method = 'mpesa' 
             AND p.status = 'pending'
-            AND p.mpesa_receipt_number IS NULL
+            AND p.mpesa_receipt IS NULL
             AND p.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
           ORDER BY p.created_at DESC
           LIMIT ? OFFSET ?
@@ -801,7 +929,7 @@ const financeController = {
           FROM payments 
           WHERE payment_method = 'mpesa' 
             AND status = 'pending'
-            AND mpesa_receipt_number IS NULL
+            AND mpesa_receipt IS NULL
             AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
         `)
       ]);
@@ -873,7 +1001,7 @@ const financeController = {
       }
 
       if (errors.length > 0) {
-        const feeStructures = await db.query('SELECT * FROM fee_structures WHERE is_active = 1 ORDER BY fee_type, name');
+        const [feeStructures] = await db.query('SELECT * FROM fee_structures WHERE is_active = 1 ORDER BY fee_type, name');
 
         return res.render('finance/payments/manual-entry', {
           title: 'Manual Payment Entry - EduLMS',
@@ -887,7 +1015,7 @@ const financeController = {
       }
 
       // Create payment record
-      const result = await db.query(`
+      const [paymentResult] = await db.query(`
         INSERT INTO payments (student_id, fee_structure_id, amount, payment_method, status, description, verified_by, verified_at, payment_date)
         VALUES (?, ?, ?, ?, 'completed', ?, ?, NOW(), NOW())
       `, [student_id, fee_structure_id, amount, payment_method, notes || 'Manual entry', financeOfficerId]);
@@ -915,7 +1043,7 @@ const financeController = {
       const user = await User.findById(financeOfficerId);
 
       // Get finance officer statistics
-      const stats = await db.query(`
+      const [statsResult] = await db.query(`
         SELECT 
           COUNT(*) as total_payments_processed,
           SUM(amount) as total_amount_processed,

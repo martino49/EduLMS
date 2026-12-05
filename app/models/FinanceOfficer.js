@@ -528,12 +528,12 @@ class FinanceOfficer {
     const { department, min_balance } = filters;
 
     let query = `
-      SELECT 
+      SELECT
         u.student_id,
         u.name as student_name,
         u.email,
         u.phone,
-        c.department,
+        MAX(c.department) as department,
         SUM(fs.amount) as total_due,
         COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as total_paid,
         (SUM(fs.amount) - COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0)) as outstanding_balance,
@@ -562,7 +562,7 @@ class FinanceOfficer {
       params.push(min_balance);
     }
 
-    query += ` GROUP BY u.id`;
+  query += ` GROUP BY u.id, u.student_id, u.name, u.email, u.phone`;
 
     if (havingConditions.length > 0) {
       query += ` HAVING ` + havingConditions.join(' AND ');

@@ -1,13 +1,3 @@
-<%- include('../../../layouts/finance-layout', {
-    title: 'Payments Overview - EduLMS',
-    pageTitle: 'Payments Overview',
-    currentPage: 'payments-overview',
-    breadcrumbs: [
-        { title: 'Finance', url: '/finance/dashboard' },
-        { title: 'Payments', url: '/finance/payments/overview', active: true }
-    ]
-}) %>
-
 <div class="row">
     <!-- Filters -->
     <div class="col-12 mb-4">
@@ -214,7 +204,7 @@
 
                 <!-- Pagination -->
                 <% if (totalPages > 1) { %>
-                    <%- include('../../../partials/pagination', {
+                    <%- include('../../partials/pagination', {
                         currentPage: currentPage,
                         totalPages: totalPages,
                         buildPageUrl: function(page) {

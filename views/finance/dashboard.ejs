@@ -1,12 +1,3 @@
-<%- include('../../layouts/finance-layout', {
-    title: 'Finance Dashboard - EduLMS',
-    pageTitle: 'Finance Dashboard',
-    currentPage: 'dashboard',
-    breadcrumbs: [
-        { title: 'Finance', url: '/finance/dashboard', active: true }
-    ]
-}) %>
-
 <div class="row">
     <!-- Revenue Overview -->
     <div class="col-12 mb-4">
@@ -136,11 +127,11 @@
                                     <tr>
                                         <td>
                                             <div class="d-flex align-items-center">
-                                                <img src="<%= payment.student.user.avatar || '/images/avatars/default.png' %>" 
-                                                     alt="<%= payment.student.user.firstName %>" 
-                                                     class="rounded-circle me-2" width="32" height="32">
-                                                <div>
-                                                    <div class="fw-bold"><%= payment.student.user.firstName %> <%= payment.student.user.lastName %></div>
+<img src="<%= (payment.student && payment.student.user ? payment.student.user.avatar : null) || '/images/avatars/default.png' %>"
+                                            alt="<%= payment.student ? payment.student.user.firstName : '' %>"
+                                            class="rounded-circle me-2" width="32" height="32">
+                                        <div>
+                                            <div class="fw-bold"><%= payment.student ? payment.student.user.firstName : '' %> <%= payment.student ? payment.student.user.lastName : '' %></div>
                                                     <small class="text-muted"><%= payment.student.studentId %></small>
                                                 </div>
                                             </div>
@@ -148,8 +139,8 @@
                                         <td>$<%= payment.amount %></td>
                                         <td>
                                             <span class="badge bg-light text-dark">
-                                                <i class="fas fa-<%= payment.paymentMethod === 'mpesa' ? 'mobile-alt' : 'credit-card' %> me-1"></i>
-                                                <%= payment.paymentMethod.toUpperCase() %>
+                                                <i class="fas fa-<%= (payment.paymentMethod || payment.payment_method || '').toLowerCase() === 'mpesa' ? 'mobile-alt' : getPaymentMethodIcon(payment.paymentMethod || payment.payment_method) %> me-1"></i>
+                                                <%= (payment.paymentMethod || payment.payment_method || 'unknown').toUpperCase() %>
                                             </span>
                                         </td>
                                         <td>
@@ -202,7 +193,7 @@
                             <div class="list-group-item">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <h6 class="mb-1"><%= student.user.firstName %> <%= student.user.lastName %></h6>
+                                        <h6 class="mb-1"><%= (student.user ? student.user.firstName : (student.student_name || '')) %> <%= (student.user ? student.user.lastName : '') %></h6>
                                         <small class="text-muted"><%= student.studentId %> • <%= student.program %></small>
                                     </div>
                                     <div class="text-end">

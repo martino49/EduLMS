@@ -1,9 +1,14 @@
+const crypto = require('crypto');
 const User = require('../../models/User');
+const emailService = require('../../services/emailService');
 
-// Simple token generation
-const generateSimpleToken = () => {
-  return Math.random().toString(36).substring(2) + Date.now().toString(36);
-};
+// Tokens are stored in system_settings (key: password_reset:<token>) with a
+// 1 hour expiry. A real deployment would also mail the link; the email service
+// is a no-op until SMTP credentials exist, and the token is logged so local
+// development can complete the flow.
+const TOKEN_TTL_MS = 60 * 60 * 1000;
+
+const SystemSetting = require('../../models/SystemSetting');
 
 const passwordController = {
   // Show forgot password page
@@ -17,7 +22,8 @@ const passwordController = {
 
   // Show reset password page
   showResetPassword: (req, res) => {
-    const { token } = req.params;
+    // the GET route passes ?token=...
+    const token = req.query.token || req.params.token;
     res.render('auth/reset-password', {
       title: 'Reset Password - EduLMS',
       token: token,
@@ -31,22 +37,31 @@ const passwordController = {
     try {
       const { email } = req.body;
 
-      // Check if user exists
+      // Always answer the same way so the endpoint can't enumerate accounts
+      const genericMessage = 'If an account with that email exists, a password reset link has been sent.';
+
       const user = await User.findByEmail(email);
       if (!user) {
-        // Don't reveal if email exists or not
-        req.flash('success_msg', 'If an account with that email exists, a password reset link has been sent.');
+        req.flash('success_msg', genericMessage);
         return res.redirect('/auth/forgot-password');
       }
 
-      // Generate simple reset token (in production, use proper JWT)
-      const resetToken = generateSimpleToken();
-      
-      // Simulate sending email
-      console.log('📧 Password reset email would be sent to:', email);
-      console.log('🔗 Reset token:', resetToken);
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      await SystemSetting.set(
+        `password_reset:${resetToken}`,
+        JSON.stringify({ userId: user.id, email: user.email, expiresAt: Date.now() + TOKEN_TTL_MS })
+      );
 
-      req.flash('success_msg', 'Password reset instructions have been sent to your email.');
+      const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}`;
+      console.log(`📧 Password reset link for ${email}: ${resetUrl}`);
+
+      try {
+        await emailService.sendPasswordResetEmail(user, resetUrl);
+      } catch (mailError) {
+        console.error('Password reset email failed:', mailError.message);
+      }
+
+      req.flash('success_msg', genericMessage);
       res.redirect('/auth/forgot-password');
 
     } catch (error) {
@@ -59,23 +74,47 @@ const passwordController = {
   // Handle password reset
   resetPassword: async (req, res) => {
     try {
-      const { token } = req.params;
-      const { password, confirm_password } = req.body;
+      // the form posts the token as a hidden field (or the URL segment)
+      const token = req.body.token || req.query.token || req.params.token;
+      const { password } = req.body;
+      const confirmation = req.body.confirm_password || req.body.confirmPassword;
 
-      // Basic validation
-      if (password !== confirm_password) {
+      if (!token) {
+        req.flash('error_msg', 'Invalid or expired reset link.');
+        return res.redirect('/auth/forgot-password');
+      }
+
+      if (!password || password !== confirmation) {
         req.flash('error_msg', 'Passwords do not match.');
-        return res.redirect(`/auth/reset-password/${token}`);
+        return res.redirect(`/auth/reset-password?token=${encodeURIComponent(token)}`);
       }
 
       if (password.length < 8) {
         req.flash('error_msg', 'Password must be at least 8 characters long.');
-        return res.redirect(`/auth/reset-password/${token}`);
+        return res.redirect(`/auth/reset-password?token=${encodeURIComponent(token)}`);
       }
 
-      // In a real app, you would verify the token and get the user ID
-      // For now, we'll simulate successful reset
-      console.log('Password reset simulated for token:', token);
+      const record = await SystemSetting.findOne(`password_reset:${token}`);
+      if (!record) {
+        req.flash('error_msg', 'Invalid or expired reset link.');
+        return res.redirect('/auth/forgot-password');
+      }
+
+      let payload;
+      try {
+        payload = JSON.parse(record.setting_value);
+      } catch {
+        payload = null;
+      }
+
+      if (!payload || !payload.userId || !payload.expiresAt || payload.expiresAt < Date.now()) {
+        await SystemSetting.delete(`password_reset:${token}`);
+        req.flash('error_msg', 'Invalid or expired reset link.');
+        return res.redirect('/auth/forgot-password');
+      }
+
+      await User.changePassword(payload.userId, password);
+      await SystemSetting.delete(`password_reset:${token}`);
 
       req.flash('success_msg', 'Password reset successfully! You can now login with your new password.');
       res.redirect('/auth/login');
@@ -83,7 +122,7 @@ const passwordController = {
     } catch (error) {
       console.error('Reset password error:', error);
       req.flash('error_msg', 'Failed to reset password. Please try again.');
-      res.redirect(`/auth/reset-password/${token}`);
+      res.redirect('/auth/forgot-password');
     }
   }
 };

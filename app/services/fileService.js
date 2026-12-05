@@ -10,6 +10,21 @@ class FileService {
   constructor() {
     this.uploadDir = path.join(process.cwd(), 'public', 'uploads');
     this.tempDir = path.join(process.cwd(), 'public', 'uploads', 'temp');
+
+    // Resolve any stored/relative path to an absolute path INSIDE uploadDir.
+    // Rejects anything that escapes it (../../.env, /absolute/paths, etc.).
+    this.resolveUploadPath = (filePath) => {
+      if (!filePath || typeof filePath !== 'string') {
+        throw new Error('A file path is required');
+      }
+      const uploadRoot = path.resolve(this.uploadDir);
+      const candidate = path.isAbsolute(filePath) ? filePath : path.join(uploadRoot, filePath);
+      const resolved = path.resolve(candidate);
+      if (resolved !== uploadRoot && !resolved.startsWith(uploadRoot + path.sep)) {
+        throw new Error('File path is outside the upload directory');
+      }
+      return resolved;
+    };
     this.allowedMimeTypes = {
       image: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'],
       document: [
@@ -255,7 +270,7 @@ class FileService {
    */
   async deleteFile(filePath) {
     try {
-      const fullPath = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+      const fullPath = this.resolveUploadPath(filePath);
 
       if (!fsSync.existsSync(fullPath)) {
         throw new Error('File not found');
@@ -284,7 +299,7 @@ class FileService {
    */
   async getFileInfo(filePath) {
     try {
-      const fullPath = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+      const fullPath = this.resolveUploadPath(filePath);
 
       if (!fsSync.existsSync(fullPath)) {
         throw new Error('File not found');
@@ -663,39 +678,49 @@ class FileService {
     }
   }
 
-  /**
-   * Generate secure download URL
-   */
-  generateDownloadUrl(filePath, expiresInMinutes = 60) {
-    const crypto = require('crypto');
-    const expires = Date.now() + (expiresInMinutes * 60 * 1000);
-    const data = `${filePath}|${expires}`;
-    const token = crypto.createHmac('sha256', process.env.FILE_DOWNLOAD_SECRET || 'default-secret')
-      .update(data)
-      .digest('hex');
-
-    return `/api/files/download?file=${encodeURIComponent(filePath)}&expires=${expires}&token=${token}`;
+/**
+ * Generate secure download URL
+ */
+generateDownloadUrl(filePath, expiresInMinutes = 60) {
+  const crypto = require('crypto');
+  if (!process.env.FILE_DOWNLOAD_SECRET) {
+    throw new Error('FILE_DOWNLOAD_SECRET must be set to sign download URLs');
   }
+  const expires = Date.now() + (expiresInMinutes * 60 * 1000);
+  const data = `${filePath}|${expires}`;
+  const token = crypto.createHmac('sha256', process.env.FILE_DOWNLOAD_SECRET)
+  .update(data)
+  .digest('hex');
 
-  /**
-   * Verify download token
-   */
-  verifyDownloadToken(filePath, expires, token) {
-    const crypto = require('crypto');
-    const data = `${filePath}|${expires}`;
-    const expectedToken = crypto.createHmac('sha256', process.env.FILE_DOWNLOAD_SECRET || 'default-secret')
-      .update(data)
-      .digest('hex');
+  return `/api/files/download?file=${encodeURIComponent(filePath)}&expires=${expires}&token=${token}`;
+}
 
-    return token === expectedToken && Date.now() < parseInt(expires);
+/**
+ * Verify download token (constant-time comparison)
+ */
+verifyDownloadToken(filePath, expires, token) {
+  const crypto = require('crypto');
+  if (!process.env.FILE_DOWNLOAD_SECRET) {
+    throw new Error('FILE_DOWNLOAD_SECRET must be set to verify download URLs');
   }
+  const data = `${filePath}|${expires}`;
+  const expectedToken = crypto.createHmac('sha256', process.env.FILE_DOWNLOAD_SECRET)
+  .update(data)
+  .digest('hex');
+
+  const provided = Buffer.from(String(token || ''), 'utf8');
+  const expected = Buffer.from(expectedToken, 'utf8');
+  const matches = provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+
+  return matches && Date.now() < parseInt(expires, 10);
+}
 
   /**
    * Stream file for download
    */
   async streamFile(filePath, res) {
     try {
-      const fullPath = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+      const fullPath = this.resolveUploadPath(filePath);
 
       if (!fsSync.existsSync(fullPath)) {
         throw new Error('File not found');

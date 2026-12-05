@@ -3,14 +3,15 @@ const router = express.Router();
 const paymentController = require('../controllers/finance/paymentController');
 const { isAuthenticated, hasAnyRole } = require('../middleware/auth');
 
-// Apply authentication middleware to all routes
+// M-Pesa callback MUST stay public: Safaricom's servers POST here with no
+// session. Mount it before the auth middleware so the callback is reachable.
+router.post('/mpesa-callback', paymentController.handleMpesaCallback);
+
+// Apply authentication middleware to the remaining routes
 router.use(isAuthenticated);
 
 // Payment processing routes
 router.post('/process-mpesa', paymentController.processMpesaPayment);
-
-// M-Pesa callback (public route for M-Pesa to call)
-router.post('/mpesa-callback', paymentController.handleMpesaCallback);
 
 // Payment history and management
 router.get('/history', paymentController.getPaymentHistory);

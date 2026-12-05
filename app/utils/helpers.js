@@ -158,6 +158,89 @@ const formatPhoneNumber = (phone) => {
     return cleaned;
 };
 
+// Format a date as YYYY-MM-DD (null-safe)
+const formatDate = (date) => {
+    if (!date) return null;
+    const d = new Date(date);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toISOString().slice(0, 10);
+};
+
+// Format a date-time as YYYY-MM-DD HH:mm (null-safe)
+const formatDateTime = (date) => {
+    if (!date) return null;
+    const d = new Date(date);
+    if (Number.isNaN(d.getTime())) return null;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+// Format a number as KES currency
+const formatCurrency = (amount, currency = 'KES') => {
+    const value = Number(amount);
+    if (!Number.isFinite(value)) return `-- ${currency}`;
+    return `${currency} ${value.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+// Academic year for a date, e.g. 2025/2026 from 2025-09
+const getAcademicYear = (date = new Date()) => {
+    const d = new Date(date);
+    const year = d.getFullYear();
+    const month = d.getMonth(); // 0 = January
+    return month >= 7 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
+};
+
+// Semester from a date (Sep-Dec -> 1, Jan-May -> 2)
+const getSemesterFromDate = (date = new Date()) => {
+    const month = new Date(date).getMonth();
+    return month >= 7 || month === 0 ? 1 : 2;
+};
+
+// Grade letter from a percentage
+const getGradeFromPercentage = (percentage) => {
+    const p = Number(percentage);
+    if (!Number.isFinite(p)) return null;
+    if (p >= 80) return 'A';
+    if (p >= 70) return 'B';
+    if (p >= 60) return 'C';
+    if (p >= 50) return 'D';
+    return 'F';
+};
+
+// GPA from grade records ({ grade_points, credits }) or plain numbers
+const calculateGPA = (records = []) => {
+    let points = 0;
+    let credits = 0;
+    for (const r of records) {
+        const gp = Number(r.grade_points);
+        const cr = Number(r.credits);
+        if (Number.isFinite(gp) && Number.isFinite(cr) && cr > 0) {
+            points += gp * cr;
+            credits += cr;
+        }
+    }
+    return { gpa: credits > 0 ? Number((points / credits).toFixed(2)) : 0, totalCredits: credits };
+};
+
+// Initials for avatars, e.g. "Jane Instructor" -> "JI"
+const generateInitials = (user) => {
+    if (!user) return '?';
+    const name = user.name || user.firstName || user.email || '';
+    const parts = String(name).trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
+// Percentage complete for a course from its completed/total assignment counts
+const calculateCourseProgress = (completed, total) => {
+    const done = Number(completed);
+    const all = Number(total);
+    if (!Number.isFinite(all) || all <= 0) return 0;
+    if (!Number.isFinite(done) || done <= 0) return 0;
+    return Math.min(100, Math.round((done / all) * 100));
+};
+
 module.exports = {
     handleFileUpload,
     deleteFile,
@@ -168,5 +251,14 @@ module.exports = {
     hasPermission,
     generateReceiptNumber,
     calculateDueDate,
-    formatPhoneNumber
+    formatPhoneNumber,
+    formatDate,
+    formatDateTime,
+    formatCurrency,
+    getAcademicYear,
+    getSemesterFromDate,
+    calculateGPA,
+    getGradeFromPercentage,
+    generateInitials,
+    calculateCourseProgress
 };

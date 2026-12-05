@@ -1,6 +1,7 @@
 // app/controllers/users/adminController.js - UPDATED WITH ALL MISSING METHODS
 const { pool } = require('../../../config/database');
 const bcrypt = require('bcryptjs');
+const idGeneratorService = require('../../services/idGeneratorService');
 
 // Simple utility functions
 const Generators = {
@@ -43,15 +44,15 @@ const ROLES = {
   ADMIN: 'admin',
   STUDENT: 'student',
   INSTRUCTOR: 'instructor',
-  FINANCE: 'finance'
+  FINANCE: 'finance_officer'
 };
 
-// Map role_id to role names
+// Map role_id to role names (ids follow scripts/seed.js)
 const ROLE_MAP = {
   1: 'admin',
   2: 'student',
   3: 'instructor',
-  4: 'finance'
+  4: 'finance_officer'
 };
 
 // Helper method to get user with initials (standalone function)
@@ -280,22 +281,25 @@ const AdminController = {
       const tempPassword = Generators.generatePassword();
       const hashedPassword = await bcrypt.hash(tempPassword, 12);
 
-      // Determine role_id based on role
-      let roleId = 1; // default to admin
+      // Determine role_id based on role. An unknown role must never become admin.
+      let roleId = 2; // safe default: student
       let studentId = null;
       let teacherId = null;
       let employeeId = null;
 
-      if (role === 'student') {
+      if (role === 'admin') {
+        roleId = 1;
+        employeeId = idGeneratorService.generateId('EMP', 6);
+      } else if (role === 'student') {
         roleId = 2;
-        studentId = Generators.generateStudentId();
+        studentId = idGeneratorService.generateId('STU', 6);
       } else if (role === 'instructor') {
         roleId = 3;
-        teacherId = Generators.generateInstructorId();
-        employeeId = `EMP${Date.now().toString().slice(-6)}`;
-      } else if (role === 'finance') {
+        teacherId = idGeneratorService.generateId('INS', 6);
+        employeeId = idGeneratorService.generateId('EMP', 6);
+      } else if (role === 'finance_officer' || role === 'finance') {
         roleId = 4;
-        employeeId = `EMP${Date.now().toString().slice(-6)}`;
+        employeeId = idGeneratorService.generateId('EMP', 6);
       }
 
       // Insert user with actual schema

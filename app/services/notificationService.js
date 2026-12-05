@@ -124,16 +124,28 @@ class NotificationService {
   }
 
   /**
-   * Save notification to database
+   * Save notification to database (real schema: user_id, title, message,
+   * type, status, related_id, related_type)
    */
   async saveNotification(notificationData) {
+    const {
+      user_id,
+      title,
+      message,
+      type = 'info',
+      status = 'unread',
+      related_id = null,
+      related_type = null
+    } = notificationData;
+
     const result = await db.query(
-      `INSERT INTO notifications SET ?`,
-      [notificationData]
+      `INSERT INTO notifications (user_id, title, message, type, status, related_id, related_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [user_id, title, message, type, status, related_id, related_type]
     );
 
     return {
-      id: notificationData.id,
+      id: result.insertId,
       ...notificationData
     };
   }

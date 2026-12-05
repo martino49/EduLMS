@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const db = require('../../config/database');
 
 const { isAuthenticated, hasRole } = require('../middleware/auth');
 const studentController = require('../controllers/users/studentController');
@@ -11,6 +12,9 @@ router.use(hasRole('student'));
 // Dashboard
 router.get('/dashboard', studentController.dashboard);
 
+// Attendance (read-only for students)
+router.get('/attendance', studentController.getAttendance);
+
 // Course routes
 router.get('/courses', studentController.getCourses);
 router.get('/courses/enroll', studentController.showAvailableCourses);
@@ -20,7 +24,17 @@ router.post('/courses/:courseId/enroll', studentController.enrollInCourse);
 // Assignment routes  
 router.get('/assignments', studentController.getAssignments);
 router.get('/assignments/:assignmentId', studentController.viewAssignment);
-router.post('/assignments/:assignmentId/submit', studentController.submitAssignment);
+// file uploads: the assignment's max_file_size is read inside the middleware chain
+router.post('/assignments/:assignmentId/submit', (req, res, next) => {
+    const upload = require('../middleware/upload');
+    db.query('SELECT max_file_size FROM assignments WHERE id = ?', [req.params.assignmentId])
+      .then((rows) => {
+        upload.handleUploadErrors(
+          upload.uploadSubmission(rows[0] ? rows[0].max_file_size : undefined)
+        )(req, res, next);
+      })
+      .catch(next);
+  }, studentController.submitAssignment);
 
 // Grade routes
 router.get('/grades', studentController.getGrades);

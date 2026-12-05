@@ -37,6 +37,68 @@ module.exports = function (req, res, next) {
   res.locals.app_version = process.env.APP_VERSION || '1.0.0';
   res.locals.app_env = process.env.NODE_ENV || 'development';
 
+  // 4b. Shared view helpers (views call these during render)
+  res.locals.getPaymentMethodIcon = (method) => {
+    const icons = {
+      mpesa: 'mobile-alt',
+      'm-pesa': 'mobile-alt',
+      card: 'credit-card',
+      cash: 'money-bill-wave',
+      bank: 'university',
+      bank_transfer: 'university'
+    };
+    return icons[String(method || '').toLowerCase()] || 'money-check';
+  };
+  res.locals.formatDate = (value) => {
+    if (!value) return '-';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+  res.locals.formatTime = (value) => {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  };
+  res.locals.formatCurrency = (amount) => {
+    const value = Number(amount);
+    if (!Number.isFinite(value)) return '-';
+    return `KES ${value.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+  res.locals.getStatusColor = (status) => {
+    const colors = {
+      active: 'success',
+      completed: 'success',
+      published: 'success',
+      paid: 'success',
+      inactive: 'secondary',
+      archived: 'secondary',
+      draft: 'warning',
+      pending: 'warning',
+      processing: 'warning',
+      failed: 'danger',
+      cancelled: 'danger',
+      dropped: 'danger',
+      overdue: 'danger'
+    };
+    return colors[String(status || '').toLowerCase()] || 'primary';
+  };
+  res.locals.getPaymentStatusBadge = (status) => {
+    const color = res.locals.getStatusColor(status);
+    return `bg-${color}`;
+  };
+  res.locals.getPaymentStatusIcon = (status) => {
+    const icons = {
+      completed: 'check-circle',
+      pending: 'clock',
+      failed: 'times-circle'
+    };
+    return icons[String(status || '').toLowerCase()] || 'question-circle';
+  };
+  res.locals.getPaymentStatusLabel = (status) =>
+    String(status || 'unknown').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
   // 5. Cache Control for Auth Routes (Prevent "White Page Cache")
   if (req.path.startsWith('/auth')) {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');

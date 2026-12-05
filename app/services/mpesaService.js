@@ -297,7 +297,7 @@ class MpesaService {
 
       if (status === 'completed') {
         updateData.mpesa_receipt = receiptNumber;
-        updateData.transaction_date = transactionDate ? new Date(transactionDate) : new Date();
+        updateData.payment_date = transactionDate ? new Date(transactionDate) : new Date();
         updateData.payer_phone = phone;
         updateData.verified_at = new Date();
         updateData.verified_by = 'system';
@@ -306,9 +306,15 @@ class MpesaService {
         updateData.failed_at = new Date();
       }
 
+      // mysql2 has no `SET ?` object expansion -- build the column list explicitly
+      const columns = Object.keys(updateData).filter((key) => key !== 'updated_at');
+      if (columns.length === 0) {
+        return true;
+      }
+      const setClause = columns.map((column) => `${column} = ?`).join(', ');
       await db.query(
-        'UPDATE payments SET ? WHERE id = ?',
-        [updateData, payment.id]
+        `UPDATE payments SET ${setClause} WHERE id = ?`,
+        [...columns.map((column) => updateData[column]), payment.id]
       );
 
       console.log(`✅ Payment ${payment.id} updated to status: ${status}`);

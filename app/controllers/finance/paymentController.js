@@ -1,346 +1,243 @@
 const Payment = require('../../models/Payment');
 const Student = require('../../models/Student');
-const FeeStructure = require('../../models/FeeStructure');
-const { mpesaService } = require('../../services/mpesaService');
-const { pdfService } = require('../../services/pdfService');
-const { emailService } = require('../../services/emailService');
-const { validationResult } = require('express-validator');
+const mpesaService = require('../../services/mpesaService');
+const { Generators } = require('../../utils');
+
+// Safaricom's callback body: { Body: { stkCallback: {...} } }
+const parseStkCallback = (body) => {
+  const stkCallback = body && body.Body && body.Body.stkCallback;
+  if (!stkCallback) return null;
+  return {
+    checkoutRequestID: stkCallback.CheckoutRequestID,
+    merchantRequestID: stkCallback.MerchantRequestID,
+    resultCode: parseInt(stkCallback.ResultCode, 10),
+    resultDesc: stkCallback.ResultDesc || ''
+  };
+};
 
 const paymentController = {
-  
-  // Process M-Pesa payment
+  // Initiate an M-Pesa STK push for a student
   processMpesaPayment: async (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({
-          success: false,
-          message: 'Validation errors',
-          errors: errors.array()
-        });
-      }
-
       const { studentId, amount, phoneNumber, description } = req.body;
-      
-      // Find student
-      const student = await Student.findById(studentId).populate('user');
-      if (!student) {
-        return res.status(404).json({
-          success: false,
-          message: 'Student not found'
-        });
+
+      if (!studentId || !amount || !phoneNumber) {
+        return res.status(400).json({ success: false, message: 'studentId, amount and phoneNumber are required' });
       }
 
-      // Initiate M-Pesa payment
+      const student = await Student.findByUserId(studentId) || await Student.findByUserId(req.user.id);
+      if (!student) {
+        return res.status(404).json({ success: false, message: 'Student not found' });
+      }
+
       const mpesaResponse = await mpesaService.initiateSTKPush(
         phoneNumber,
         amount,
-        student.studentId,
-        description
+        student.student_id || String(student.id),
+        description || 'EduLMS fee payment'
       );
 
-      if (mpesaResponse.success) {
-        // Create pending payment record
-        const payment = new Payment({
-          student: studentId,
-          amount,
-          paymentMethod: 'mpesa',
-          phoneNumber,
-          description,
-          reference: mpesaResponse.reference,
-          status: 'pending',
-          mpesaCheckoutId: mpesaResponse.checkoutRequestID
-        });
-
-        await payment.save();
-
-        res.status(200).json({
-          success: true,
-          message: 'Payment initiated successfully',
-          data: {
-            paymentId: payment._id,
-            checkoutRequestID: mpesaResponse.checkoutRequestID
-          }
-        });
-      } else {
-        res.status(400).json({
+      if (!mpesaResponse.success) {
+        return res.status(400).json({
           success: false,
           message: 'Failed to initiate payment',
           error: mpesaResponse.error
         });
       }
-    } catch (error) {
-      console.error('Payment processing error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
+
+      const paymentId = await Payment.create({
+        student_id: studentId,
+        amount,
+        payment_method: 'mpesa',
+        payer_phone: phoneNumber,
+        checkout_request_id: mpesaResponse.checkoutRequestID,
+        merchant_request_id: mpesaResponse.merchantRequestID,
+        transaction_reference: mpesaResponse.checkoutRequestID,
+        description: description || 'EduLMS fee payment',
+        status: 'pending'
       });
-    }
-  },
-
-  // Handle M-Pesa callback
-  handleMpesaCallback: async (req, res) => {
-    try {
-      const callbackData = req.body;
-      
-      // Process M-Pesa callback
-      const result = await mpesaService.processCallback(callbackData);
-      
-      if (result.success) {
-        const payment = await Payment.findOne({
-          mpesaCheckoutId: result.checkoutRequestID
-        });
-
-        if (payment) {
-          payment.status = result.status;
-          payment.transactionId = result.transactionId;
-          payment.paidAt = new Date();
-          await payment.save();
-
-          // Update student's fee balance
-          await Student.findByIdAndUpdate(
-            payment.student,
-            { 
-              $inc: { feeBalance: -payment.amount },
-              $push: { paymentHistory: payment._id }
-            }
-          );
-
-          // Send confirmation email
-          const student = await Student.findById(payment.student).populate('user');
-          if (student && student.user.email) {
-            await emailService.sendPaymentConfirmation(
-              student.user.email,
-              student.user.firstName,
-              payment
-            );
-          }
-        }
-      }
-
-      res.status(200).json({ success: true });
-    } catch (error) {
-      console.error('Callback processing error:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
-  },
-
-  // Get payment history
-  getPaymentHistory: async (req, res) => {
-    try {
-      const { studentId, page = 1, limit = 10, status } = req.query;
-      const filter = {};
-      
-      if (studentId) filter.student = studentId;
-      if (status) filter.status = status;
-
-      const payments = await Payment.find(filter)
-        .populate('student', 'studentId user')
-        .populate({
-          path: 'student',
-          populate: { path: 'user', select: 'firstName lastName email' }
-        })
-        .sort({ createdAt: -1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
-
-      const total = await Payment.countDocuments(filter);
 
       res.status(200).json({
         success: true,
-        data: {
-          payments,
-          totalPages: Math.ceil(total / limit),
-          currentPage: page,
-          total
-        }
+        message: 'Payment initiated successfully',
+        data: { paymentId, checkoutRequestID: mpesaResponse.checkoutRequestID }
+      });
+    } catch (error) {
+      console.error('Payment processing error:', error);
+      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
+    }
+  },
+
+  // Public M-Pesa callback (no session). ACK fast; the service does the work.
+  handleMpesaCallback: async (req, res) => {
+    try {
+      const callback = parseStkCallback(req.body);
+      if (!callback) {
+        console.error('Malformed M-Pesa callback:', JSON.stringify(req.body).slice(0, 300));
+        return res.status(400).json({ success: false, message: 'Invalid callback payload' });
+      }
+
+      const payment = await Payment.findByCheckoutRequestId(callback.checkoutRequestID);
+
+      // Idempotency: only the first callback for a pending payment is processed
+      if (payment && payment.status !== 'pending') {
+        return res.status(200).json({ success: true, message: 'Callback already processed' });
+      }
+
+      const result = await mpesaService.handleCallback(req.body);
+
+      res.status(200).json({ success: true, processed: Boolean(result && result.success) });
+    } catch (error) {
+      console.error('Callback processing error:', error);
+      // M-Pesa must still get a 200 or it keeps retrying
+      res.status(200).json({ success: false, error: error.message });
+    }
+  },
+
+  // Payment history (students see their own by default)
+  getPaymentHistory: async (req, res) => {
+    try {
+      const page = parseInt(req.query.page, 10) || 1;
+      const limit = parseInt(req.query.limit, 10) || 10;
+      const filters = {};
+
+      const isPrivileged = ['admin', 'finance_officer', 'instructor'].includes(req.user.role_name);
+      if (req.query.studentId && isPrivileged) {
+        filters.student_id = req.query.studentId;
+      } else {
+        filters.student_id = req.user.id;
+      }
+      if (req.query.status) filters.status = req.query.status;
+
+      const { payments, total } = await Payment.findAll(filters, page, limit);
+
+      res.status(200).json({
+        success: true,
+        data: { payments, totalPages: Math.max(1, Math.ceil(total / limit)), currentPage: page, total }
       });
     } catch (error) {
       console.error('Get payment history error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
+      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
     }
   },
 
-  // Verify payment manually
+  // Verify a payment against M-Pesa and mark it completed
   verifyPayment: async (req, res) => {
     try {
-      const { paymentId } = req.params;
-      
-      const payment = await Payment.findById(paymentId);
+      const payment = await Payment.findById(req.params.paymentId);
       if (!payment) {
-        return res.status(404).json({
-          success: false,
-          message: 'Payment not found'
-        });
+        return res.status(404).json({ success: false, message: 'Payment not found' });
       }
 
-      // Verify payment with M-Pesa
-      const verification = await mpesaService.verifyTransaction(payment.transactionId);
-      
-      if (verification.success) {
-        payment.status = 'completed';
-        payment.verifiedBy = req.user.id;
-        payment.verifiedAt = new Date();
-        await payment.save();
+      const verification = await mpesaService.queryTransactionStatus(payment.checkout_request_id);
 
-        res.status(200).json({
-          success: true,
-          message: 'Payment verified successfully',
-          data: payment
-        });
-      } else {
-        res.status(400).json({
-          success: false,
-          message: 'Payment verification failed',
-          error: verification.error
-        });
+      if (!verification.success) {
+        return res.status(400).json({ success: false, message: 'Payment verification failed', error: verification.error });
       }
+
+      await Payment.updateStatus(payment.id, {
+        status: 'completed',
+        verified_by: String(req.user.id),
+        verified_at: new Date()
+      });
+
+      res.status(200).json({ success: true, message: 'Payment verified successfully' });
     } catch (error) {
       console.error('Payment verification error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
+      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
     }
   },
 
-  // Generate payment receipt
+  // Download a payment receipt PDF
   generateReceipt: async (req, res) => {
     try {
-      const { paymentId } = req.params;
-      
-      const payment = await Payment.findById(paymentId)
-        .populate('student')
-        .populate({
-          path: 'student',
-          populate: { path: 'user', select: 'firstName lastName email' }
-        });
-
+      const payment = await Payment.findById(req.params.paymentId);
       if (!payment) {
-        return res.status(404).json({
-          success: false,
-          message: 'Payment not found'
-        });
+        return res.status(404).json({ success: false, message: 'Payment not found' });
       }
 
-      const receiptBuffer = await pdfService.generateReceipt(payment);
-      
-      res.set({
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename=receipt-${payment.reference}.pdf`
+      const isOwner = payment.student_id === req.user.id;
+      const isPrivileged = ['admin', 'finance_officer'].includes(req.user.role_name);
+      if (!isOwner && !isPrivileged) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+
+      const receiptBuffer = await Generators.generateReceiptPDF({
+        receiptNumber: `RCP-${payment.id}`,
+        reference: payment.transaction_reference || payment.mpesa_receipt,
+        paidAt: payment.payment_date || payment.verified_at || payment.created_at,
+        studentName: payment.student_name,
+        studentId: String(payment.student_id),
+        amount: payment.amount,
+        paymentMethod: payment.payment_method,
+        transactionId: payment.mpesa_receipt || payment.transaction_reference
       });
 
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="receipt-${payment.id}.pdf"`
+      });
       res.send(receiptBuffer);
     } catch (error) {
       console.error('Receipt generation error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
+      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
     }
   },
-// Add these methods to your existing paymentController
 
-// Get payment by ID
-getPaymentById: async (req, res) => {
-  try {
-    const { id } = req.params;
-    
-    const payment = await Payment.findById(id)
-      .populate('student', 'studentId user')
-      .populate({
-        path: 'student',
-        populate: { path: 'user', select: 'firstName lastName email' }
-      })
-      .populate('verifiedBy', 'firstName lastName');
-
-    if (!payment) {
-      return res.status(404).json({
-        success: false,
-        message: 'Payment not found'
-      });
-    }
-
-    // Check if user has permission to view this payment
-    if (req.user.role === 'student' && payment.student._id.toString() !== req.user.studentId) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied'
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      data: payment
-    });
-  } catch (error) {
-    console.error('Get payment by ID error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error',
-      error: error.message
-    });
-  }
-},
-
-// Get student's payment history (for student role)
-getMyPayments: async (req, res) => {
-  try {
-    const { page = 1, limit = 10, status } = req.query;
-    const studentId = req.user.studentId; // Assuming student ID is stored in user
-    
-    const filter = { student: studentId };
-    if (status) filter.status = status;
-
-    const payments = await Payment.find(filter)
-      .populate('student', 'studentId user')
-      .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
-
-    const total = await Payment.countDocuments(filter);
-
-    res.status(200).json({
-      success: true,
-      data: {
-        payments,
-        totalPages: Math.ceil(total / limit),
-        currentPage: page,
-        total
+  // Single payment by id
+  getPaymentById: async (req, res) => {
+    try {
+      const payment = await Payment.findById(req.params.id);
+      if (!payment) {
+        return res.status(404).json({ success: false, message: 'Payment not found' });
       }
-    });
-  } catch (error) {
-    console.error('Get my payments error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error',
-      error: error.message
-    });
-  }
-},
-  // Get payment statistics
+
+      const isOwner = payment.student_id === req.user.id;
+      const isPrivileged = ['admin', 'finance_officer'].includes(req.user.role_name);
+      if (!isOwner && !isPrivileged) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+
+      res.status(200).json({ success: true, data: payment });
+    } catch (error) {
+      console.error('Get payment by ID error:', error);
+      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
+    }
+  },
+
+  // The signed-in student's own payments
+  getMyPayments: async (req, res) => {
+    try {
+      const page = parseInt(req.query.page, 10) || 1;
+      const limit = parseInt(req.query.limit, 10) || 10;
+      const filters = { student_id: req.user.id };
+      if (req.query.status) filters.status = req.query.status;
+
+      const { payments, total } = await Payment.findAll(filters, page, limit);
+
+      res.status(200).json({
+        success: true,
+        data: { payments, totalPages: Math.max(1, Math.ceil(total / limit)), currentPage: page, total }
+      });
+    } catch (error) {
+      console.error('Get my payments error:', error);
+      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
+    }
+  },
+
+  // Payment statistics for dashboards
   getPaymentStats: async (req, res) => {
     try {
-      const { period = 'month' } = req.query;
+      const period = req.query.period || 'month';
       const now = new Date();
       let startDate;
 
       switch (period) {
         case 'day':
-          startDate = new Date(now.setHours(0, 0, 0, 0));
+          startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
           break;
         case 'week':
-          startDate = new Date(now.setDate(now.getDate() - 7));
-          break;
-        case 'month':
-          startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
           break;
         case 'year':
           startDate = new Date(now.getFullYear(), 0, 1);
@@ -349,56 +246,25 @@ getMyPayments: async (req, res) => {
           startDate = new Date(now.getFullYear(), now.getMonth(), 1);
       }
 
-      const stats = await Payment.aggregate([
-        {
-          $match: {
-            status: 'completed',
-            paidAt: { $gte: startDate }
-          }
-        },
-        {
-          $group: {
-            _id: null,
-            totalAmount: { $sum: '$amount' },
-            totalPayments: { $sum: 1 },
-            averagePayment: { $avg: '$amount' }
-          }
-        }
-      ]);
-
-      const dailyStats = await Payment.aggregate([
-        {
-          $match: {
-            status: 'completed',
-            paidAt: { $gte: startDate }
-          }
-        },
-        {
-          $group: {
-            _id: {
-              $dateToString: { format: '%Y-%m-%d', date: '$paidAt' }
-            },
-            amount: { $sum: '$amount' },
-            count: { $sum: 1 }
-          }
-        },
-        { $sort: { _id: 1 } }
+      const [overview, dailyStats] = await Promise.all([
+        Payment.getStats({ start_date: startDate, status: 'completed' }),
+        Payment.findAll({ start_date: startDate, status: 'completed' }, 1, 100)
       ]);
 
       res.status(200).json({
         success: true,
         data: {
-          overview: stats[0] || { totalAmount: 0, totalPayments: 0, averagePayment: 0 },
-          dailyStats
+          overview: {
+            totalAmount: Number(overview.total_amount || 0),
+            totalPayments: Number(overview.total_count || 0),
+            averagePayment: Number(overview.average_amount || 0)
+          },
+          dailyStats: dailyStats.payments || []
         }
       });
     } catch (error) {
       console.error('Get payment stats error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
+      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
     }
   }
 };
