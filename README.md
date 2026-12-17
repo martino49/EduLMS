@@ -1,67 +1,111 @@
-README.md
-markdown
 # EduLMS - Learning Management System
 
-A comprehensive Learning Management System with M-Pesa payment integration, designed for educational institutions.
+A comprehensive Learning Management System with M-Pesa payment integration,
+built for educational institutions.
 
 ## Features
 
-- **Multi-role System**: Admin, Instructor, Student, Finance Officer
-- **Course Management**: Create, manage, and enroll in courses
-- **Assignment System**: Assignments with file submissions and grading
-- **M-Pesa Integration**: Secure payment processing via STK Push
-- **PDF Report Generation**: Academic and financial reports
-- **Real-time Notifications**: System-wide notifications
-- **Audit Logging**: Comprehensive activity tracking
+- **Multi-role system**: Admin, Instructor, Student, Finance Officer
+- **Course management**: create, manage, and enroll in courses
+- **Assignments**: file/text submissions with grading
+- **Attendance tracking** and grade management
+- **M-Pesa payments**: fee structures, STK push, payment reports
+- **PDF reports**: academic and financial reports
+- **Notifications**: system-wide and per-user notifications
+- **Audit logging** of user activity
+- **Email and SMS notifications**
 
 ## Tech Stack
 
 - **Backend**: Node.js, Express.js
-- **Database**: MySQL
-- **Template Engine**: EJS
-- **Authentication**: Passport.js
-- **Payments**: M-Pesa STK Push
-- **PDF Generation**: PDFKit
+- **Database**: MySQL (mysql2, connection pool)
+- **Template engine**: EJS (express-ejs-layouts)
+- **Auth**: Passport.js (local strategy), express-session, role-based middleware
+- **Payments**: M-Pesa STK Push (Daraja)
+- **PDF**: PDFKit
+- **Security**: helmet CSP, express-rate-limit, bcrypt password hashing
+
+## Requirements
+
+- Node.js 18+
+- MySQL 8
 
 ## Installation
 
-1. Clone the repository:
-``bash
-git clone https://github.com/your-username/edulms.git
-cd edulms
-Install dependencies:
+```bash
+# Clone the repository
+git clone https://github.com/martino49/EduLMS.git
+cd EduLMS
 
-bash
+# Install dependencies
 npm install
-Set up environment variables:
 
-bash
+# Configure environment variables
 cp .env.example .env
-# Edit .env with your configuration
-Set up the database:
+# Edit .env with your database and service credentials (never commit .env)
 
-bash
-# Import the database schema
-mysql -u root -p < config/database-schema.sql
-Run the application:
+# Create the schema and seed the database
+npm run migrate
+npm run seed
+```
 
-bash
-# Development
+## Running
+
+```bash
+# Development (with nodemon)
 npm run dev
 
 # Production
-npm start
-Default Accounts
-Admin: admin@edulms.com / password123
+NODE_ENV=production npm start
+```
 
-Instructor: instructor@edulms.com / password123
+The server runs on `PORT` (default 3000). `GET /health` reports database status.
 
-Student: student@edulms.com / password123
+## Default Accounts
 
-Finance: finance@edulms.com / password123
+Created by `npm run seed` (change the passwords immediately):
 
-API Documentation
-See docs/api/ for detailed API documentation.
+| Role           | Email                     | Password    |
+| -------------- | ------------------------- | ----------- |
+| Admin          | admin@edulms.com          | password123 |
+| Instructor     | instructor@edulms.com     | password123 |
+| Student        | student@edulms.com        | password123 |
+| Finance Officer | finance@edulms.com       | password123 |
 
-License
-MIT License
+## Tests
+
+```bash
+npm test                 # module-contract smoke checks (no database needed)
+npm run test:routes      # endpoint availability check (needs a running server)
+npm run test:auth        # registration, login, password reset flows
+npm run test:attendance  # attendance flow check
+```
+
+## Project Structure
+
+```
+app.js                 Application entry point
+app/
+  controllers/         Route handlers (auth, users, academic, finance, system)
+  middleware/          Auth, roles, layout locals, error handling, uploads
+  models/              Data access layer
+  routes/              Express routers (auth, admin, student, instructor, ...)
+  services/            Email, SMS, M-Pesa, PDF, notifications
+  utils/               Formatters, generators, validators
+  validators/          express-validator rules per domain
+config/                Database pool, passport, constants
+scripts/               Migration, seeding, and check scripts
+tests/                 Jest tests and fixtures
+views/                 EJS templates
+public/                Static assets
+```
+
+## Deployment
+
+`vercel.json` targets the Node serverless function. Note the serverless
+constraints: write local files only when `VERCEL` is not set (see the logging
+setup in `app.js`), and provide `DB_*` variables plus a managed MySQL database.
+
+## License
+
+MIT

@@ -217,38 +217,13 @@ const testDatabaseConnection = async () => {
   }
 };
 
-// Import middleware with safe fallbacks
-let ensureAuthenticated, requireRole, errorHandler;
-
-try {
-  const authMiddleware = require('./app/middleware/auth');
-  ensureAuthenticated = authMiddleware.ensureAuthenticated || ((req, res, next) => next());
-} catch (error) {
-  console.error('❌ Error loading auth middleware:', error.message);
-  ensureAuthenticated = (req, res, next) => next();
-}
-
-try {
-  const roleMiddleware = require('./app/middleware/roleCheck');
-  requireRole = roleMiddleware.requireRole || ((roles) => (req, res, next) => next());
-} catch (error) {
-  console.error('❌ Error loading role middleware:', error.message);
-  requireRole = (roles) => (req, res, next) => next();
-}
-
-try {
-  const errorMiddleware = require('./app/middleware/errorHandler');
-  errorHandler = errorMiddleware.errorHandler || ((err, req, res, next) => {
-    console.error('Error:', err);
-    res.status(500).render('error/500', { title: 'Server Error' });
-  });
-} catch (error) {
-  console.error('❌ Error loading error handler:', error.message);
-  errorHandler = (err, req, res, next) => {
-    console.error('Error:', err);
-    res.status(500).render('error/500', { title: 'Server Error' });
-  };
-}
+// Import middleware with strict imports.
+// These modules must export the named hooks below; if they ever stop doing so,
+// the app must fail at boot instead of silently letting every request through
+// (the previous permissive fallbacks effectively disabled the app-level guards).
+const { isAuthenticated: ensureAuthenticated } = require('./app/middleware/auth');
+const { requireRole } = require('./app/middleware/roleCheck');
+const { errorHandler, notFoundHandler } = require('./app/middleware/errorHandler');
 
 // Safe route loader function
 const safeRequireRoute = (routePath, routeName) => {
@@ -292,29 +267,24 @@ app.use('/instructor', ensureAuthenticated, requireRole(['instructor']), require
 app.use('/finance', ensureAuthenticated, requireRole(['admin', 'finance_officer']), require('./app/routes/finance'));
 
 // Academic routes
-app.use('/courses', ensureAuthenticated, require('./app/routes/courses'));
+app.use('/courses', require('./app/routes/courses'));
 app.use('/assignments', ensureAuthenticated, require('./app/routes/assignments'));
 app.use('/submissions', ensureAuthenticated, require('./app/routes/submissions'));
 app.use('/grades', ensureAuthenticated, require('./app/routes/grades'));
 app.use('/enrollments', ensureAuthenticated, require('./app/routes/enrollments'));
 
 // Finance routes
-app.use('/payments', ensureAuthenticated, require('./app/routes/payments'));
+app.use('/payments', require('./app/routes/payments'));
 
 // System routes
 app.use('/notifications', ensureAuthenticated, require('./app/routes/notifications'));
 app.use('/system', ensureAuthenticated, requireRole(['admin']), require('./app/routes/system'));
 
-// Error handling middleware
-app.use(errorHandler);
+// 404 handler for unmatched routes
+app.use(notFoundHandler);
 
-// 404 handler (must be last route)
-app.use((req, res) => {
-  res.status(404).render('error/404', {
-    title: 'Page Not Found',
-    message: 'The page you are looking for does not exist.'
-  });
-});
+// Error handling middleware (must be registered last)
+app.use(errorHandler);
 
 // Graceful shutdown handling - Use the imported gracefulShutdown
 process.on('SIGINT', () => {

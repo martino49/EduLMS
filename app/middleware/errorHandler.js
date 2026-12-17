@@ -1,3 +1,6 @@
+// Detect JSON/API requests without assuming headers exist
+const wantsJson = (req) => req.xhr || /json/i.test(req.headers.accept || '');
+
 // Global error handling middleware
 const errorHandler = (err, req, res, next) => {
   if (res.headersSent) {
@@ -43,7 +46,7 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // API response
-  if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+  if (wantsJson(req)) {
     return res.status(statusCode).json({
       success: false,
       error: errorMessage,
@@ -83,7 +86,7 @@ const asyncHandler = (fn) => (req, res, next) => {
 
 // 404 handler (should be last middleware)
 const notFoundHandler = (req, res) => {
-  if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+  if (wantsJson(req)) {
     return res.status(404).json({
       success: false,
       error: 'Endpoint not found'

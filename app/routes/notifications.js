@@ -19,6 +19,10 @@ try {
     };
 }
 
+const { isAuthenticated, hasAnyRole } = require('../middleware/auth');
+router.use(isAuthenticated);
+router.use(hasAnyRole(['admin', 'finance_officer']));
+
 // Define routes
 router.get('/', notificationController.getNotifications);
 router.get('/create', notificationController.getCreateNotification);
