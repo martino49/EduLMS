@@ -14,7 +14,7 @@ const courseValidators = {
       .trim()
       .notEmpty().withMessage('Course code is required')
       .isLength({ min: 3, max: 20 }).withMessage('Course code must be between 3 and 20 characters')
-      .matches(/^[A-Z0-9\-]+$/).withMessage('Course code can only contain uppercase letters, numbers, and hyphens')
+      .matches(/^[A-Z0-9-]+$/).withMessage('Course code can only contain uppercase letters, numbers, and hyphens')
       .custom(async (code) => {
         const existingCourse = await Course.findByCode(code);
         if (existingCourse) {
@@ -264,7 +264,7 @@ const courseValidators = {
     body('courses.*.code')
       .notEmpty().withMessage('Course code is required')
       .isLength({ min: 3, max: 20 }).withMessage('Course code must be between 3 and 20 characters')
-      .matches(/^[A-Z0-9\-]+$/).withMessage('Course code can only contain uppercase letters, numbers, and hyphens'),
+      .matches(/^[A-Z0-9-]+$/).withMessage('Course code can only contain uppercase letters, numbers, and hyphens'),
     
     body('courses.*.description')
       .notEmpty().withMessage('Course description is required')

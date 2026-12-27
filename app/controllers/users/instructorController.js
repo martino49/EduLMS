@@ -366,7 +366,7 @@ module.exports = {
       const { assignmentId } = req.params;
       const instructorId = req.user.id;
 
-      const [grades] = await db.query(`
+      const [assignmentResult] = await db.query(`
         SELECT a.*, c.title as course_title, c.course_code
         FROM assignments a
         JOIN courses c ON a.course_id = c.id
@@ -405,7 +405,7 @@ module.exports = {
       const { assignmentId } = req.params;
       const instructorId = req.user.id;
 
-      const [grades] = await db.query(`
+      const [assignmentResult] = await db.query(`
         SELECT a.*, c.title as course_title, c.course_code
         FROM assignments a
         JOIN courses c ON a.course_id = c.id
@@ -882,7 +882,7 @@ const instructorId = req.user.id;
       const instructorId = req.user.id;
 
       // Get all students enrolled in the course
-      const [notifications] = await db.query(
+      const [students] = await db.query(
         'SELECT student_id FROM enrollments WHERE course_id = ? AND status = "active"',
         [courseId]
       );
@@ -979,7 +979,7 @@ const instructorId = req.user.id;
             WHERE a.course_id = ?
           `, [courseId]);
 
-          submissions.forEach(s => {
+          grades.forEach(s => {
             if (!gradeData[s.student_id]) gradeData[s.student_id] = {};
             gradeData[s.student_id][s.assignment_id] = s.grade;
           });
@@ -1100,24 +1100,6 @@ res.render('instructor/analytics', {
 
   sendMessageToStudents: asyncHandler(async (req, res) => {
     res.json({ message: 'Send message to students - Under construction' });
-  }),
-
-  // Missing methods from instructor.js
-  bulkGradeSubmissions: asyncHandler(async (req, res) => {
-    res.json({ message: 'Bulk grade submissions - Under construction' });
-  }),
-
-  downloadSubmission: asyncHandler(async (req, res) => {
-    res.json({ message: 'Download submission - Under construction' });
-  }),
-
-  manageGrades: asyncHandler(async (req, res) => {
-    res.json({ message: 'Manage grades - Under construction' });
-  }),
-
-  gradebook: asyncHandler(async (req, res) => {
-    const { courseId } = req.params;
-    res.redirect(`/instructor/gradebook?courseId=${courseId}`);
   }),
 
   courseAnalytics: asyncHandler(async (req, res) => {

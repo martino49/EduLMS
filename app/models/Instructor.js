@@ -294,7 +294,7 @@ class Instructor {
 
     // Calculate grade points based on percentage
     const percentage = (points_earned / submission[0].max_points) * 100;
-    let gradePoints = 0;
+    let gradePoints;
 
     // Grade points calculation
     if (percentage >= 90) gradePoints = 4.0;

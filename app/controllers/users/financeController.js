@@ -649,8 +649,8 @@ const financeController = {
 
   // Update fee structure
   updateFee: async (req, res) => {
+    const feeId = req.params.id;
     try {
-      const feeId = req.params.id;
       const {
         name,
         description,
@@ -1024,7 +1024,7 @@ const financeController = {
       await db.query(`
         INSERT INTO audit_logs (user_id, action, table_name, record_id, details)
         VALUES (?, 'manual_payment_entry', 'payments', ?, ?)
-      `, [financeOfficerId, result.insertId, JSON.stringify(req.body)]);
+      `, [financeOfficerId, paymentResult.insertId, JSON.stringify(req.body)]);
 
       req.flash('success_msg', 'Manual payment recorded successfully');
       res.redirect('/finance/payments/records');
@@ -1056,7 +1056,7 @@ const financeController = {
         title: 'My Profile - EduLMS',
         layout: 'layouts/finance-layout',
         user,
-        stats: stats[0] || {},
+        stats: statsResult[0] || {},
         currentPage: 'profile'
       });
     } catch (error) {

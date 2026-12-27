@@ -72,14 +72,21 @@ Created by `npm run seed` (change the passwords immediately):
 | Student        | student@edulms.com        | password123 |
 | Finance Officer | finance@edulms.com       | password123 |
 
-## Tests
+## Tests & Quality
 
 ```bash
-npm test                 # module-contract smoke checks (no database needed)
+npm run lint             # ESLint
+npm test                 # Jest unit tests (utils, validators, report/security guards) — no DB needed
+npm run test:smoke       # module-contract checks (every module loads + exports what routes call)
+npm run test:all         # Jest + smoke together
 npm run test:routes      # endpoint availability check (needs a running server)
-npm run test:auth        # registration, login, password reset flows
-npm run test:attendance  # attendance flow check
+npm run test:auth        # registration, login, password reset flows (needs a running server)
+npm run test:attendance  # attendance flow check (needs a running server)
 ```
+
+Unit tests and smoke checks run **without a database or hardware** (pure logic +
+module contracts). CI (`.github/workflows/ci.yml`) runs lint + Jest + smoke on
+every push to `master`.
 
 ## Project Structure
 

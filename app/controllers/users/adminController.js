@@ -388,8 +388,8 @@ const AdminController = {
 
   // Update User
   async updateUser(req, res) {
+    const userId = req.params.id;
     try {
-      const userId = req.params.id;
       const { name, email, phone, is_active } = req.body;
 
       // Validate required fields
@@ -666,8 +666,8 @@ const AdminController = {
   },
 
   async updateCourse(req, res) {
+    const courseId = req.params.id;
     try {
-      const courseId = req.params.id;
       const { course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date, status } = req.body;
 
       // Validate required fields

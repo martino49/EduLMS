@@ -6,7 +6,6 @@ const IDGeneratorService = require('../services/idGeneratorService');
 class User {
   // Create new user with auto-generated IDs
   static async create(userData) {
-    let connection;
     try {
       console.log('📝 Creating user with data:', userData);
 
@@ -87,8 +86,6 @@ class User {
     } catch (error) {
       console.error('❌ Error creating user:', error);
       throw error;
-    } finally {
-      if (connection) connection.release();
     }
   }
 
