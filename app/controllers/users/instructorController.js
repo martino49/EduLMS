@@ -2,6 +2,88 @@ const { pool: db } = require('../../../config/database');
 const Instructor = require('../../models/Instructor');
 const Attendance = require('../../models/Attendance');
 const { asyncHandler } = require('../../middleware/errorHandler');
+const fs = require('fs');
+const path = require('path');
+const { UPLOAD_ROOT } = require('../../middleware/upload');
+
+// Letter grade from a percentage, aligned with the grade-points bands
+const letterFor = (points, max) => {
+  const pct = max > 0 ? (points / max) * 100 : 0;
+  if (pct >= 90) return 'A';
+  if (pct >= 85) return 'A-';
+  if (pct >= 80) return 'B+';
+  if (pct >= 75) return 'B';
+  if (pct >= 70) return 'B-';
+  if (pct >= 65) return 'C+';
+  if (pct >= 60) return 'C';
+  if (pct >= 55) return 'D';
+  return 'F';
+};
+
+const DEFAULT_DEPARTMENTS = ['business', 'computer-science', 'engineering', 'english', 'mathematics', 'physics'];
+
+const getDepartmentOptions = async () => {
+  try {
+    const [rows] = await db.query("SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> ''");
+    const merged = [...new Set([...rows.map((row) => row.department), ...DEFAULT_DEPARTMENTS])];
+    return merged.sort();
+  } catch {
+    return DEFAULT_DEPARTMENTS;
+  }
+};
+
+// Shared submissions listing (full list + per-assignment screen)
+async function renderSubmissionsPage(req, res, forced = {}) {
+  const instructorId = req.user.id;
+  const assignmentId = forced.assignmentId || req.query.assignmentId || '';
+  const status = forced.status !== undefined ? forced.status : (req.query.status || '');
+
+  const [assignments] = await db.query(
+    'SELECT id, title FROM assignments WHERE teacher_id = ? ORDER BY created_at DESC',
+    [instructorId]
+  );
+
+  let query = `
+    SELECT s.id, s.submitted_at, s.status, s.is_late,
+           u.name as student_name, u.student_id,
+           a.title as assignment_title, a.max_points,
+           c.title as course_title, c.course_code,
+           g.points_earned as grade, g.feedback, g.graded_at
+    FROM submissions s
+    JOIN assignments a ON s.assignment_id = a.id
+    JOIN courses c ON a.course_id = c.id
+    JOIN users u ON s.student_id = u.id
+    LEFT JOIN grades g ON g.submission_id = s.id
+    WHERE c.teacher_id = ?
+  `;
+  const params = [instructorId];
+
+  if (assignmentId) {
+    query += ' AND a.id = ?';
+    params.push(assignmentId);
+  }
+  if (status === 'graded') {
+    query += " AND s.status = 'graded'";
+  } else if (status === 'pending') {
+    query += " AND s.status IN ('submitted', 'late')";
+  }
+
+  query += ' ORDER BY s.submitted_at DESC LIMIT 200';
+
+  const [submissions] = await db.query(query, params);
+
+  res.render('instructor/assignments/submissions', {
+    title: 'Submissions - EduLMS',
+    layout: 'layouts/instructor-layout',
+    currentUser: req.user,
+    currentPage: 'submissions',
+    assignments,
+    filters: { assignmentId: assignmentId || '', status: status || '' },
+    submissions,
+    pageTitle: 'Submissions',
+    breadcrumbs: [{ title: 'Submissions', url: '/instructor/submissions', active: true }]
+  });
+}
 
 module.exports = {
   // Instructor Dashboard
@@ -20,7 +102,7 @@ module.exports = {
           WHERE c.teacher_id = ?
           ORDER BY s.submitted_at DESC
           LIMIT 5
-        `, [instructorId]),
+        `, [instructorId]).then(([r]) => r),
         Instructor.getAssignmentsForGrading(instructorId, 1, 5)
       ]);
 
@@ -48,14 +130,26 @@ module.exports = {
       const limit = 10;
 
       const coursesData = await Instructor.getCourses(instructorId, req.query, page, limit);
-      const courses = coursesData.courses || [];
 
-      const stats = {
-        totalCourses: courses.length,
-        activeCourses: courses.filter((course) => course.status === 'active').length,
-        totalStudents: courses.reduce((sum, course) => sum + Number(course.enrolled_students_count || 0), 0),
-        pendingAssignments: courses.reduce((sum, course) => sum + Number(course.assignments_count || 0), 0)
-      };
+      const [globalStats, optionRows] = await Promise.all([
+        db.query(`
+          SELECT COUNT(*) as total_courses,
+                 COALESCE(SUM(c.status = 'active'), 0) as active_courses,
+                 COALESCE(SUM(ec.cnt), 0) as total_students,
+                 COALESCE(SUM(ac.cnt), 0) as total_assignments
+          FROM courses c
+          LEFT JOIN (
+            SELECT course_id, COUNT(*) as cnt FROM enrollments WHERE status = 'active' GROUP BY course_id
+          ) ec ON ec.course_id = c.id
+          LEFT JOIN (
+            SELECT course_id, COUNT(*) as cnt FROM assignments GROUP BY course_id
+          ) ac ON ac.course_id = c.id
+          WHERE c.teacher_id = ?
+        `, [instructorId]).then(([r]) => r[0]),
+        db.query('SELECT department, semester, academic_year, status FROM courses WHERE teacher_id = ?', [instructorId]).then(([r]) => r)
+      ]);
+
+      const uniq = (key) => [...new Set(optionRows.map((row) => row[key]).filter(Boolean))].sort();
 
       res.render('instructor/courses/list', {
         title: 'My Courses - EduLMS',
@@ -63,7 +157,19 @@ module.exports = {
         currentUser: req.user,
         currentPage: 'courses',
         ...coursesData,
-        stats,
+        limit,
+        stats: {
+          totalCourses: globalStats.total_courses,
+          activeCourses: Number(globalStats.active_courses),
+          totalStudents: Number(globalStats.total_students),
+          totalAssignments: Number(globalStats.total_assignments)
+        },
+        filterOptions: {
+          departments: uniq('department'),
+          semesters: uniq('semester'),
+          academicYears: uniq('academic_year'),
+          statuses: uniq('status')
+        },
         filters: req.query
       });
     } catch (error) {
@@ -74,11 +180,13 @@ module.exports = {
   }),
 
   showCreateCourse: asyncHandler(async (req, res) => {
+    const departments = await getDepartmentOptions();
     res.render('instructor/courses/create', {
       title: 'Create Course - EduLMS',
       layout: 'layouts/instructor-layout',
       currentUser: req.user,
       currentPage: 'courses',
+      departments,
       pageTitle: 'Create New Course',
       breadcrumbs: [
         { title: 'Courses', url: '/instructor/courses' },
@@ -116,10 +224,10 @@ module.exports = {
           LEFT JOIN enrollments e ON c.id = e.course_id AND e.status = 'active'
           WHERE c.id = ? AND c.teacher_id = ?
           GROUP BY c.id
-        `, [courseId, instructorId]),
+        `, [courseId, instructorId]).then(([r]) => r),
         Instructor.getCourseStudents(courseId, instructorId),
-        db.query('SELECT * FROM course_materials WHERE course_id = ?', [courseId]),
-        db.query('SELECT * FROM assignments WHERE course_id = ?', [courseId])
+        db.query('SELECT * FROM course_materials WHERE course_id = ?', [courseId]).then(([r]) => r),
+        db.query('SELECT * FROM assignments WHERE course_id = ?', [courseId]).then(([r]) => r)
       ]);
 
       if (courseResult.length === 0) {
@@ -161,12 +269,15 @@ module.exports = {
         return res.redirect('/instructor/courses');
       }
 
+      const departments = await getDepartmentOptions();
+
       res.render('instructor/courses/edit', {
         title: `Edit Course - ${course[0].title}`,
         layout: 'layouts/instructor-layout',
         currentUser: req.user,
         currentPage: 'courses',
         course: course[0],
+        departments,
         pageTitle: 'Edit Course',
         breadcrumbs: [
           { title: 'Courses', url: '/instructor/courses' },
@@ -205,7 +316,34 @@ module.exports = {
   }),
 
   updateCourseStatus: asyncHandler(async (req, res) => {
-    res.json({ message: 'Update course status - Under construction' });
+    try {
+      const { courseId } = req.params;
+      const instructorId = req.user.id;
+      const { status } = req.body;
+
+      const valid = ['pending', 'active', 'inactive', 'completed'];
+      if (!valid.includes(status)) {
+        req.flash('error_msg', 'Invalid course status');
+        return res.redirect(`/instructor/courses/${courseId}`);
+      }
+
+      const [rows] = await db.query(
+        'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, instructorId]
+      );
+      if (!rows.length) {
+        req.flash('error_msg', 'Course not found or access denied');
+        return res.redirect('/instructor/courses');
+      }
+
+      await db.query('UPDATE courses SET status = ? WHERE id = ?', [status, courseId]);
+      req.flash('success_msg', `Course marked as ${status}`);
+      res.redirect(`/instructor/courses/${courseId}`);
+    } catch (error) {
+      console.error('Update course status error:', error);
+      req.flash('error_msg', 'Error updating course status');
+      res.redirect('/instructor/courses');
+    }
   }),
 
   courseStudents: asyncHandler(async (req, res) => {
@@ -242,8 +380,8 @@ module.exports = {
       const instructorId = req.user.id;
 
       const [course, materials] = await Promise.all([
-        db.query('SELECT id, title, course_code FROM courses WHERE id = ? AND teacher_id = ?', [courseId, instructorId]),
-        db.query('SELECT * FROM course_materials WHERE course_id = ? ORDER BY created_at DESC', [courseId])
+        db.query('SELECT id, title, course_code FROM courses WHERE id = ? AND teacher_id = ?', [courseId, instructorId]).then(([r]) => r),
+        db.query('SELECT * FROM course_materials WHERE course_id = ? ORDER BY created_at DESC', [courseId]).then(([r]) => r)
       ]);
 
       if (course.length === 0) {
@@ -272,8 +410,80 @@ module.exports = {
     }
   }),
 
+  deleteCourseMaterial: asyncHandler(async (req, res) => {
+    try {
+      const [courses] = await db.query(
+        'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+        [req.params.courseId, req.user.id]
+      );
+      if (!courses.length) {
+        req.flash('error_msg', 'Course not found or access denied');
+        return res.redirect('/instructor/courses');
+      }
+      const [matRows] = await db.query(
+        'SELECT file_path, is_external FROM course_materials WHERE id = ? AND course_id = ?',
+        [req.params.materialId, req.params.courseId]
+      );
+      await db.query(
+        'DELETE FROM course_materials WHERE id = ? AND course_id = ?',
+        [req.params.materialId, req.params.courseId]
+      );
+      if (matRows.length && !matRows[0].is_external && matRows[0].file_path) {
+        const diskPath = path.join(UPLOAD_ROOT, path.relative('uploads', matRows[0].file_path));
+        if (fs.existsSync(diskPath)) {
+          try {
+            fs.unlinkSync(diskPath);
+          } catch (unlinkErr) {
+            console.error('Material file unlink error:', unlinkErr.message);
+          }
+        }
+      }
+      req.flash('success_msg', 'Material deleted');
+      res.redirect(`/instructor/courses/${req.params.courseId}/materials`);
+    } catch (error) {
+      console.error('Delete material error:', error);
+      req.flash('error_msg', 'Error deleting material');
+      res.redirect('/instructor/courses');
+    }
+  }),
+
   uploadCourseMaterial: asyncHandler(async (req, res) => {
-    res.json({ message: 'Upload course material - Under construction' });
+    try {
+      const { courseId } = req.params;
+      const instructorId = req.user.id;
+      const { title, description } = req.body;
+
+      const [course] = await db.query(
+        'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, instructorId]
+      );
+      if (!course.length) {
+        req.flash('error_msg', 'Course not found or access denied');
+        return res.redirect('/instructor/courses');
+      }
+
+      if (!title || !req.file) {
+        req.flash('error_msg', 'A title and a resource file are required');
+        return res.redirect(`/instructor/courses/${courseId}/materials`);
+      }
+
+      // Store the web-servable path (uploads are mounted at /uploads)
+      const webPath = 'uploads/' + path.relative(UPLOAD_ROOT, req.file.path).split(path.sep).join('/');
+      const ext = path.extname(req.file.originalname || '').toLowerCase();
+
+      await db.query(
+        `INSERT INTO course_materials (course_id, title, description, file_type, file_path, file_size, is_external)
+         VALUES (?, ?, ?, ?, ?, ?, 0)`,
+        [courseId, title, description || null, ext ? ext.slice(1) : 'file', webPath, req.file.size || null]
+      );
+
+      req.flash('success_msg', 'Material uploaded');
+      res.redirect(`/instructor/courses/${courseId}/materials`);
+    } catch (error) {
+      console.error('Upload course material error:', error);
+      req.flash('error_msg', 'Error uploading material');
+      res.redirect(`/instructor/courses/${req.params.courseId}/materials`);
+    }
   }),
 
   // Assignment Management
@@ -283,21 +493,34 @@ module.exports = {
       const page = parseInt(req.query.page) || 1;
       const limit = 10;
 
+      const filterConditions = [];
+      const filterParams = [];
+      if (req.query.courseId) {
+        filterConditions.push(' AND a.course_id = ?');
+        filterParams.push(req.query.courseId);
+      }
+      if (req.query.status) {
+        filterConditions.push(' AND a.status = ?');
+        filterParams.push(req.query.status);
+      }
+      const filterSql = filterConditions.join('');
+
       const [assignments, courses, countResult] = await Promise.all([
         db.query(`
-        SELECT a.*, c.title as course_title, c.course_code
+        SELECT a.*, c.title as course_title, c.course_code, co.name as cohort_name
         FROM assignments a
         JOIN courses c ON a.course_id = c.id
-        WHERE c.teacher_id = ?
+        LEFT JOIN cohorts co ON a.cohort_id = co.id
+        WHERE c.teacher_id = ?${filterSql}
         ORDER BY a.created_at DESC
         LIMIT ? OFFSET ?
-      `, [instructorId, limit, (page - 1) * limit]),
-        db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]),
+      `, [instructorId, ...filterParams, limit, (page - 1) * limit]).then(([r]) => r),
+        db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]).then(([r]) => r),
         db.query(`
         SELECT COUNT(*) as total FROM assignments a
         JOIN courses c ON a.course_id = c.id
-        WHERE c.teacher_id = ?
-      `, [instructorId])
+        WHERE c.teacher_id = ?${filterSql}
+      `, [instructorId, ...filterParams]).then(([r]) => r)
       ]);
 
       const total = countResult[0].total;
@@ -324,6 +547,13 @@ module.exports = {
     try {
       const instructorId = req.user.id;
       const [courses] = await db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]);
+      const [cohorts] = await db.query(`
+        SELECT co.id, co.name, co.intake_period, co.course_id
+        FROM cohorts co
+        JOIN courses c ON co.course_id = c.id
+        WHERE c.teacher_id = ? AND co.status IN ('open', 'active')
+        ORDER BY co.name
+      `, [instructorId]);
 
       res.render('instructor/assignments/create', {
         title: 'Create Assignment - EduLMS',
@@ -331,6 +561,7 @@ module.exports = {
         currentUser: req.user,
         currentPage: 'assignments',
         courses,
+        cohorts,
         selectedCourseId: req.query.courseId,
         pageTitle: 'Create New Assignment',
         breadcrumbs: [
@@ -347,12 +578,32 @@ module.exports = {
 
   createAssignment: asyncHandler(async (req, res) => {
     try {
+      const cohortId = req.body.cohort_id ? parseInt(req.body.cohort_id, 10) : null;
+      if (cohortId) {
+        const [cohortRows] = await db.query(
+          'SELECT id FROM cohorts WHERE id = ? AND course_id = ?',
+          [cohortId, req.body.course_id]
+        );
+        if (!cohortRows.length) {
+          req.flash('error_msg', 'The selected group does not belong to this course');
+          return res.redirect('/instructor/assignments/create');
+        }
+      }
+
       const assignmentId = await Instructor.createAssignment({
         ...req.body,
+        cohort_id: cohortId,
         teacher_id: req.user.id
       });
 
-      req.flash('success_msg', 'Assignment created successfully');
+      const publishNow = req.body.publish_immediately === 'true';
+      if (publishNow) {
+        await Instructor.publishAssignment(assignmentId, req.user.id);
+      }
+
+      req.flash('success_msg', publishNow
+        ? 'Assignment created and published successfully'
+        : 'Assignment created successfully');
       res.redirect(`/instructor/assignments/${assignmentId}`);
     } catch (error) {
       console.error('Create assignment error:', error);
@@ -367,9 +618,10 @@ module.exports = {
       const instructorId = req.user.id;
 
       const [assignmentResult] = await db.query(`
-        SELECT a.*, c.title as course_title, c.course_code
+        SELECT a.*, c.title as course_title, c.course_code, co.name as cohort_name
         FROM assignments a
         JOIN courses c ON a.course_id = c.id
+        LEFT JOIN cohorts co ON a.cohort_id = co.id
         WHERE a.id = ? AND c.teacher_id = ?
       `, [assignmentId, instructorId]);
 
@@ -378,7 +630,7 @@ module.exports = {
         return res.redirect('/instructor/assignments');
       }
 
-      const submissions = await Instructor.getAssignmentSubmissions(assignmentId);
+      const submissions = await Instructor.getAssignmentSubmissions(assignmentId, instructorId);
 
       res.render('instructor/assignments/view', {
         title: `${assignmentResult[0].title} - EduLMS`,
@@ -418,6 +670,13 @@ module.exports = {
       }
 
       const [courses] = await db.query('SELECT id, title, course_code FROM courses WHERE teacher_id = ?', [instructorId]);
+      const [cohorts] = await db.query(`
+        SELECT co.id, co.name, co.intake_period, co.course_id
+        FROM cohorts co
+        JOIN courses c ON co.course_id = c.id
+        WHERE c.teacher_id = ? AND co.status IN ('open', 'active')
+        ORDER BY co.name
+      `, [instructorId]);
 
       res.render('instructor/assignments/edit', {
         title: `Edit Assignment - ${assignmentResult[0].title}`,
@@ -426,6 +685,7 @@ module.exports = {
         currentPage: 'assignments',
         assignment: assignmentResult[0],
         courses,
+        cohorts,
         pageTitle: 'Edit Assignment',
         breadcrumbs: [
           { title: 'Assignments', url: '/instructor/assignments' },
@@ -445,7 +705,31 @@ module.exports = {
       const { assignmentId } = req.params;
       const instructorId = req.user.id;
 
-      const updated = await Instructor.updateAssignment(assignmentId, req.body);
+      const [ownRows] = await db.query(
+        'SELECT a.id, a.course_id FROM assignments a JOIN courses c ON a.course_id = c.id WHERE a.id = ? AND c.teacher_id = ?',
+        [assignmentId, instructorId]
+      );
+      if (!ownRows.length) {
+        req.flash('error_msg', 'Assignment not found or access denied');
+        return res.redirect('/instructor/assignments');
+      }
+
+      const cohortId = req.body.cohort_id ? parseInt(req.body.cohort_id, 10) : null;
+      if (cohortId) {
+        const [cohortRows] = await db.query(
+          'SELECT id FROM cohorts WHERE id = ? AND course_id = ?',
+          [cohortId, ownRows[0].course_id]
+        );
+        if (!cohortRows.length) {
+          req.flash('error_msg', 'The selected group does not belong to this course');
+          return res.redirect(`/instructor/assignments/${assignmentId}/edit`);
+        }
+      }
+
+      const updated = await Instructor.updateAssignment(assignmentId, {
+        ...req.body,
+        cohort_id: cohortId
+      });
 
       if (!updated) {
         req.flash('error_msg', 'Assignment not found or no changes made');
@@ -461,24 +745,133 @@ module.exports = {
   }),
 
   updateAssignmentStatus: asyncHandler(async (req, res) => {
-    res.json({ message: 'Update assignment status - Under construction' });
+    try {
+      const { assignmentId } = req.params;
+      const instructorId = req.user.id;
+      const { status } = req.body;
+
+      const valid = ['draft', 'published', 'closed'];
+      if (!valid.includes(status)) {
+        req.flash('error_msg', 'Invalid assignment status');
+        return res.redirect(`/instructor/assignments/${assignmentId}`);
+      }
+
+      const [rows] = await db.query(
+        'SELECT a.id FROM assignments a JOIN courses c ON a.course_id = c.id WHERE a.id = ? AND c.teacher_id = ?',
+        [assignmentId, instructorId]
+      );
+      if (!rows.length) {
+        req.flash('error_msg', 'Assignment not found or access denied');
+        return res.redirect('/instructor/assignments');
+      }
+
+      await db.query('UPDATE assignments SET status = ? WHERE id = ?', [status, assignmentId]);
+      req.flash('success_msg', `Assignment marked as ${status}`);
+      res.redirect(`/instructor/assignments/${assignmentId}`);
+    } catch (error) {
+      console.error('Update assignment status error:', error);
+      req.flash('error_msg', 'Error updating assignment status');
+      res.redirect('/instructor/assignments');
+    }
   }),
 
   deleteAssignment: asyncHandler(async (req, res) => {
-    res.json({ message: 'Delete assignment - Under construction' });
+    try {
+      const { assignmentId } = req.params;
+      const instructorId = req.user.id;
+
+      const [rows] = await db.query(
+        'SELECT a.id FROM assignments a JOIN courses c ON a.course_id = c.id WHERE a.id = ? AND c.teacher_id = ?',
+        [assignmentId, instructorId]
+      );
+      if (!rows.length) {
+        req.flash('error_msg', 'Assignment not found or access denied');
+        return res.redirect('/instructor/assignments');
+      }
+
+      const [subs] = await db.query(
+        'SELECT COUNT(*) as count FROM submissions WHERE assignment_id = ?',
+        [assignmentId]
+      );
+      if (subs[0].count > 0) {
+        req.flash('error_msg', `Cannot delete: ${subs[0].count} submission(s) already exist for this assignment`);
+        return res.redirect('/instructor/assignments');
+      }
+
+      await db.query('DELETE FROM assignments WHERE id = ?', [assignmentId]);
+      req.flash('success_msg', 'Assignment deleted');
+      res.redirect('/instructor/assignments');
+    } catch (error) {
+      console.error('Delete assignment error:', error);
+      req.flash('error_msg', 'Error deleting assignment');
+      res.redirect('/instructor/assignments');
+    }
   }),
 
-  // All other methods with basic implementation
+  // Submission management
   listSubmissions: asyncHandler(async (req, res) => {
-    res.json({ message: 'List submissions - Under construction' });
+    try {
+      await renderSubmissionsPage(req, res);
+    } catch (error) {
+      console.error('List submissions error:', error);
+      req.flash('error_msg', 'Error loading submissions');
+      res.redirect('/instructor/dashboard');
+    }
   }),
 
   assignmentSubmissions: asyncHandler(async (req, res) => {
-    res.json({ message: 'Assignment submissions - Under construction' });
+    try {
+      await renderSubmissionsPage(req, res, { assignmentId: req.params.assignmentId });
+    } catch (error) {
+      console.error('Assignment submissions error:', error);
+      req.flash('error_msg', 'Error loading assignment submissions');
+      res.redirect('/instructor/submissions');
+    }
   }),
 
   viewSubmission: asyncHandler(async (req, res) => {
-    res.json({ message: 'View submission - Under construction' });
+    try {
+      const { submissionId } = req.params;
+      const instructorId = req.user.id;
+
+      const [rows] = await db.query(`
+        SELECT s.id, s.submitted_at, s.status, s.is_late, s.submission_text,
+               s.file_name, s.file_size,
+               CASE WHEN s.file_path IS NULL THEN NULL ELSE CONCAT('uploads/', s.file_path) END as file_path,
+               u.name as student_name, u.email as student_email, u.student_id,
+               a.id as assignment_id, a.title as assignment_title, a.max_points, a.due_date,
+               c.id as course_id, c.title as course_title, c.course_code,
+               g.points_earned as grade, g.feedback, g.graded_at, g.grade as letter_grade
+        FROM submissions s
+        JOIN users u ON s.student_id = u.id
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        LEFT JOIN grades g ON g.submission_id = s.id
+        WHERE s.id = ? AND c.teacher_id = ?
+      `, [submissionId, instructorId]);
+
+      if (!rows.length) {
+        req.flash('error_msg', 'Submission not found or access denied');
+        return res.redirect('/instructor/submissions');
+      }
+
+      res.render('instructor/submissions/view', {
+        title: 'Submission - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'submissions',
+        submission: rows[0],
+        pageTitle: 'Submission Details',
+        breadcrumbs: [
+          { title: 'Submissions', url: '/instructor/submissions' },
+          { title: `Submission #${submissionId}`, url: `/instructor/submissions/${submissionId}`, active: true }
+        ]
+      });
+    } catch (error) {
+      console.error('View submission error:', error);
+      req.flash('error_msg', 'Error loading submission');
+      res.redirect('/instructor/submissions');
+    }
   }),
 
   showGradeSubmission: asyncHandler(async (req, res) => {
@@ -486,19 +879,30 @@ module.exports = {
       const { submissionId } = req.params;
       const instructorId = req.user.id;
 
-      const submission = await Instructor.getSubmission(submissionId);
+      // Single query with ownership enforced; file_path exposed as a web path
+      // so views can link it directly (uploads are served at /uploads/...)
+      const [rows] = await db.query(`
+        SELECT s.id, s.submitted_at, s.status, s.is_late, s.submission_text,
+               s.file_name, s.file_size,
+               CASE WHEN s.file_path IS NULL THEN NULL ELSE CONCAT('uploads/', s.file_path) END as file_path,
+               u.name as student_name, u.email as student_email, u.student_id,
+               a.id as assignment_id, a.title as assignment_title, a.max_points, a.due_date,
+               c.id as course_id, c.title as course_title, c.course_code,
+               g.points_earned as grade, g.feedback, g.graded_at, g.grade as letter_grade
+        FROM submissions s
+        JOIN users u ON s.student_id = u.id
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        LEFT JOIN grades g ON g.submission_id = s.id
+        WHERE s.id = ? AND c.teacher_id = ?
+      `, [submissionId, instructorId]);
 
-      if (!submission) {
-        req.flash('error_msg', 'Submission not found');
+      if (!rows.length) {
+        req.flash('error_msg', 'Submission not found or access denied');
         return res.redirect('/instructor/submissions');
       }
 
-      // Verify instructor owns the course
-      const [course] = await db.query('SELECT teacher_id FROM courses WHERE id = ?', [submission.course_id]);
-      if (course.length === 0 || course[0].teacher_id !== instructorId) {
-        req.flash('error_msg', 'Access denied');
-        return res.redirect('/instructor/submissions');
-      }
+      const submission = rows[0];
 
       res.render('instructor/assignments/grade', {
         title: 'Grade Submission - EduLMS',
@@ -524,11 +928,34 @@ module.exports = {
       const { submissionId } = req.params;
       const instructorId = req.user.id;
       const { grade, feedback } = req.body;
+      const points = Number(grade);
 
-      await Instructor.gradeSubmission(submissionId, {
-        grade,
-        feedback,
-        graded_by: instructorId
+      if (grade === undefined || grade === '' || isNaN(points) || points < 0) {
+        req.flash('error_msg', 'Enter a valid grade (numeric points)');
+        return res.redirect(`/instructor/submissions/${submissionId}/grade`);
+      }
+
+      const [aRows] = await db.query(
+        `SELECT a.max_points, a.course_id, c.teacher_id
+         FROM submissions s
+         JOIN assignments a ON s.assignment_id = a.id
+         JOIN courses c ON a.course_id = c.id
+         WHERE s.id = ?`,
+        [submissionId]
+      );
+      if (!aRows.length || aRows[0].teacher_id !== instructorId) {
+        req.flash('error_msg', 'Submission not found or access denied');
+        return res.redirect('/instructor/submissions');
+      }
+      if (points > aRows[0].max_points) {
+        req.flash('error_msg', `Points cannot exceed the maximum (${aRows[0].max_points})`);
+        return res.redirect(`/instructor/submissions/${submissionId}/grade`);
+      }
+
+      await Instructor.gradeSubmission(submissionId, instructorId, {
+        points_earned: points,
+        grade: letterFor(points, aRows[0].max_points),
+        feedback: feedback || ''
       });
 
       req.flash('success_msg', 'Submission graded successfully');
@@ -541,31 +968,367 @@ module.exports = {
   }),
 
   bulkGradeSubmissions: asyncHandler(async (req, res) => {
-    res.json({ message: 'Bulk grade submissions - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { submission_ids, grade, feedback } = req.body;
+
+      const ids = Array.isArray(submission_ids) ? submission_ids : (submission_ids ? [submission_ids] : []);
+      const points = Number(grade);
+      if (!ids.length || grade === undefined || grade === '' || isNaN(points) || points < 0) {
+        req.flash('error_msg', 'Select submissions and enter a valid grade');
+        return res.redirect('/instructor/submissions');
+      }
+
+      let graded = 0;
+      let firstError = null;
+      for (const id of ids) {
+        try {
+          const [aRows] = await db.query(
+            `SELECT a.max_points, c.teacher_id
+             FROM submissions s
+             JOIN assignments a ON s.assignment_id = a.id
+             JOIN courses c ON a.course_id = c.id
+             WHERE s.id = ?`,
+            [id]
+          );
+          if (!aRows.length || aRows[0].teacher_id !== instructorId) {
+            throw new Error('not your student');
+          }
+          if (points > aRows[0].max_points) {
+            throw new Error(`points exceed max (${aRows[0].max_points})`);
+          }
+          await Instructor.gradeSubmission(id, instructorId, {
+            points_earned: points,
+            grade: letterFor(points, aRows[0].max_points),
+            feedback: feedback || ''
+          });
+          graded++;
+        } catch (e) {
+          if (!firstError) firstError = e.message;
+        }
+      }
+
+      if (graded > 0) {
+        req.flash('success_msg', `${graded} submission(s) graded`);
+      } else {
+        req.flash('error_msg', `Nothing graded: ${firstError || 'no valid submissions'}`);
+      }
+      res.redirect('/instructor/submissions');
+    } catch (error) {
+      console.error('Bulk grade error:', error);
+      req.flash('error_msg', 'Error bulk grading submissions');
+      res.redirect('/instructor/submissions');
+    }
   }),
 
   downloadSubmission: asyncHandler(async (req, res) => {
-    res.json({ message: 'Download submission - Under construction' });
+    try {
+      const { submissionId } = req.params;
+      const instructorId = req.user.id;
+
+      const [rows] = await db.query(`
+        SELECT s.file_path, s.file_name, c.teacher_id
+        FROM submissions s
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        WHERE s.id = ?
+      `, [submissionId]);
+
+      if (!rows.length || rows[0].teacher_id !== instructorId) {
+        req.flash('error_msg', 'Submission not found or access denied');
+        return res.redirect('/instructor/submissions');
+      }
+      if (!rows[0].file_path) {
+        req.flash('error_msg', 'This submission has no file attachment');
+        return res.redirect(`/instructor/submissions/${submissionId}`);
+      }
+
+      // Path-traversal guard: the resolved path must stay inside UPLOAD_ROOT
+      const root = path.resolve(UPLOAD_ROOT);
+      const abs = path.resolve(root, rows[0].file_path);
+      if (!abs.startsWith(root)) {
+        req.flash('error_msg', 'Invalid file path');
+        return res.redirect('/instructor/submissions');
+      }
+      if (!fs.existsSync(abs)) {
+        req.flash('error_msg', 'File not found on disk');
+        return res.redirect(`/instructor/submissions/${submissionId}`);
+      }
+
+      res.download(abs, rows[0].file_name || path.basename(abs));
+    } catch (error) {
+      console.error('Download submission error:', error);
+      req.flash('error_msg', 'Error downloading submission');
+      res.redirect('/instructor/submissions');
+    }
   }),
 
   manageGrades: asyncHandler(async (req, res) => {
-    res.json({ message: 'Manage grades - Under construction' });
+    try {
+      const instructorId = req.user.id;
+
+      const [courses] = await db.query(`
+        SELECT c.id, c.title, c.course_code,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'active') as student_count,
+               (SELECT COUNT(*) FROM assignments a WHERE a.course_id = c.id) as assignment_count,
+               (SELECT COUNT(*) FROM submissions s JOIN assignments a2 ON s.assignment_id = a2.id WHERE a2.course_id = c.id) as submission_count
+        FROM courses c
+        WHERE c.teacher_id = ?
+        ORDER BY c.title
+      `, [instructorId]);
+
+      res.render('instructor/grades/manage', {
+        title: 'Manage Grades - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'grades',
+        courses,
+        pageTitle: 'Manage Grades',
+        breadcrumbs: [{ title: 'Grades', url: '/instructor/grades/manage', active: true }]
+      });
+    } catch (error) {
+      console.error('Manage grades error:', error);
+      req.flash('error_msg', 'Error loading courses for grading');
+      res.redirect('/instructor/dashboard');
+    }
   }),
 
   showGradeEntry: asyncHandler(async (req, res) => {
-    res.json({ message: 'Show grade entry form - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const courseId = req.query.courseId || '';
+      const assignmentId = req.query.assignmentId || '';
+
+      const [courses] = await db.query(
+        'SELECT id, title, course_code FROM courses WHERE teacher_id = ? ORDER BY title',
+        [instructorId]
+      );
+
+      let assignments = [];
+      let students = [];
+      let selectedAssignment = null;
+
+      if (courseId) {
+        [assignments] = await db.query(
+          'SELECT id, title, max_points, due_date FROM assignments WHERE course_id = ? ORDER BY due_date',
+          [courseId]
+        );
+        if (assignmentId) {
+          selectedAssignment = assignments.find(a => a.id == assignmentId) || null;
+          if (selectedAssignment) {
+            [students] = await db.query(`
+              SELECT u.id as user_id, u.name, u.student_id,
+                     s.id as submission_id, s.status as submission_status, s.submitted_at, s.is_late,
+                     g.points_earned, g.grade, g.feedback
+              FROM enrollments e
+              JOIN users u ON e.student_id = u.id
+              LEFT JOIN submissions s ON s.assignment_id = ? AND s.student_id = u.id
+              LEFT JOIN grades g ON g.submission_id = s.id
+              WHERE e.course_id = ? AND e.status = 'active'
+              ORDER BY u.name
+            `, [selectedAssignment.id, courseId]);
+          }
+        }
+      }
+
+      res.render('instructor/grades/entry', {
+        title: 'Grade Entry - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'grades',
+        courses,
+        assignments,
+        selectedCourseId: courseId,
+        selectedAssignment,
+        students,
+        pageTitle: 'Grade Entry',
+        breadcrumbs: [
+          { title: 'Grades', url: '/instructor/grades/manage' },
+          { title: 'Entry', url: '/instructor/grades/entry', active: true }
+        ]
+      });
+    } catch (error) {
+      console.error('Show grade entry error:', error);
+      req.flash('error_msg', 'Error loading grade entry');
+      res.redirect('/instructor/grades/manage');
+    }
   }),
 
   enterGrade: asyncHandler(async (req, res) => {
-    res.json({ message: 'Enter grade - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { assignment_id } = req.body;
+
+      const grades = {};
+      for (const [key, value] of Object.entries(req.body)) {
+        const match = /^grades_(\d+)$/.exec(key);
+        if (match) grades[match[1]] = value;
+      }
+
+      if (!assignment_id || Object.keys(grades).length === 0) {
+        req.flash('error_msg', 'No grades submitted');
+        return res.redirect('/instructor/grades/entry');
+      }
+
+      const [aRows] = await db.query(
+        'SELECT a.id, a.max_points, a.course_id, c.teacher_id FROM assignments a JOIN courses c ON a.course_id = c.id WHERE a.id = ?',
+        [assignment_id]
+      );
+      if (!aRows.length || aRows[0].teacher_id !== instructorId) {
+        req.flash('error_msg', 'Assignment not found or access denied');
+        return res.redirect('/instructor/grades/entry');
+      }
+      const assignment = aRows[0];
+
+      let graded = 0;
+      let firstError = null;
+      for (const [submissionId, rawPoints] of Object.entries(grades)) {
+        if (rawPoints === '' || rawPoints === null || rawPoints === undefined) continue;
+        const points = Number(rawPoints);
+        if (isNaN(points) || points < 0 || points > assignment.max_points) {
+          if (!firstError) firstError = 'invalid points value';
+          continue;
+        }
+        try {
+          await Instructor.gradeSubmission(submissionId, instructorId, {
+            points_earned: points,
+            grade: letterFor(points, assignment.max_points),
+            feedback: ''
+          });
+          graded++;
+        } catch (e) {
+          if (!firstError) firstError = e.message;
+        }
+      }
+
+      if (graded > 0) {
+        req.flash('success_msg', `${graded} grade(s) saved`);
+      } else {
+        req.flash('error_msg', `No grades saved${firstError ? ': ' + firstError : ''}`);
+      }
+      res.redirect(`/instructor/grades/entry?courseId=${assignment.course_id}&assignmentId=${assignment_id}`);
+    } catch (error) {
+      console.error('Enter grade error:', error);
+      req.flash('error_msg', 'Error saving grades');
+      res.redirect('/instructor/grades/entry');
+    }
   }),
 
   gradeReport: asyncHandler(async (req, res) => {
-    res.json({ message: 'Grade report - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const courseId = req.query.courseId || '';
+
+      const [courses] = await db.query(
+        'SELECT id, title, course_code FROM courses WHERE teacher_id = ? ORDER BY title',
+        [instructorId]
+      );
+
+      let selectedCourse = null;
+      let assignmentStats = [];
+      let summary = { assignments: 0, submissions: 0, graded: 0, avgPoints: null };
+
+      if (courseId) {
+        selectedCourse = courses.find(c => c.id == courseId) || null;
+        if (selectedCourse) {
+          const [rows] = await db.query(`
+            SELECT a.id, a.title, a.max_points, a.due_date, a.status,
+                   COUNT(DISTINCT s.id) as submission_count,
+                   COUNT(g.id) as graded_count,
+                   AVG(g.points_earned) as avg_points,
+                   MAX(g.points_earned) as best_points,
+                   MIN(g.points_earned) as lowest_points
+            FROM assignments a
+            LEFT JOIN submissions s ON s.assignment_id = a.id
+            LEFT JOIN grades g ON g.submission_id = s.id
+            WHERE a.course_id = ?
+            GROUP BY a.id
+            ORDER BY a.due_date DESC
+          `, [courseId]);
+          assignmentStats = rows;
+
+          const [avgRow] = await db.query(`
+            SELECT AVG(g.points_earned) as avg_points, COUNT(g.id) as graded_count
+            FROM grades g
+            JOIN submissions s ON g.submission_id = s.id
+            JOIN assignments a ON s.assignment_id = a.id
+            WHERE a.course_id = ?
+          `, [courseId]);
+
+          summary = {
+            assignments: rows.length,
+            submissions: rows.reduce((t, r) => t + Number(r.submission_count || 0), 0),
+            graded: Number(avgRow[0].graded_count || 0),
+            avgPoints: avgRow[0].avg_points
+          };
+        }
+      }
+
+      res.render('instructor/grades/report', {
+        title: 'Grade Report - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'grades',
+        courses,
+        selectedCourse,
+        assignmentStats,
+        summary,
+        pageTitle: 'Grade Report',
+        breadcrumbs: [
+          { title: 'Grades', url: '/instructor/grades/manage' },
+          { title: 'Report', url: '/instructor/grades/report', active: true }
+        ]
+      });
+    } catch (error) {
+      console.error('Grade report error:', error);
+      req.flash('error_msg', 'Error loading grade report');
+      res.redirect('/instructor/grades/manage');
+    }
   }),
 
   generateGradePDF: asyncHandler(async (req, res) => {
-    res.json({ message: 'Generate grade PDF - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { assignmentId } = req.query;
+
+      if (!assignmentId) {
+        req.flash('error_msg', 'Choose an assignment to export from the grade report');
+        return res.redirect('/instructor/grades/report');
+      }
+
+      const [aRows] = await db.query(
+        'SELECT a.*, c.title as course_title, c.course_code FROM assignments a JOIN courses c ON a.course_id = c.id WHERE a.id = ? AND c.teacher_id = ?',
+        [assignmentId, instructorId]
+      );
+      if (!aRows.length) {
+        req.flash('error_msg', 'Assignment not found or access denied');
+        return res.redirect('/instructor/grades/report');
+      }
+      const assignment = aRows[0];
+
+      const [submissions] = await db.query(`
+        SELECT u.name as student_name, u.student_id, u.email,
+               s.submitted_at, s.status, s.is_late,
+               g.points_earned, g.grade, g.feedback
+        FROM enrollments e
+        JOIN users u ON e.student_id = u.id
+        LEFT JOIN submissions s ON s.assignment_id = ? AND s.student_id = u.id
+        LEFT JOIN grades g ON g.submission_id = s.id
+        WHERE e.course_id = ? AND e.status = 'active'
+        ORDER BY u.name
+      `, [assignmentId, assignment.course_id]);
+
+      const pdfService = require('../../services/pdfService');
+      const buffer = await pdfService.generateAssignmentReport(assignment, submissions);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="grade-report-${assignment.id}.pdf"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error('Generate grade PDF error:', error);
+      req.flash('error_msg', 'Error generating PDF report');
+      res.redirect('/instructor/grades/report');
+    }
   }),
 
   gradebook: asyncHandler(async (req, res) => {
@@ -635,12 +1398,18 @@ module.exports = {
   takeAttendance: asyncHandler(async (req, res) => {
     try {
       const instructorId = req.user.id;
-      const courseId = req.body.courseId;
+      const courseId = Array.isArray(req.body.courseId) ? req.body.courseId[0] : req.body.courseId;
       const sessionDate = req.body.sessionDate || req.body.date;
-      const records = Array.isArray(req.body.records) ? req.body.records : [];
+      const rawRecords = req.body.records;
+      const records = Array.isArray(rawRecords)
+        ? rawRecords
+        : (rawRecords && typeof rawRecords === 'object' ? Object.values(rawRecords) : []);
 
       if (!courseId || !sessionDate) {
         return res.status(400).json({ success: false, message: 'courseId and sessionDate are required' });
+      }
+      if (records.length === 0) {
+        return res.status(400).json({ success: false, message: 'No attendance records provided' });
       }
 
       const [owns] = await db.query(
@@ -800,6 +1569,11 @@ module.exports = {
       const instructorId = req.user.id;
       const { name, email, phone, bio } = req.body;
 
+      if (!name || !String(name).trim() || !email || !String(email).trim()) {
+        req.flash('error_msg', 'Name and email are required');
+        return res.redirect('/instructor/profile/edit');
+      }
+
       await db.query(`
         UPDATE users SET name = ?, email = ?, phone = ?, bio = ?
         WHERE id = ?
@@ -881,11 +1655,30 @@ const instructorId = req.user.id;
       const { courseId, title, message, type } = req.body;
       const instructorId = req.user.id;
 
+      if (!courseId || !title || !message) {
+        req.flash('error_msg', 'Course, title and message are required');
+        return res.redirect('/instructor/notifications/create');
+      }
+
+      const [courseRows] = await db.query(
+        'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, instructorId]
+      );
+      if (!courseRows.length) {
+        req.flash('error_msg', 'Course not found or access denied');
+        return res.redirect('/instructor/notifications/create');
+      }
+
       // Get all students enrolled in the course
       const [students] = await db.query(
         'SELECT student_id FROM enrollments WHERE course_id = ? AND status = "active"',
         [courseId]
       );
+
+      if (students.length === 0) {
+        req.flash('error_msg', 'No active students are enrolled in this course');
+        return res.redirect('/instructor/notifications/create');
+      }
 
       // Create notifications for each student
       const notificationPromises = students.map(student =>
@@ -973,15 +1766,16 @@ const instructorId = req.user.id;
           `, [courseId]);
 
           const [grades] = await db.query(`
-            SELECT s.student_id, s.assignment_id, s.grade
+            SELECT s.student_id, s.assignment_id, g.points_earned, g.grade
             FROM submissions s
             JOIN assignments a ON s.assignment_id = a.id
+            LEFT JOIN grades g ON g.submission_id = s.id
             WHERE a.course_id = ?
           `, [courseId]);
 
           grades.forEach(s => {
             if (!gradeData[s.student_id]) gradeData[s.student_id] = {};
-            gradeData[s.student_id][s.assignment_id] = s.grade;
+            gradeData[s.student_id][s.assignment_id] = s.points_earned != null ? s.points_earned : s.grade;
           });
         }
       }
@@ -1021,21 +1815,22 @@ const instructorId = req.user.id;
           (SELECT COUNT(*) FROM submissions s JOIN assignments a ON s.assignment_id = a.id JOIN courses c ON a.course_id = c.id WHERE c.teacher_id = ?) as total_submissions
       `, [instructorId, instructorId, instructorId, instructorId]);
 
-// Grade distribution
+// Grade distribution (grades live in the grades table, not on submissions)
   const [gradeDistribution] = await db.query(`
     SELECT
     CASE
-    WHEN grade/a.max_points >= 0.9 THEN 'A'
-    WHEN grade/a.max_points >= 0.8 THEN 'B'
-    WHEN grade/a.max_points >= 0.7 THEN 'C'
-    WHEN grade/a.max_points >= 0.6 THEN 'D'
+    WHEN g.points_earned/a.max_points >= 0.9 THEN 'A'
+    WHEN g.points_earned/a.max_points >= 0.8 THEN 'B'
+    WHEN g.points_earned/a.max_points >= 0.7 THEN 'C'
+    WHEN g.points_earned/a.max_points >= 0.6 THEN 'D'
     ELSE 'F'
     END as letter_grade,
     COUNT(*) as count
-    FROM submissions s
+    FROM grades g
+    JOIN submissions s ON g.submission_id = s.id
     JOIN assignments a ON s.assignment_id = a.id
     JOIN courses c ON a.course_id = c.id
-        WHERE c.teacher_id = ? AND s.grade IS NOT NULL
+        WHERE c.teacher_id = ? AND g.points_earned IS NOT NULL
         GROUP BY letter_grade
       `, [instructorId]);
 
@@ -1059,51 +1854,384 @@ res.render('instructor/analytics', {
   }),
 
   studentAnalytics: asyncHandler(async (req, res) => {
-    res.json({ message: 'Student analytics - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const [rows] = await db.query(`
+        SELECT c.id, c.title, c.course_code,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'active') as enrolled,
+               (SELECT COUNT(DISTINCT s.student_id) FROM submissions s JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = c.id) as active_submitters,
+               (SELECT AVG(g.points_earned) FROM grades g JOIN submissions s ON g.submission_id = s.id JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = c.id) as avg_points
+        FROM courses c
+        WHERE c.teacher_id = ?
+        ORDER BY c.title
+      `, [instructorId]);
+      res.json({ success: true, courses: rows });
+    } catch (error) {
+      console.error('Student analytics error:', error);
+      res.status(500).json({ success: false, message: 'Error loading student analytics' });
+    }
   }),
 
   performanceAnalytics: asyncHandler(async (req, res) => {
-    res.json({ message: 'Performance analytics - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const [rows] = await db.query(`
+        SELECT c.id, c.title, c.course_code,
+               COUNT(DISTINCT a.id) as assignments,
+               COUNT(s.id) as submissions,
+               AVG(g.points_earned) as avg_points
+        FROM courses c
+        LEFT JOIN assignments a ON a.course_id = c.id
+        LEFT JOIN submissions s ON s.assignment_id = a.id
+        LEFT JOIN grades g ON g.submission_id = s.id
+        WHERE c.teacher_id = ?
+        GROUP BY c.id
+        ORDER BY c.title
+      `, [instructorId]);
+      res.json({ success: true, performance: rows });
+    } catch (error) {
+      console.error('Performance analytics error:', error);
+      res.status(500).json({ success: false, message: 'Error loading performance analytics' });
+    }
   }),
 
   getCourseStats: asyncHandler(async (req, res) => {
-    res.json({ message: 'Get course stats - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const [rows] = await db.query(`
+        SELECT c.id, c.title, c.course_code,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'active') as enrolled,
+               (SELECT COUNT(*) FROM assignments a WHERE a.course_id = c.id) as assignments,
+               (SELECT COUNT(*) FROM submissions s JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = c.id) as submissions,
+               (SELECT COUNT(*) FROM grades g JOIN submissions s ON g.submission_id = s.id JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = c.id) as graded
+        FROM courses c
+        WHERE c.teacher_id = ?
+        ORDER BY c.title
+      `, [instructorId]);
+      res.json({ success: true, courses: rows });
+    } catch (error) {
+      console.error('Course stats error:', error);
+      res.status(500).json({ success: false, message: 'Error loading course stats' });
+    }
   }),
 
   getAssignmentStats: asyncHandler(async (req, res) => {
-    res.json({ message: 'Get assignment stats - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { courseId } = req.query;
+
+      let sql = `
+        SELECT a.id, a.title, a.status, a.max_points, a.due_date,
+               COUNT(DISTINCT s.id) as submission_count,
+               COUNT(g.id) as graded_count,
+               AVG(g.points_earned) as avg_points
+        FROM assignments a
+        JOIN courses c ON a.course_id = c.id
+        LEFT JOIN submissions s ON s.assignment_id = a.id
+        LEFT JOIN grades g ON g.submission_id = s.id
+        WHERE c.teacher_id = ?
+      `;
+      const params = [instructorId];
+      if (courseId) {
+        sql += ' AND a.course_id = ?';
+        params.push(courseId);
+      }
+      sql += ' GROUP BY a.id ORDER BY a.due_date DESC';
+
+      const [rows] = await db.query(sql, params);
+      res.json({ success: true, assignments: rows });
+    } catch (error) {
+      console.error('Assignment stats error:', error);
+      res.status(500).json({ success: false, message: 'Error loading assignment stats' });
+    }
   }),
 
   getStudentPerformance: asyncHandler(async (req, res) => {
-    res.json({ message: 'Get student performance - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { studentId } = req.query;
+
+      if (!studentId) {
+        return res.status(400).json({ success: false, message: 'studentId is required' });
+      }
+
+      const [rows] = await db.query(`
+        SELECT g.id, a.title as assignment_title, c.title as course_title, c.course_code,
+               g.points_earned, g.grade, a.max_points, g.graded_at
+        FROM grades g
+        JOIN submissions s ON g.submission_id = s.id
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        WHERE g.student_id = ? AND c.teacher_id = ?
+        ORDER BY g.graded_at DESC
+      `, [studentId, instructorId]);
+
+      res.json({ success: true, performance: rows });
+    } catch (error) {
+      console.error('Student performance error:', error);
+      res.status(500).json({ success: false, message: 'Error loading student performance' });
+    }
   }),
 
   getPendingSubmissions: asyncHandler(async (req, res) => {
-    res.json({ message: 'Get pending submissions - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const [rows] = await db.query(`
+        SELECT s.id, s.submitted_at, s.is_late,
+               u.name as student_name, u.student_id,
+               a.title as assignment_title, a.max_points,
+               c.title as course_title, c.course_code
+        FROM submissions s
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        JOIN users u ON s.student_id = u.id
+        LEFT JOIN grades g ON g.submission_id = s.id
+        WHERE c.teacher_id = ? AND g.id IS NULL
+        ORDER BY s.submitted_at ASC
+        LIMIT 100
+      `, [instructorId]);
+      res.json({ success: true, pending: rows });
+    } catch (error) {
+      console.error('Pending submissions error:', error);
+      res.status(500).json({ success: false, message: 'Error loading pending submissions' });
+    }
   }),
 
   uploadMaterial: asyncHandler(async (req, res) => {
-    res.json({ message: 'Upload material - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { course_id, title, description, external_url } = req.body;
+
+      if (!course_id || !title) {
+        return res.status(400).json({ success: false, message: 'course_id and title are required' });
+      }
+
+      const [course] = await db.query(
+        'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+        [course_id, instructorId]
+      );
+      if (!course.length) {
+        return res.status(403).json({ success: false, message: 'Course not found or access denied' });
+      }
+
+      // File uploads go through the course-scoped route (multer);
+      // this endpoint creates external-link materials
+      const [result] = await db.query(
+        'INSERT INTO course_materials (course_id, title, description, file_type, is_external, external_url) VALUES (?, ?, ?, ?, 1, ?)',
+        [course_id, title, description || null, 'link', external_url || null]
+      );
+
+      res.json({ success: true, materialId: result.insertId });
+    } catch (error) {
+      console.error('Upload material error:', error);
+      res.status(500).json({ success: false, message: 'Error creating material' });
+    }
   }),
 
   downloadTemplate: asyncHandler(async (req, res) => {
-    res.json({ message: 'Download template - Under construction' });
+    const { templateType } = req.params;
+
+    if (templateType === 'grades') {
+      const csv = [
+        'student_id,email,assignment_id,points_earned,feedback',
+        'STU001,student@example.com,1,85,Great work',
+        'STU002,student2@example.com,1,72,Keep improving'
+      ].join('\r\n');
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="grade-upload-template.csv"');
+      return res.send(csv);
+    }
+
+    res.status(404).json({ success: false, message: `Unknown template type: ${templateType}` });
   }),
 
   uploadGrades: asyncHandler(async (req, res) => {
-    res.json({ message: 'Upload grades - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const csv = String(req.body.csv || req.body.csv_text || '').trim();
+
+      if (!csv) {
+        return res.status(400).json({ success: false, message: 'No CSV content provided (body field: csv)' });
+      }
+
+      const lines = csv.split(/\r?\n/).filter(l => l.trim());
+      const first = lines[0].toLowerCase();
+      const rows = (first.includes('student') || first.includes('email')) ? lines.slice(1) : lines;
+
+      const result = { imported: 0, skipped: 0, errors: [] };
+
+      for (const line of rows) {
+        const cols = line.split(',').map(s => s.trim());
+        const [studentKey, assignmentId, pointsRaw] = cols;
+        const points = Number(pointsRaw);
+
+        try {
+          if (!studentKey || !assignmentId || isNaN(points)) {
+            result.skipped++;
+            result.errors.push(`"${line}": missing or invalid fields`);
+            continue;
+          }
+
+          const [uRows] = await db.query(
+            "SELECT id FROM users WHERE (student_id = ? OR email = ?) AND role_id = (SELECT id FROM roles WHERE name = 'student')",
+            [studentKey, studentKey]
+          );
+          if (!uRows.length) {
+            result.skipped++;
+            result.errors.push(`"${line}": student not found`);
+            continue;
+          }
+
+          const [aRows] = await db.query(
+            'SELECT a.id, a.max_points FROM assignments a JOIN courses c ON a.course_id = c.id WHERE a.id = ? AND c.teacher_id = ?',
+            [assignmentId, instructorId]
+          );
+          if (!aRows.length) {
+            result.skipped++;
+            result.errors.push(`"${line}": assignment not found or not yours`);
+            continue;
+          }
+          if (points < 0 || points > aRows[0].max_points) {
+            result.skipped++;
+            result.errors.push(`"${line}": points out of range (0-${aRows[0].max_points})`);
+            continue;
+          }
+
+          const [sRows] = await db.query(
+            'SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?',
+            [assignmentId, uRows[0].id]
+          );
+          if (!sRows.length) {
+            result.skipped++;
+            result.errors.push(`"${line}": no submission from this student`);
+            continue;
+          }
+
+          await Instructor.gradeSubmission(sRows[0].id, instructorId, {
+            points_earned: points,
+            grade: letterFor(points, aRows[0].max_points),
+            feedback: cols[4] || ''
+          });
+          result.imported++;
+        } catch (e) {
+          result.skipped++;
+          result.errors.push(`"${line}": ${e.message}`);
+        }
+      }
+
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error('Upload grades error:', error);
+      res.status(500).json({ success: false, message: 'Error importing grades' });
+    }
   }),
 
   studentCommunication: asyncHandler(async (req, res) => {
-    res.json({ message: 'Student communication - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { courseId } = req.query;
+
+      let sql = `
+        SELECT u.id, u.name, u.email, u.phone, u.student_id,
+               GROUP_CONCAT(DISTINCT c.title ORDER BY c.title SEPARATOR ', ') as courses
+        FROM users u
+        JOIN enrollments e ON e.student_id = u.id
+        JOIN courses c ON c.id = e.course_id AND c.teacher_id = ?
+        WHERE e.status = 'active'
+      `;
+      const params = [instructorId];
+      if (courseId) {
+        sql += ' AND e.course_id = ?';
+        params.push(courseId);
+      }
+      sql += ' GROUP BY u.id ORDER BY u.name';
+
+      const [students] = await db.query(sql, params);
+      res.json({ success: true, students });
+    } catch (error) {
+      console.error('Student communication error:', error);
+      res.status(500).json({ success: false, message: 'Error loading students' });
+    }
   }),
 
   sendMessageToStudents: asyncHandler(async (req, res) => {
-    res.json({ message: 'Send message to students - Under construction' });
+    try {
+      const instructorId = req.user.id;
+      const { courseId, title, message, type } = req.body;
+
+      if (!courseId || !title || !message) {
+        return res.status(400).json({ success: false, message: 'courseId, title and message are required' });
+      }
+
+      const [course] = await db.query(
+        'SELECT id FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, instructorId]
+      );
+      if (!course.length) {
+        return res.status(403).json({ success: false, message: 'Course not found or access denied' });
+      }
+
+      const [students] = await db.query(
+        "SELECT student_id FROM enrollments WHERE course_id = ? AND status = 'active'",
+        [courseId]
+      );
+
+      for (const st of students) {
+        await db.query(
+          'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+          [st.student_id, title, message, type || 'info', courseId, 'course']
+        );
+      }
+
+      res.json({ success: true, sent: students.length });
+    } catch (error) {
+      console.error('Send message error:', error);
+      res.status(500).json({ success: false, message: 'Error sending message' });
+    }
   }),
 
   courseAnalytics: asyncHandler(async (req, res) => {
-    const { courseId } = req.params;
-    res.json({ message: `Course analytics for ${courseId} - Under construction` });
+    try {
+      const instructorId = req.user.id;
+      const { courseId } = req.params;
+
+      // With a courseId: single-course detail
+      if (courseId) {
+        const [course] = await db.query(
+          'SELECT id, title, course_code FROM courses WHERE id = ? AND teacher_id = ?',
+          [courseId, instructorId]
+        );
+        if (!course.length) {
+          return res.status(403).json({ success: false, message: 'Course not found or access denied' });
+        }
+
+        const [stats] = await db.query(`
+          SELECT
+            (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = ? AND e.status = 'active') as enrolled,
+            (SELECT COUNT(*) FROM assignments a WHERE a.course_id = ?) as assignments,
+            (SELECT COUNT(*) FROM submissions s JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = ?) as submissions,
+            (SELECT AVG(g.points_earned) FROM grades g JOIN submissions s ON g.submission_id = s.id JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = ?) as avg_points
+        `, [courseId, courseId, courseId, courseId]);
+
+        return res.json({ success: true, course: course[0], stats: stats[0] || {} });
+      }
+
+      // Without a courseId: aggregates across all owned courses
+      const [rows] = await db.query(`
+        SELECT c.id, c.title, c.course_code,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'active') as enrolled,
+               (SELECT COUNT(*) FROM assignments a WHERE a.course_id = c.id) as assignments,
+               (SELECT COUNT(*) FROM submissions s JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = c.id) as submissions,
+               (SELECT AVG(g.points_earned) FROM grades g JOIN submissions s ON g.submission_id = s.id JOIN assignments a ON s.assignment_id = a.id WHERE a.course_id = c.id) as avg_points
+        FROM courses c
+        WHERE c.teacher_id = ?
+        ORDER BY c.title
+      `, [instructorId]);
+
+      res.json({ success: true, courses: rows });
+    } catch (error) {
+      console.error('Course analytics error:', error);
+      res.status(500).json({ success: false, message: 'Error loading course analytics' });
+    }
   })
 };

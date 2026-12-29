@@ -1,0 +1,126 @@
+<%
+  const s = submission;
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '—';
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  function fmtSize(bytes) {
+    const n = Number(bytes);
+    if (!n || isNaN(n)) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+%>
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Submission Details</h4>
+    <p class="text-muted mb-0">Review the submitted work and its current grade.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 rounded-3 mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="fas fa-file-lines me-2"></i>Submission Content</h5>
+                <span class="badge bg-<%= s.status === 'graded' ? 'success' : s.status === 'late' ? 'warning text-dark' : 'primary' %>">
+                    <%= s.status %><%= s.is_late ? ' (late)' : '' %>
+                </span>
+            </div>
+            <div class="card-body p-4">
+                <div class="mb-4">
+                    <div class="text-muted small text-uppercase fw-bold mb-2" style="letter-spacing:1px;">Written response</div>
+                    <div class="p-3 bg-light rounded border">
+                        <%= s.submission_text || 'No text content provided.' %>
+                    </div>
+                </div>
+                <% if (s.file_path) { %>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-bold mb-2" style="letter-spacing:1px;">Attached file</div>
+                        <div class="d-flex align-items-center justify-content-between border rounded p-3 flex-wrap gap-2">
+                            <div class="d-flex align-items-center">
+                                <i class="fas fa-file fa-2x me-3"></i>
+                                <div>
+                                    <div class="fw-bold"><%= s.file_name || 'submission_file' %></div>
+                                    <small class="text-muted"><%= fmtSize(s.file_size) %></small>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a href="<%= s.file_path %>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye me-1"></i>View
+                                </a>
+                                <a href="/instructor/submissions/<%= s.id %>/download" class="btn btn-sm btn-outline-secondary">
+                                    <i class="fas fa-download me-1"></i>Download
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+
+        <% if (s.grade != null || s.feedback) { %>
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0"><i class="fas fa-award me-2"></i>Current Grade</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3 mb-2">
+                        <span class="fs-3 fw-bold" style="color:#083358">
+                            <%= s.grade != null ? s.grade + ' / ' + s.max_points : '—' %>
+                        </span>
+                        <% if (s.letter_grade) { %><span class="badge bg-success fs-6"><%= s.letter_grade %></span><% } %>
+                    </div>
+                    <% if (s.feedback) { %>
+                        <p class="text-muted mb-1 small"><strong>Feedback:</strong> <%= s.feedback %></p>
+                    <% } %>
+                    <% if (s.graded_at) { %>
+                        <small class="text-muted">Graded <%= fmtDateTime(s.graded_at) %></small>
+                    <% } %>
+                </div>
+            </div>
+        <% } %>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 mb-4">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-user-graduate me-2"></i>Student</h6>
+            </div>
+            <div class="card-body">
+                <div class="fw-bold"><%= s.student_name %></div>
+                <div class="text-muted small mb-1"><%= s.student_id || '' %></div>
+                <div class="text-muted small"><i class="fas fa-envelope me-1"></i><%= s.student_email || '—' %></div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 rounded-3 mb-4">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-book me-2"></i>Assignment</h6>
+            </div>
+            <div class="card-body">
+                <div class="fw-bold mb-1"><%= s.assignment_title %></div>
+                <div class="text-muted small mb-1"><%= s.course_title %> (<%= s.course_code %>)</div>
+                <div class="text-muted small mb-1"><i class="fas fa-calendar-day me-1"></i>Due <%= fmtDateTime(s.due_date) %></div>
+                <div class="text-muted small"><i class="fas fa-star me-1"></i>Max points: <%= s.max_points %></div>
+                <hr>
+                <div class="text-muted small">
+                    <i class="fas fa-clock me-1"></i>Submitted <%= fmtDateTime(s.submitted_at) %>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body d-grid gap-2">
+                <a href="/instructor/submissions/<%= s.id %>/grade" class="btn btn-primary">
+                    <i class="fas fa-award me-2"></i><%= s.grade != null ? 'Update Grade' : 'Grade Submission' %>
+                </a>
+                <a href="/instructor/submissions" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>All Submissions
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -161,8 +161,8 @@ const canManageCourse = async (req, res, next) => {
     // Check if instructor owns the course
     if (req.user.role_name === ROLES.INSTRUCTOR) {
       const [courses] = await pool.query(
-        'SELECT id FROM courses WHERE id = ? AND instructor_id = ?',
-        [courseId, req.user.id]
+        'SELECT id FROM courses WHERE id = ? AND (teacher_id = ? OR instructor_id = ?)',
+        [courseId, req.user.id, req.user.id]
       );
 
       if (courses.length > 0) {

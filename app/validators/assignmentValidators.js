@@ -25,15 +25,15 @@ const assignmentValidators = {
         }
         
         // Check if user has permission to create assignments for this course
-        if (req.user.role_name !== 'admin' && course.instructor_id !== req.user.id) {
+        if (req.user.role_name !== 'admin' && course.teacher_id !== req.user.id) {
           throw new Error('You do not have permission to create assignments for this course');
         }
         
         return true;
       }),
     
-    body('total_points')
-      .isFloat({ min: 1, max: 1000 }).withMessage('Total points must be between 1 and 1000'),
+    body('max_points')
+      .isFloat({ min: 1, max: 1000 }).withMessage('Maximum points must be between 1 and 1000'),
     
     body('due_date')
       .isISO8601().withMessage('Please provide a valid due date')
@@ -92,9 +92,9 @@ const assignmentValidators = {
       .trim()
       .isLength({ min: 10, max: 2000 }).withMessage('Assignment description must be between 10 and 2000 characters'),
     
-    body('total_points')
+    body('max_points')
       .optional()
-      .isFloat({ min: 1, max: 1000 }).withMessage('Total points must be between 1 and 1000'),
+      .isFloat({ min: 1, max: 1000 }).withMessage('Maximum points must be between 1 and 1000'),
     
     body('due_date')
       .optional()
@@ -169,7 +169,7 @@ const assignmentValidators = {
     
     query('sort')
       .optional()
-      .isIn(['title', 'due_date', 'created_at', 'total_points']).withMessage('Invalid sort field'),
+      .isIn(['title', 'due_date', 'created_at', 'max_points']).withMessage('Invalid sort field'),
     
     query('order')
       .optional()

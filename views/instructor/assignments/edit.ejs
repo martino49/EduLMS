@@ -22,6 +22,21 @@
                         </div>
 
                         <div class="mb-3">
+                            <label class="form-label fw-bold">Cohort / Group</label>
+                            <select name="cohort_id" id="cohortSelect" class="form-select">
+                                <option value="">All students (no cohort restriction)</option>
+                                <% (cohorts || []).forEach(cohort=> { %>
+                                    <option value="<%= cohort.id %>" data-course="<%= cohort.course_id %>"
+                                        <%= assignment.cohort_id == cohort.id ? 'selected' : '' %>>
+                                        <%= cohort.name %><%= cohort.intake_period ? ' · ' + cohort.intake_period : '' %>
+                                    </option>
+                                    <% }); %>
+                            </select>
+                            <small class="text-muted">Optional. Restrict this assignment to one cohort; students in other
+                                groups will not see it.</small>
+                        </div>
+
+                        <div class="mb-3">
                             <label class="form-label fw-bold">Assignment Title</label>
                             <input type="text" name="title" class="form-control" value="<%= assignment.title %>"
                                 required>
@@ -68,3 +83,4 @@
             </div>
         </div>
     </div>
+

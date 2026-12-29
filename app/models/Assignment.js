@@ -15,17 +15,18 @@ class Assignment {
       allowed_extensions = '.pdf,.doc,.docx,.txt',
       max_file_size = 10485760,
       submission_type = 'file',
-      status = 'draft'
+      status = 'draft',
+      cohort_id = null
     } = assignmentData;
 
     const result = await db.query(`
       INSERT INTO assignments (
         course_id, teacher_id, title, description, instructions, max_points,
-        due_date, allowed_extensions, max_file_size, submission_type, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        due_date, allowed_extensions, max_file_size, submission_type, cohort_id, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       course_id, teacher_id, title, description, instructions, max_points,
-      due_date, allowed_extensions, max_file_size, submission_type, status
+      due_date, allowed_extensions, max_file_size, submission_type, cohort_id || null, status
     ]);
 
     return result.insertId;

@@ -12,6 +12,11 @@
                         <span class="badge bg-soft-primary text-primary me-2">
                             <%= assignment.course_code %>
                         </span>
+                        <% if (assignment.cohort_name) { %>
+                            <span class="badge bg-soft-primary text-primary me-2">
+                                <i class="fas fa-users me-1"></i><%= assignment.cohort_name %>
+                            </span>
+                        <% } %>
                         <span class="badge bg-<%= assignment.status === 'published' ? 'success' : 'secondary' %>">
                             <%= assignment.status.toUpperCase() %>
                         </span>
@@ -128,7 +133,8 @@
                     <h6 class="fw-bold mb-3">Quick Actions</h6>
                     <div class="d-grid gap-2">
                         <% if (assignment.status==='draft' ) { %>
-                            <form action="/instructor/assignments/<%= assignment.id %>/publish" method="POST">
+                            <form action="/instructor/assignments/<%= assignment.id %>/status" method="POST">
+                                <input type="hidden" name="status" value="published">
                                 <button type="submit" class="btn btn-success w-100">
                                     <i class="fas fa-paper-plane me-2"></i>Publish Assignment
                                 </button>
@@ -144,6 +150,30 @@
                                 </button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Assignment Modal -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteModalLabel">Delete Assignment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form action="/instructor/assignments/<%= assignment.id %>/delete" method="POST">
+                    <div class="modal-body">
+                        <p class="mb-2">Delete "<strong><%= assignment.title %></strong>"?</p>
+                        <p class="text-muted small mb-0">
+                            Assignments that already have submissions cannot be deleted.
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger"><i class="fas fa-trash me-1"></i>Delete</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

@@ -7,7 +7,7 @@ class User {
   // Create new user with auto-generated IDs
   static async create(userData) {
     try {
-      console.log('📝 Creating user with data:', userData);
+      console.log('Creating user with data:', userData);
 
       // Validate required fields
       if (!userData.name || !userData.email || !userData.password || !userData.role_id) {
@@ -57,7 +57,7 @@ class User {
           break;
       }
 
-      console.log('📝 Inserting user with auto-generated ID:', roleBasedId);
+      console.log('Inserting user with auto-generated ID:', roleBasedId);
 
       // Build dynamic INSERT query based on provided fields
       const fields = [];
@@ -74,17 +74,17 @@ class User {
 
       const sql = `INSERT INTO users (${fields.join(', ')}) VALUES (${placeholders.join(', ')})`;
 
-      console.log('📝 Executing SQL:', sql);
-      console.log('📝 With values:', values.map(v => typeof v === 'string' ? v.substring(0, 10) + '...' : v));
+      console.log('Executing SQL:', sql);
+      console.log('With values:', values.map(v => typeof v === 'string' ? v.substring(0, 10) + '...' : v));
 
       // FIXED: Use pool.query() instead of db.execute()
       const [result] = await pool.query(sql, values);
 
-      console.log('✅ User created successfully with ID:', result.insertId);
+      console.log('User created successfully with ID:', result.insertId);
       return result.insertId;
 
     } catch (error) {
-      console.error('❌ Error creating user:', error);
+      console.error('Error creating user:', error);
       throw error;
     }
   }

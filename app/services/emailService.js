@@ -12,7 +12,7 @@ class EmailService {
     initializeTransporter() {
         try {
             if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
-                console.warn('⚠️ Email credentials missing. Email service will be disabled.');
+                console.warn('Email credentials missing. Email service will be disabled.');
                 return;
             }
 
@@ -27,13 +27,13 @@ class EmailService {
             // Verify connection
             this.transporter.verify((error, success) => {
                 if (error) {
-                    console.error('❌ Email transporter verification failed:', error);
+                    console.error('Email transporter verification failed:', error);
                 } else {
-                    console.log('✅ Email transporter is ready');
+                    console.log('Email transporter is ready');
                 }
             });
         } catch (error) {
-            console.error('❌ Email service initialization failed:', error.message);
+            console.error('Email service initialization failed:', error.message);
         }
     }
 
@@ -188,7 +188,7 @@ class EmailService {
     async sendEmail(to, subject, templateName, data, attachments = []) {
         try {
             if (!this.transporter) {
-                console.log('📧 Email transporter not ready, skipping email send');
+                console.log('Email transporter not ready, skipping email send');
                 return { success: false, error: 'Email transporter not initialized' };
             }
 
@@ -203,14 +203,14 @@ class EmailService {
             };
 
             const result = await this.transporter.sendMail(mailOptions);
-            console.log(`✅ Email sent to ${to}: ${result.messageId}`);
+            console.log(`Email sent to ${to}: ${result.messageId}`);
 
             return {
                 success: true,
                 messageId: result.messageId
             };
         } catch (error) {
-            console.error(`❌ Failed to send email to ${to}:`, error.message);
+            console.error(`Failed to send email to ${to}:`, error.message);
 
             return {
                 success: false,

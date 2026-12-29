@@ -1,0 +1,188 @@
+<%
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function statusBadge(s) {
+    return s === 'active' ? 'success' : s === 'open' ? 'primary' : s === 'completed' ? 'secondary' : 'dark';
+  }
+%>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h1 class="h3 mb-1" style="color:#004289"><i class="fas fa-layer-group me-2"></i>Cohorts &amp; Groups</h1>
+            <p class="text-muted mb-0 small">Course sections and intake periods — one course can run for several groups across multiple periods.</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Cohorts
+                        <span class="badge bg-secondary ms-2"><%= (typeof cohorts !== 'undefined' && cohorts) ? cohorts.length : 0 %></span>
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Course</th>
+                                    <th>Group</th>
+                                    <th>Intake</th>
+                                    <th>Teacher</th>
+                                    <th>Period</th>
+                                    <th>Status</th>
+                                    <th class="text-center">Enrolled</th>
+                                    <th class="text-end pe-4">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof cohorts !== 'undefined' && cohorts && cohorts.length > 0) { %>
+                                    <% cohorts.forEach(function (co) { %>
+                                <tr id="cohort-<%= co.id %>">
+                                    <td>
+                                        <div class="fw-semibold"><%= co.course_title %></div>
+                                        <small class="text-muted"><%= co.course_code %></small>
+                                    </td>
+                                    <td class="fw-bold"><%= co.name %></td>
+                                    <td><%= co.intake_period || '—' %></td>
+                                    <td><%= co.teacher_name || '—' %></td>
+                                    <td class="small"><%= fmtDate(co.start_date) %> → <%= fmtDate(co.end_date) %></td>
+                                    <td><span class="badge bg-<%= statusBadge(co.status) %> text-capitalize"><%= co.status %></span></td>
+                                    <td class="text-center"><span class="badge bg-light text-dark border"><%= Number(co.enrollment_count || 0) %></span></td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary" type="button"
+                                                data-bs-toggle="collapse" data-bs-target="#editCohort<%= co.id %>"
+                                                title="Edit"><i class="fas fa-edit"></i></button>
+                                            <form method="POST" action="/admin/cohorts/<%= co.id %>/delete" class="d-inline ms-1"
+                                                onsubmit="return confirm('Delete this cohort? Schedule entries and assignments will fall back to course level.');">
+                                                <button type="submit" class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="8" class="border-0 p-0">
+                                        <div class="collapse" id="editCohort<%= co.id %>">
+                                            <div class="card card-body bg-light border-0 rounded-0 p-3">
+                                                <form method="POST" action="/admin/cohorts/<%= co.id %>/edit" class="row g-2 align-items-end">
+                                                    <div class="col-md-3">
+                                                        <label class="form-label small" for="co_name_<%= co.id %>">Group Name *</label>
+                                                        <input type="text" class="form-control form-control-sm" id="co_name_<%= co.id %>"
+                                                            name="name" required maxlength="100" value="<%= co.name %>">
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <label class="form-label small" for="co_intake_<%= co.id %>">Intake Period</label>
+                                                        <input type="text" class="form-control form-control-sm" id="co_intake_<%= co.id %>"
+                                                            name="intake_period" maxlength="50" placeholder="e.g. January 2027" value="<%= co.intake_period || '' %>">
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <label class="form-label small" for="co_start_<%= co.id %>">Start</label>
+                                                        <input type="date" class="form-control form-control-sm" id="co_start_<%= co.id %>"
+                                                            name="start_date" value="<%= co.start_date ? String(co.start_date).slice(0, 10) : '' %>">
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <label class="form-label small" for="co_end_<%= co.id %>">End</label>
+                                                        <input type="date" class="form-control form-control-sm" id="co_end_<%= co.id %>"
+                                                            name="end_date" value="<%= co.end_date ? String(co.end_date).slice(0, 10) : '' %>">
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <label class="form-label small" for="co_status_<%= co.id %>">Status</label>
+                                                        <select class="form-select form-select-sm" id="co_status_<%= co.id %>" name="status">
+                                                            <% ['open', 'active', 'completed', 'archived'].forEach(function (st) { %>
+                                                            <option value="<%= st %>" <%= co.status === st ? 'selected' : '' %>><%= st %></option>
+                                                            <% }); %>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-12">
+                                                        <button type="submit" class="btn btn-sm btn-primary mt-2">
+                                                            <i class="fas fa-save me-1"></i>Update Cohort
+                                                        </button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="8" class="text-center py-5 text-muted">
+                                        <i class="fas fa-layer-group fa-2x mb-2 opacity-50 d-block"></i>
+                                        No cohorts yet. Create one to run a course for a specific group or intake.
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>New Cohort</h5>
+                </div>
+                <div class="card-body">
+                    <% if (typeof courses !== 'undefined' && courses && courses.length > 0) { %>
+                    <form method="POST" action="/admin/cohorts/create" class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label" for="co_course">Course *</label>
+                            <select class="form-select" id="co_course" name="course_id" required>
+                                <option value="">Select course...</option>
+                                <% courses.forEach(function (c) { %>
+                                <option value="<%= c.id %>"><%= c.course_code %> — <%= c.title %></option>
+                                <% }); %>
+                            </select>
+                            <div class="form-text">The course's instructor is attached automatically.</div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="co_new_name">Group Name *</label>
+                            <input type="text" class="form-control" id="co_new_name" name="name" required maxlength="100"
+                                placeholder="e.g. Group A, Morning Batch, Evening Cohort">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="co_new_intake">Intake Period</label>
+                            <input type="text" class="form-control" id="co_new_intake" name="intake_period" maxlength="50"
+                                placeholder="e.g. January 2027">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="co_new_start">Start</label>
+                            <input type="date" class="form-control" id="co_new_start" name="start_date">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="co_new_end">End</label>
+                            <input type="date" class="form-control" id="co_new_end" name="end_date">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="co_new_status">Status</label>
+                            <select class="form-select" id="co_new_status" name="status">
+                                <% ['open', 'active', 'completed', 'archived'].forEach(function (st) { %>
+                                <option value="<%= st %>" <%= st === 'active' ? 'selected' : '' %>><%= st %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-save me-1"></i>Create Cohort
+                            </button>
+                        </div>
+                    </form>
+                    <% } else { %>
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-book fa-2x mb-2 opacity-50"></i>
+                        <p class="mb-1">No active courses available.</p>
+                        <a href="/admin/courses/create" class="btn btn-sm btn-outline-primary mt-2">Create a Course</a>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

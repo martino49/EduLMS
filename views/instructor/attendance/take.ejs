@@ -45,17 +45,17 @@
                                 <div class="text-muted small"><%= student.student_number || '' %></div>
                             </td>
                             <td>
-                                <select name="records[<%= student.student_id %>][status]" class="form-select form-select-sm">
+                                <select name="records[<%= student.id %>][status]" class="form-select form-select-sm">
                                     <% ['present', 'absent', 'late', 'excused'].forEach(status => { %>
-                                    <option value="<%= status %>" <%= (attendance[String(student.student_id)] || 'present') === status ? 'selected' : '' %>>
+                                    <option value="<%= status %>" <%= (attendance[String(student.id)] || 'present') === status ? 'selected' : '' %>>
                                         <%= status.charAt(0).toUpperCase() + status.slice(1) %>
                                     </option>
                                     <% }); %>
                                 </select>
-                                <input type="hidden" name="records[<%= student.student_id %>][student_id]" value="<%= student.student_id %>">
+                                <input type="hidden" name="records[<%= student.id %>][student_id]" value="<%= student.id %>">
                             </td>
                             <td>
-                                <input type="text" name="records[<%= student.student_id %>][remarks]" value="<%= student.remarks || '' %>" class="form-control form-control-sm" placeholder="Optional note">
+                                <input type="text" name="records[<%= student.id %>][remarks]" value="<%= student.remarks || '' %>" class="form-control form-control-sm" placeholder="Optional note">
                             </td>
                         </tr>
                         <% }); %>

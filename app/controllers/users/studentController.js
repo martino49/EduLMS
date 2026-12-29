@@ -42,7 +42,7 @@ exports.getAttendance = async (req, res) => {
         JOIN courses c ON e.course_id = c.id
         WHERE e.student_id = ? AND e.status = 'active'
         ORDER BY c.title
-      `, [studentId])
+      `, [studentId]).then(([r]) => r)
     ]);
 
     const perCourse = {};
@@ -154,6 +154,7 @@ exports.dashboard = async (req, res) => {
         WHERE e.student_id = ? AND e.status = 'active'
         AND a.status = 'published' 
         AND a.due_date > NOW()
+        AND (a.cohort_id IS NULL OR e.cohort_id IS NULL OR e.cohort_id = a.cohort_id)
         AND NOT EXISTS (
           SELECT 1 FROM submissions s 
           WHERE s.assignment_id = a.id AND s.student_id = ?
@@ -251,6 +252,7 @@ exports.getAssignments = async (req, res) => {
       LEFT JOIN grades g ON s.id = g.submission_id
       WHERE e.student_id = ? AND e.status = 'active'
       AND a.status = 'published'
+      AND (a.cohort_id IS NULL OR e.cohort_id IS NULL OR e.cohort_id = a.cohort_id)
       ORDER BY a.due_date ASC
     `, [studentId, studentId]);
 
@@ -276,16 +278,20 @@ exports.getCourses = async (req, res) => {
 
     const [courses] = await db.query(`
       SELECT c.*, u.name as teacher_name,
-             e.enrolled_at, e.status as enrollment_status,
+             (SELECT e.enrolled_at FROM enrollments e
+               WHERE e.course_id = c.id AND e.student_id = ?
+               ORDER BY (e.status = 'active') DESC, e.enrolled_at DESC LIMIT 1) as enrolled_at,
+             (SELECT e.status FROM enrollments e
+               WHERE e.course_id = c.id AND e.student_id = ?
+               ORDER BY (e.status = 'active') DESC, e.enrolled_at DESC LIMIT 1) as enrollment_status,
              COUNT(a.id) as assignment_count
       FROM courses c
-      JOIN enrollments e ON c.id = e.course_id
       JOIN users u ON c.teacher_id = u.id
-      LEFT JOIN assignments a ON c.id = a.course_id AND a.status = 'published'
-      WHERE e.student_id = ?
+      LEFT JOIN assignments a ON a.course_id = c.id AND a.status = 'published'
+      WHERE EXISTS (SELECT 1 FROM enrollments e2 WHERE e2.course_id = c.id AND e2.student_id = ?)
       GROUP BY c.id
       ORDER BY c.title ASC
-    `, [studentId]);
+    `, [studentId, studentId, studentId]);
 
     res.render('student/courses/list', {
       title: 'My Courses',
@@ -375,6 +381,17 @@ exports.submitAssignment = async (req, res) => {
       return res.redirect('/student/assignments');
     }
 
+    if (assignment.cohort_id) {
+      const [cohortEnrolled] = await db.query(
+        "SELECT id FROM enrollments WHERE course_id = ? AND student_id = ? AND status = 'active' AND (cohort_id IS NULL OR cohort_id = ?)",
+        [assignment.course_id, studentId, assignment.cohort_id]
+      );
+      if (cohortEnrolled.length === 0) {
+        req.flash('error_msg', 'This assignment is restricted to a different group');
+        return res.redirect('/student/assignments');
+      }
+    }
+
     if (assignment.status !== 'published') {
       req.flash('error_msg', 'This assignment is not open for submissions');
       return res.redirect(`/student/assignments/${assignmentId}`);
@@ -456,13 +473,28 @@ exports.showAvailableCourses = async (req, res) => {
       FROM courses c
       JOIN users u ON c.teacher_id = u.id
       WHERE c.status = 'active'
-      AND c.id NOT IN (SELECT course_id FROM enrollments WHERE student_id = ?)
-    `, [studentId]);
+    `);
+    const [cohortRows] = await db.query(
+      "SELECT id, course_id, name, intake_period FROM cohorts WHERE status IN ('open','active') ORDER BY name"
+    );
+    const [activeRows] = await db.query(
+      "SELECT course_id, cohort_id FROM enrollments WHERE student_id = ? AND status = 'active'",
+      [studentId]
+    );
+    const activePairs = new Set(activeRows.map(r => r.course_id + ':' + (r.cohort_id || 'null')));
+    const visible = (courses || []).filter(c => {
+      const options = (cohortRows || []).filter(co => Number(co.course_id) === Number(c.id));
+      c.cohortOptions = options.filter(co => !activePairs.has(c.id + ':' + co.id));
+      if (options.length === 0) {
+        return !activePairs.has(c.id + ':null');
+      }
+      return c.cohortOptions.length > 0;
+    });
 
     res.render('student/courses/enroll', {
       title: 'Available Courses',
       user: { ...req.user, initials: Helpers.generateInitials(req.user) },
-      courses,
+      courses: visible,
       currentPage: 'enroll'
     });
   } catch (error) {
@@ -488,7 +520,15 @@ exports.viewCourse = async (req, res) => {
     }
 
     const [materials] = await db.query('SELECT * FROM course_materials WHERE course_id = ?', [courseId]);
-    const [assignments] = await db.query('SELECT * FROM assignments WHERE course_id = ? AND status = "published"', [courseId]);
+    const [assignments] = await db.query(`
+      SELECT a.* FROM assignments a
+      WHERE a.course_id = ? AND a.status = 'published'
+      AND (a.cohort_id IS NULL OR EXISTS (
+        SELECT 1 FROM enrollments e2
+        WHERE e2.student_id = ? AND e2.course_id = a.course_id AND e2.status = 'active'
+        AND (e2.cohort_id IS NULL OR e2.cohort_id = a.cohort_id)
+      ))
+    `, [courseId, req.user.id]);
 
     res.render('student/courses/view', {
       title: course[0].title,
@@ -509,9 +549,44 @@ exports.enrollInCourse = async (req, res) => {
   try {
     const { courseId } = req.params;
     const studentId = req.user.id;
+    const cohortId = parseInt(req.body.cohort_id, 10) || null;
 
-    // Implementation of enrollment logic (simplified for fix)
-    await db.query('INSERT INTO enrollments (student_id, course_id, status) VALUES (?, ?, ?)', [studentId, courseId, 'active']);
+    const [courseRows] = await db.query('SELECT id FROM courses WHERE id = ?', [courseId]);
+    if (!courseRows.length) {
+      req.flash('error', 'Course not found');
+      return res.redirect('/student/courses/enroll');
+    }
+
+    if (cohortId) {
+      const [coRows] = await db.query(
+        "SELECT id FROM cohorts WHERE id = ? AND course_id = ? AND status IN ('open','active')",
+        [cohortId, courseId]
+      );
+      if (!coRows.length) {
+        req.flash('error', 'The selected group/intake is not available for this course');
+        return res.redirect('/student/courses/enroll');
+      }
+    }
+
+    const [existing] = await db.query(
+      'SELECT id, status, cohort_id FROM enrollments WHERE student_id = ? AND course_id = ?',
+      [studentId, courseId]
+    );
+    const pairKey = String(cohortId || 'null');
+    const duplicate = existing.some(e => String(e.cohort_id || 'null') === pairKey);
+    if (duplicate) {
+      req.flash('error', cohortId ? 'You are already enrolled in this group' : 'You are already enrolled in this course');
+      return res.redirect(`/student/courses/${courseId}`);
+    }
+    if (existing.some(e => e.status === 'active')) {
+      req.flash('error', 'Complete or drop your current enrollment in this course before joining another group');
+      return res.redirect(`/student/courses/${courseId}`);
+    }
+
+    await db.query(
+      'INSERT INTO enrollments (student_id, course_id, cohort_id, status) VALUES (?, ?, ?, ?)',
+      [studentId, courseId, cohortId, 'active']
+    );
 
     req.flash('success', 'Successfully enrolled in course');
     res.redirect(`/student/courses/${courseId}`);
@@ -537,6 +612,17 @@ exports.viewAssignment = async (req, res) => {
     if (!assignment.length) {
       req.flash('error', 'Assignment not found');
       return res.redirect('/student/assignments');
+    }
+
+    if (assignment[0].cohort_id) {
+      const [cohortEnrolled] = await db.query(
+        "SELECT id FROM enrollments WHERE course_id = ? AND student_id = ? AND status = 'active' AND (cohort_id IS NULL OR cohort_id = ?)",
+        [assignment[0].course_id, studentId, assignment[0].cohort_id]
+      );
+      if (cohortEnrolled.length === 0) {
+        req.flash('error', 'This assignment is restricted to a different group');
+        return res.redirect('/student/assignments');
+      }
     }
 
     const [submission] = await db.query('SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?', [assignmentId, studentId]);
@@ -575,16 +661,83 @@ exports.getPayments = async (req, res) => {
 };
 
 exports.showMakePayment = async (req, res) => {
-  res.render('student/payments/make-payment', {
-    title: 'Make Payment',
-    user: { ...req.user, initials: Helpers.generateInitials(req.user) },
-    currentPage: 'payments'
-  });
+  try {
+    const [feeStructures] = await db.query(
+      'SELECT id, name, description, amount, fee_type, due_date FROM fee_structures WHERE is_active = 1 ORDER BY fee_type, name'
+    );
+    res.render('student/payments/make-payment', {
+      title: 'Make Payment',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      feeStructures,
+      currentPage: 'payments'
+    });
+  } catch (error) {
+    console.error('Show make payment error:', error);
+    req.flash('error_msg', 'Error loading payment form');
+    res.redirect('/student/payments');
+  }
 };
 
 exports.handlePayment = async (req, res) => {
-  // Logic for handling payment submissions
-  res.json({ message: 'Payment handling - Under construction' });
+  try {
+    const studentId = req.user.id;
+    const rawFeeId = req.body.fee_structure_id;
+    const fee_structure_id = Array.isArray(rawFeeId) ? rawFeeId[0] : rawFeeId;
+    const rawPhone = req.body.phone_number;
+    const phoneNumber = String((Array.isArray(rawPhone) ? rawPhone[0] : rawPhone) || req.user.phone || '').trim();
+
+    if (!fee_structure_id || !phoneNumber) {
+      req.flash('error_msg', 'Please choose a fee and provide your M-Pesa phone number');
+      return res.redirect('/student/payments/make');
+    }
+
+    const [feeRows] = await db.query(
+      'SELECT * FROM fee_structures WHERE id = ? AND is_active = 1',
+      [fee_structure_id]
+    );
+    if (!feeRows.length) {
+      req.flash('error_msg', 'That fee is no longer available');
+      return res.redirect('/student/payments/make');
+    }
+    const fee = feeRows[0];
+
+    const mpesaService = require('../../services/mpesaService');
+    const mpesaResponse = await mpesaService.initiateSTKPush(
+      phoneNumber,
+      fee.amount,
+      req.user.student_id || String(studentId),
+      fee.name
+    );
+
+    if (!mpesaResponse || !mpesaResponse.success) {
+      const reason = (mpesaResponse && mpesaResponse.error) || 'the payment service is unavailable right now';
+      req.flash('error_msg', `Could not start the M-Pesa payment: ${reason}. Please try again later.`);
+      return res.redirect('/student/payments/make');
+    }
+
+    await db.query(`
+      INSERT INTO payments
+        (student_id, fee_structure_id, amount, payment_method, payer_phone,
+         checkout_request_id, merchant_request_id, transaction_reference, description, status)
+      VALUES (?, ?, ?, 'mpesa', ?, ?, ?, ?, ?, 'pending')
+    `, [
+      studentId,
+      fee.id,
+      fee.amount,
+      phoneNumber,
+      mpesaResponse.checkoutRequestID || null,
+      mpesaResponse.merchantRequestID || null,
+      mpesaResponse.checkoutRequestID || null,
+      fee.name
+    ]);
+
+    req.flash('success_msg', 'STK push sent — check your phone and enter your M-Pesa PIN to complete the payment');
+    res.redirect('/student/payments');
+  } catch (error) {
+    console.error('Handle payment error:', error);
+    req.flash('error_msg', 'Error starting payment. Please try again.');
+    res.redirect('/student/payments/make');
+  }
 };
 
 exports.viewProfile = async (req, res) => {
@@ -604,7 +757,28 @@ exports.showEditProfile = async (req, res) => {
 };
 
 exports.updateProfile = async (req, res) => {
-  // Logic for updating profile
+  try {
+    const name = String(req.body.name || '').trim();
+    const phone = String(req.body.phone || '').trim();
+
+    if (!name) {
+      req.flash('error_msg', 'Name is required');
+      return res.redirect('/student/profile/edit');
+    }
+
+    await db.query('UPDATE users SET name = ?, phone = ? WHERE id = ?', [name, phone || null, req.user.id]);
+
+    // Keep the session in sync so the UI reflects the change immediately
+    req.user.name = name;
+    req.user.phone = phone || null;
+
+    req.flash('success_msg', 'Profile updated successfully');
+    res.redirect('/student/profile');
+  } catch (error) {
+    console.error('Update profile error:', error);
+    req.flash('error_msg', 'Error updating profile');
+    res.redirect('/student/profile/edit');
+  }
 };
 
 exports.getNotifications = async (req, res) => {
@@ -622,5 +796,358 @@ exports.getNotifications = async (req, res) => {
     console.error('Get notifications error:', error);
     req.flash('error', 'Error loading notifications');
     res.redirect('/student/dashboard');
+  }
+};
+
+exports.viewNotification = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    const { notificationId } = req.params;
+
+    const [rows] = await db.query(
+      'SELECT * FROM notifications WHERE id = ? AND user_id = ?',
+      [notificationId, studentId]
+    );
+    if (!rows.length) {
+      req.flash('error_msg', 'Notification not found');
+      return res.redirect('/student/notifications');
+    }
+
+    // Viewing marks it as read
+    if ((rows[0].status || 'unread') === 'unread') {
+      await db.query('UPDATE notifications SET status = ? WHERE id = ?', ['read', notificationId]);
+      rows[0].status = 'read';
+    }
+
+    res.render('student/notifications/view', {
+      title: rows[0].title,
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      notification: rows[0],
+      currentPage: 'notifications'
+    });
+  } catch (error) {
+    console.error('View notification error:', error);
+    req.flash('error_msg', 'Error loading notification');
+    res.redirect('/student/notifications');
+  }
+};
+
+exports.getTranscript = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    const [grades] = await db.query(`
+      SELECT g.id, g.points_earned, g.grade, g.feedback, g.graded_at,
+             a.title as assignment_title, a.max_points,
+             c.title as course_title, c.course_code
+      FROM grades g
+      JOIN submissions s ON g.submission_id = s.id
+      JOIN assignments a ON s.assignment_id = a.id
+      JOIN courses c ON a.course_id = c.id
+      WHERE g.student_id = ?
+      ORDER BY c.title, g.graded_at DESC
+    `, [studentId]);
+
+    const [summaryRows] = await db.query(`
+      SELECT COUNT(*) as graded_count,
+             AVG(g.points_earned / a.max_points * 100) as average_percent
+      FROM grades g
+      JOIN submissions s ON g.submission_id = s.id
+      JOIN assignments a ON s.assignment_id = a.id
+      WHERE g.student_id = ?
+    `, [studentId]);
+
+    res.render('student/grades/transcript', {
+      title: 'Academic Transcript',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      grades,
+      summary: summaryRows[0] || {},
+      currentPage: 'grades'
+    });
+  } catch (error) {
+    console.error('Get transcript error:', error);
+    req.flash('error_msg', 'Error loading transcript');
+    res.redirect('/student/grades');
+  }
+};
+
+exports.getProgress = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    const [rows] = await db.query(`
+      SELECT c.id, c.title, c.course_code, e.enrolled_at,
+             (SELECT COUNT(*) FROM assignments a
+              WHERE a.course_id = c.id AND a.status = 'published') as published_assignments,
+             (SELECT COUNT(*) FROM submissions s
+              JOIN assignments a ON s.assignment_id = a.id
+              WHERE a.course_id = c.id AND s.student_id = ?) as submitted,
+             (SELECT AVG(g.points_earned / a.max_points * 100)
+              FROM grades g
+              JOIN submissions s ON g.submission_id = s.id
+              JOIN assignments a ON s.assignment_id = a.id
+              WHERE a.course_id = c.id AND s.student_id = ?) as avg_percent
+      FROM enrollments e
+      JOIN courses c ON e.course_id = c.id
+      WHERE e.student_id = ? AND e.status = 'active'
+      ORDER BY c.title
+    `, [studentId, studentId, studentId]);
+
+    const progress = rows.map(r => ({
+      ...r,
+      completion: r.published_assignments > 0
+        ? Math.min(100, Math.round(100 * r.submitted / r.published_assignments))
+        : 0
+    }));
+
+    res.render('student/grades/progress', {
+      title: 'Learning Progress',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      progress,
+      currentPage: 'grades'
+    });
+  } catch (error) {
+    console.error('Get progress error:', error);
+    req.flash('error_msg', 'Error loading progress');
+    res.redirect('/student/grades');
+  }
+};
+
+exports.getCourseGrades = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    const courseId = req.query.courseId || '';
+
+    const [courses] = await db.query(`
+      SELECT c.id, c.title, c.course_code
+      FROM enrollments e
+      JOIN courses c ON e.course_id = c.id
+      WHERE e.student_id = ? AND e.status = 'active'
+      ORDER BY c.title
+    `, [studentId]);
+
+    let selectedCourse = null;
+    let grades = [];
+
+    if (courseId) {
+      selectedCourse = courses.find(c => c.id == courseId) || null;
+      if (selectedCourse) {
+        [grades] = await db.query(`
+          SELECT s.submitted_at, s.is_late,
+                 a.title as assignment_title, a.max_points, a.due_date,
+                 g.points_earned, g.grade, g.graded_at
+          FROM submissions s
+          JOIN assignments a ON s.assignment_id = a.id
+          LEFT JOIN grades g ON g.submission_id = s.id
+          WHERE a.course_id = ? AND s.student_id = ?
+          ORDER BY a.due_date
+        `, [courseId, studentId]);
+      }
+    }
+
+    res.render('student/grades/course-grades', {
+      title: 'Course Grades',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      courses,
+      selectedCourse,
+      grades,
+      currentPage: 'grades'
+    });
+  } catch (error) {
+    console.error('Get course grades error:', error);
+    req.flash('error_msg', 'Error loading course grades');
+    res.redirect('/student/grades');
+  }
+};
+
+exports.getFeeStatement = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    const [fees] = await db.query(`
+      SELECT fs.id, fs.name, fs.fee_type, fs.amount, fs.due_date, fs.academic_year, fs.semester,
+             COALESCE(paid.paid_total, 0) as paid_total,
+             (fs.amount - COALESCE(paid.paid_total, 0)) as balance
+      FROM fee_structures fs
+      LEFT JOIN (
+        SELECT fee_structure_id, SUM(amount) as paid_total
+        FROM payments
+        WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NOT NULL
+        GROUP BY fee_structure_id
+      ) paid ON paid.fee_structure_id = fs.id
+      WHERE fs.is_active = 1
+      ORDER BY fs.fee_type, fs.name
+    `, [studentId]);
+
+    const [payments] = await db.query(`
+      SELECT id, amount, status, payment_method, payment_date, created_at,
+             description, mpesa_receipt, transaction_reference
+      FROM payments
+      WHERE student_id = ?
+      ORDER BY created_at DESC
+      LIMIT 50
+    `, [studentId]);
+
+    const summary = fees.reduce((acc, f) => {
+      acc.totalDue += Number(f.amount || 0);
+      acc.totalPaid += Number(f.paid_total || 0);
+      return acc;
+    }, { totalDue: 0, totalPaid: 0 });
+    summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid);
+
+    res.render('student/payments/fee-statement', {
+      title: 'Fee Statement',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      fees,
+      payments,
+      summary,
+      currentPage: 'payments'
+    });
+  } catch (error) {
+    console.error('Get fee statement error:', error);
+    req.flash('error_msg', 'Error loading fee statement');
+    res.redirect('/student/payments');
+  }
+};
+
+exports.getOutstanding = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    const [fees] = await db.query(`
+      SELECT fs.id, fs.name, fs.fee_type, fs.amount, fs.due_date, fs.academic_year, fs.semester,
+             COALESCE(paid.paid_total, 0) as paid_total,
+             (fs.amount - COALESCE(paid.paid_total, 0)) as balance
+      FROM fee_structures fs
+      LEFT JOIN (
+        SELECT fee_structure_id, SUM(amount) as paid_total
+        FROM payments
+        WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NOT NULL
+        GROUP BY fee_structure_id
+      ) paid ON paid.fee_structure_id = fs.id
+      WHERE fs.is_active = 1
+      ORDER BY balance DESC, fs.fee_type, fs.name
+    `, [studentId]);
+
+    const summary = fees.reduce((acc, f) => {
+      acc.totalDue += Number(f.amount || 0);
+      acc.totalPaid += Number(f.paid_total || 0);
+      return acc;
+    }, { totalDue: 0, totalPaid: 0 });
+    summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid);
+
+    res.render('student/payments/outstanding', {
+      title: 'Outstanding Balance',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      fees,
+      summary,
+      currentPage: 'payments'
+    });
+  } catch (error) {
+    console.error('Get outstanding balance error:', error);
+    req.flash('error_msg', 'Error loading outstanding balance');
+    res.redirect('/student/payments');
+  }
+};
+
+exports.getInvoice = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    const { paymentId } = req.params;
+
+    const [rows] = await db.query(`
+      SELECT p.*, fs.name as fee_name, fs.fee_type,
+             u.name as student_name, u.email as student_email, u.student_id, u.phone
+      FROM payments p
+      LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
+      LEFT JOIN users u ON p.student_id = u.id
+      WHERE p.id = ? AND p.student_id = ?
+    `, [paymentId, studentId]);
+
+    if (!rows.length) {
+      req.flash('error_msg', 'Payment not found');
+      return res.redirect('/student/payments');
+    }
+
+    res.render('student/payments/invoice', {
+      title: `Invoice #${rows[0].id}`,
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      payment: rows[0],
+      currentPage: 'payments'
+    });
+  } catch (error) {
+    console.error('Get invoice error:', error);
+    req.flash('error_msg', 'Error loading invoice');
+    res.redirect('/student/payments');
+  }
+};
+
+exports.getPaymentSuccess = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    const [recent] = await db.query(`
+      SELECT id, amount, status, payment_method, payment_date, created_at, description, mpesa_receipt
+      FROM payments
+      WHERE student_id = ?
+      ORDER BY created_at DESC
+      LIMIT 5
+    `, [studentId]);
+
+    const [counts] = await db.query(`
+      SELECT
+        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+        SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_count
+      FROM payments
+      WHERE student_id = ?
+    `, [studentId]);
+
+    res.render('student/payments/payment-success', {
+      title: 'Payment Status',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      recent,
+      counts: counts[0] || {},
+      currentPage: 'payments'
+    });
+  } catch (error) {
+    console.error('Get payment status error:', error);
+    req.flash('error_msg', 'Error loading payment status');
+    res.redirect('/student/payments');
+  }
+};
+
+exports.getAcademicRecord = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    const [userRows] = await db.query(
+      'SELECT name, email, student_id, phone, department, admission_date, created_at FROM users WHERE id = ?',
+      [studentId]
+    );
+
+    const [enrollments] = await db.query(`
+      SELECT c.title as course_name, c.course_code, e.enrolled_at, e.status, e.grade,
+             (SELECT AVG(g.points_earned / a.max_points * 100)
+              FROM grades g
+              JOIN submissions s ON g.submission_id = s.id
+              JOIN assignments a ON s.assignment_id = a.id
+              WHERE a.course_id = c.id AND s.student_id = ?) as avg_percent
+      FROM enrollments e
+      JOIN courses c ON e.course_id = c.id
+      WHERE e.student_id = ?
+      ORDER BY e.enrolled_at DESC
+    `, [studentId, studentId]);
+
+    res.render('student/profile/academic-record', {
+      title: 'Academic Record',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      record: userRows[0] || req.user,
+      enrollments,
+      currentPage: 'profile'
+    });
+  } catch (error) {
+    console.error('Get academic record error:', error);
+    req.flash('error_msg', 'Error loading academic record');
+    res.redirect('/student/profile');
   }
 };

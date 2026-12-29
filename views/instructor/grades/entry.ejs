@@ -1,0 +1,143 @@
+<%
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '—';
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  const sel = selectedAssignment;
+%>
+<div class="card shadow-sm border-0 rounded-3 mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-pen-to-square me-2"></i>Grade Entry</h5>
+    </div>
+    <div class="card-body">
+        <form method="GET" action="/instructor/grades/entry" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="courseId" class="form-label small fw-bold">Course</label>
+                <select class="form-select" id="courseId" name="courseId" onchange="this.form.submit()">
+                    <option value="">Select a course...</option>
+                    <% (courses || []).forEach(c => { %>
+                        <option value="<%= c.id %>" <%= String(selectedCourseId) === String(c.id) ? 'selected' : '' %>><%= c.course_code %> — <%= c.title %></option>
+                    <% }); %>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label for="assignmentId" class="form-label small fw-bold">Assignment</label>
+                <select class="form-select" id="assignmentId" name="assignmentId" onchange="this.form.submit()"
+                    <%= sel ? '' : 'disabled' %>>
+                    <option value="">Select an assignment...</option>
+                    <% (assignments || []).forEach(a => { %>
+                        <option value="<%= a.id %>" <%= sel && sel.id == a.id ? 'selected' : '' %>><%= a.title %> (max <%= a.max_points %>)</option>
+                    <% }); %>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">Load</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<% if (!sel) { %>
+    <div class="card shadow-sm border-0 rounded-3">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-chalkboard-user fa-3x mb-3 d-block"></i>
+            <h5 class="text-muted"><%= selectedCourseId ? 'Choose an assignment to grade' : 'Choose a course to begin' %></h5>
+            <p class="text-muted mb-0">Grades are entered per assignment, per student.</p>
+        </div>
+    </div>
+<% } else if (students.length === 0) { %>
+    <div class="card shadow-sm border-0 rounded-3">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-users fa-3x mb-3 d-block"></i>
+            <h5 class="text-muted">No enrolled students</h5>
+            <p class="text-muted mb-0">Nobody is enrolled in this course yet.</p>
+        </div>
+    </div>
+<% } else { %>
+    <form method="POST" action="/instructor/grades/entry">
+        <input type="hidden" name="assignment_id" value="<%= sel.id %>">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="mb-0">
+                    <%= sel.title %>
+                    <span class="badge bg-light text-dark border ms-2">max <%= sel.max_points %> points</span>
+                </h6>
+                <span class="text-muted small"><%= students.length %> enrolled</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Student</th>
+                                <th>Submission</th>
+                                <th>Submitted</th>
+                                <th style="width: 140px;">Points / <%= sel.max_points %></th>
+                                <th>Current Grade</th>
+                                <th class="pe-4">Detail</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% students.forEach(st => { %>
+                                <tr>
+                                    <td class="ps-4">
+                                        <div class="fw-bold"><%= st.name %></div>
+                                        <div class="text-muted small"><%= st.student_id || '' %></div>
+                                    </td>
+                                    <td>
+                                        <% if (!st.submission_id) { %>
+                                            <span class="badge bg-secondary">No submission</span>
+                                        <% } else if (st.is_late) { %>
+                                            <span class="badge bg-warning text-dark">Late</span>
+                                        <% } else { %>
+                                            <span class="badge bg-primary">Submitted</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="small"><%= st.submission_id ? fmtDateTime(st.submitted_at) : '—' %></td>
+                                    <td>
+                                        <% if (st.submission_id) { %>
+                                            <input type="number" class="form-control form-control-sm"
+                                                name="grades_<%= st.submission_id %>"
+                                                value="<%= st.points_earned != null ? st.points_earned : '' %>"
+                                                min="0" max="<%= sel.max_points %>" step="0.01"
+                                                placeholder="0-<%= sel.max_points %>">
+                                        <% } else { %>
+                                            <span class="text-muted small">—</span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <% if (st.points_earned != null) { %>
+                                            <span class="fw-bold" style="color:#083358"><%= st.points_earned %></span>
+                                            <% if (st.grade) { %><span class="badge bg-success ms-1"><%= st.grade %></span><% } %>
+                                        <% } else { %>
+                                            <span class="text-muted small">Not graded</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="pe-4">
+                                        <% if (st.submission_id) { %>
+                                            <a href="/instructor/submissions/<%= st.submission_id %>"
+                                                class="btn btn-sm btn-outline-secondary" title="View submission">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+                <span class="text-muted small">
+                    <i class="fas fa-info-circle me-1"></i>Feedback is left on each submission's grading page.
+                </span>
+                <button type="submit" class="btn btn-primary px-4">
+                    <i class="fas fa-save me-2"></i>Save Grades
+                </button>
+            </div>
+        </div>
+    </form>
+<% } %>

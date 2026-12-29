@@ -1,0 +1,117 @@
+<style>
+    .stat-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 1.25rem 1.5rem;
+        box-shadow: 0 2px 10px rgba(8, 78, 140, 0.06);
+        height: 100%;
+    }
+
+    .stat-card .stat-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #64748b;
+        margin-bottom: 0.35rem;
+    }
+
+    .stat-card .stat-value {
+        font-size: 1.5rem;
+        font-weight: 800;
+        font-family: 'Outfit', sans-serif;
+        color: #083358;
+        line-height: 1.1;
+    }
+
+    .stat-card .stat-value.positive {
+        color: #35A321;
+    }
+
+    .stat-card .stat-value.sky {
+        color: #0177B4;
+    }
+</style>
+
+<%
+  const rows = revenueData || [];
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const totalRevenue = rows.reduce((s, r) => s + Number(r.daily_revenue || 0), 0);
+  const totalTx = rows.reduce((s, r) => s + Number(r.transaction_count || 0), 0);
+  const maxDaily = rows.reduce((m, r) => Math.max(m, Number(r.daily_revenue || 0)), 0) || 1;
+  const avgDaily = rows.length ? totalRevenue / rows.length : 0;
+%>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Revenue (last <%= rows.length %> days)</div>
+            <div class="stat-value positive"><%= kes(totalRevenue) %></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Completed Transactions</div>
+            <div class="stat-value"><%= totalTx %></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Average Daily Revenue</div>
+            <div class="stat-value sky"><%= kes(avgDaily) %></div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Daily Revenue</h5>
+        <a href="/admin/finance/overview" class="btn btn-sm btn-outline-primary"><i class="fas fa-tachometer-alt me-1"></i>Finance Overview</a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Transactions</th>
+                        <th class="text-end">Revenue</th>
+                        <th style="width: 30%">Share of best day</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (rows.length > 0) { %>
+                        <% rows.forEach(r => { %>
+                            <tr>
+                                <td class="small"><%= fmtDate(r.date) %></td>
+                                <td class="small"><%= r.transaction_count %></td>
+                                <td class="text-end fw-bold" style="color:#083358"><%= kes(r.daily_revenue) %></td>
+                                <td>
+                                    <div class="progress" style="height: 6px; border-radius: 3px;">
+                                        <div class="progress-bar" role="progressbar"
+                                            style="width: <%= Math.round(100 * Number(r.daily_revenue || 0) / maxDaily) %>%; background: #004289;"
+                                            aria-valuenow="<%= r.daily_revenue %>" aria-valuemin="0" aria-valuemax="<%= maxDaily %>"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr>
+                            <td colspan="4" class="text-center py-5">
+                                <i class="fas fa-chart-line fa-3x mb-3 d-block"></i>
+                                <h5 class="text-muted">No revenue data</h5>
+                                <p class="text-muted mb-0">Completed payments will chart here once recorded.</p>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

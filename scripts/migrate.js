@@ -2,6 +2,9 @@ require('dotenv').config();
 const { pool } = require('../config/database');
 
 const tablesToDrop = [
+  'timetable_entries',
+  'cohorts',
+  'invoices',
   'system_settings',
   'attendance',
   'announcements',
@@ -55,6 +58,7 @@ const tables = [
     hire_date DATE,
     parent_name VARCHAR(255),
     parent_phone VARCHAR(20),
+    bio TEXT NULL,
     status VARCHAR(50) DEFAULT 'active',
     is_active TINYINT(1) DEFAULT 1,
     email_verified TINYINT(1) DEFAULT 0,
@@ -127,6 +131,24 @@ const tables = [
     FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
   )`,
 
+  // 5b. Cohorts (course sections / intake groups — created before tables referencing them)
+  `CREATE TABLE IF NOT EXISTS cohorts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    course_id INT NOT NULL,
+    teacher_id INT,
+    name VARCHAR(100) NOT NULL,
+    intake_period VARCHAR(50),
+    start_date DATE,
+    end_date DATE,
+    status ENUM('open','active','completed','archived') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (course_id) REFERENCES courses(id),
+    FOREIGN KEY (teacher_id) REFERENCES users(id),
+    INDEX idx_cohorts_course (course_id),
+    INDEX idx_cohorts_teacher (teacher_id)
+  )`,
+
   // 6. Enrollments
   `CREATE TABLE IF NOT EXISTS enrollments (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -136,11 +158,14 @@ const tables = [
     enrolled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     status ENUM('active', 'inactive', 'completed', 'dropped') DEFAULT 'active',
     grade VARCHAR(5),
+    completion_date DATE NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    cohort_id INT NULL,
     FOREIGN KEY (student_id) REFERENCES users(id),
     FOREIGN KEY (course_id) REFERENCES courses(id),
-    UNIQUE KEY (student_id, course_id)
+    FOREIGN KEY (cohort_id) REFERENCES cohorts(id),
+    UNIQUE KEY uq_enroll_student_course_cohort (student_id, course_id, cohort_id)
   )`,
 
   // 7. Assignments
@@ -158,10 +183,12 @@ const tables = [
     file_path VARCHAR(255),
     status ENUM('draft', 'published', 'closed') DEFAULT 'draft',
     max_file_size INT DEFAULT 10485760,
+    cohort_id INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (course_id) REFERENCES courses(id),
     FOREIGN KEY (teacher_id) REFERENCES users(id),
+    FOREIGN KEY (cohort_id) REFERENCES cohorts(id),
     INDEX idx_assignments_course_status (course_id, status),
     INDEX idx_assignments_duedate (due_date)
   )`,
@@ -378,6 +405,49 @@ const tables = [
     UNIQUE KEY uniq_attendance_session (course_id, student_id, session_date),
     INDEX idx_attendance_course_date (course_id, session_date),
     INDEX idx_attendance_student (student_id)
+  )`,
+
+  // 22. Invoices (finance billing documents)
+  `CREATE TABLE IF NOT EXISTS invoices (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    invoice_number VARCHAR(50) UNIQUE,
+    student_id INT NOT NULL,
+    fee_structure_id INT,
+    subtotal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    additional_charges DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    items JSON,
+    status ENUM('draft','sent','paid','void') DEFAULT 'draft',
+    issue_date DATE,
+    due_date DATE,
+    notes TEXT,
+    created_by INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES users(id),
+    FOREIGN KEY (fee_structure_id) REFERENCES fee_structures(id),
+    FOREIGN KEY (created_by) REFERENCES users(id),
+    INDEX idx_invoices_student (student_id),
+    INDEX idx_invoices_status (status)
+  )`,
+
+  // 23. Timetable entries (weekly class schedule)
+  `CREATE TABLE IF NOT EXISTS timetable_entries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    course_id INT NOT NULL,
+    teacher_id INT,
+    day_of_week TINYINT NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    room VARCHAR(50),
+    cohort_id INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (course_id) REFERENCES courses(id),
+    FOREIGN KEY (teacher_id) REFERENCES users(id),
+    FOREIGN KEY (cohort_id) REFERENCES cohorts(id),
+    INDEX idx_timetable_course (course_id),
+    INDEX idx_timetable_day (day_of_week)
   )`
 
 ];
@@ -391,19 +461,19 @@ async function migrate() {
     await connection.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const table of tablesToDrop) {
       await connection.query(`DROP TABLE IF EXISTS ${table}`);
-      console.log(`🗑️  Dropped table: ${table}`);
+      console.log(` Dropped table: ${table}`);
     }
     await connection.query('SET FOREIGN_KEY_CHECKS = 1');
 
     for (const sql of tables) {
       await connection.query(sql);
       const tableName = sql.match(/CREATE TABLE IF NOT EXISTS (\w+)/)[1];
-      console.log(`✅ Created table: ${tableName}`);
+      console.log(`Created table: ${tableName}`);
     }
 
     console.log('--- Migration Completed Successfully ---');
   } catch (error) {
-    console.error('❌ Migration failed:', error);
+    console.error('Migration failed:', error);
     process.exit(1);
   } finally {
     if (connection) connection.release();

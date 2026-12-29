@@ -3,18 +3,19 @@
    ================================== */
 
 :root {
-    /* --- Palette: Organic & Trustworthy --- */
-    --primary-hue: 220; /* Deep Ocean Blue */
-    --primary: hsl(var(--primary-hue), 85%, 55%);
-    --primary-dark: hsl(var(--primary-hue), 85%, 45%);
-    --primary-light: hsl(var(--primary-hue), 90%, 96%);
-    
-    --secondary-hue: 150; /* Growth Green */
-    --secondary: hsl(var(--secondary-hue), 60%, 50%);
-    --secondary-light: hsl(var(--secondary-hue), 70%, 95%);
+    /* --- Palette: Brand colors from logo.png ---
+       Navy #004289 · Blue #016cb2 · Cyan #019ce2 · Green #3ecd27 */
+    --primary-hue: 211;
+    --primary: #004289;
+    --primary-dark: #002E5E;
+    --primary-light: hsl(var(--primary-hue), 70%, 96%);
 
-    --accent-hue: 25; /* Warm Orange for energy */
-    --accent: hsl(var(--accent-hue), 90%, 60%);
+    --secondary-hue: 112;
+    --secondary: #3ecd27;
+    --secondary-light: hsl(var(--secondary-hue), 60%, 95%);
+
+    --accent-hue: 199;
+    --accent: #019ce2;
 
     --surface-1: #ffffff;
     --surface-2: #f8fafc;
@@ -99,13 +100,13 @@ a:hover {
 .btn-primary {
     background: var(--primary);
     border: none;
-    box-shadow: 0 4px 6px rgba(50, 100, 255, 0.2);
+    box-shadow: 0 4px 6px rgba(0, 66, 137, 0.25);
 }
 
 .btn-primary:hover {
     background: var(--primary-dark);
     transform: translateY(-1px);
-    box-shadow: 0 6px 8px rgba(50, 100, 255, 0.3);
+    box-shadow: 0 6px 8px rgba(0, 66, 137, 0.35);
 }
 
 .btn-outline-primary {
@@ -207,6 +208,15 @@ a:hover {
 .bg-warning-soft {
     background-color: #fff7ed;
     color: #9a3412;
+}
+
+.bg-sky-soft {
+    background-color: hsl(199, 80%, 93%);
+    color: hsl(199, 90%, 30%);
+}
+
+.text-sky {
+    color: #0177B4;
 }
 
 /* Utility Animations */

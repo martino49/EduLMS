@@ -274,7 +274,7 @@ class Formatters {
   // Format assignment information
   static formatAssignmentInfo(assignment) {
     if (!assignment) return 'N/A';
-    return `${assignment.title} (${assignment.total_points} points)`;
+    return `${assignment.title} (${assignment.max_points} points)`;
   }
 }
 

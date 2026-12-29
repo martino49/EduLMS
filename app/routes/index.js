@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { isAuthenticated, isNotAuthenticated } = require('../middleware/auth');
+const Course = require('../models/Course');
+const db = require('../../config/database');
 
 // Home route
 router.get('/', (req, res) => {
@@ -90,19 +92,61 @@ router.get('/library', (req, res) => {
 });
 
 // Academic Calendar
-router.get('/calendar', (req, res) => {
-  res.render('calendar', {
-    title: 'Academic Calendar - EduLMS',
-    layout: 'layouts/layout'
-  });
+router.get('/calendar', async (req, res) => {
+  try {
+    const deadlines = await db.query(`
+      SELECT a.id, a.title, a.due_date, c.title as course_title, c.course_code
+      FROM assignments a
+      JOIN courses c ON a.course_id = c.id
+      WHERE a.due_date IS NOT NULL AND a.status = 'published'
+      ORDER BY a.due_date ASC
+      LIMIT 30
+    `);
+    const courseDates = await db.query(`
+      SELECT title, course_code, start_date, end_date
+      FROM courses
+      WHERE status = 'active' AND (start_date IS NOT NULL OR end_date IS NOT NULL)
+      ORDER BY title
+    `);
+    res.render('calendar', {
+      title: 'Academic Calendar - EduLMS',
+      layout: 'layouts/layout',
+      deadlines: deadlines || [],
+      courseDates: courseDates || []
+    });
+  } catch (error) {
+    console.error('Calendar error:', error);
+    res.render('calendar', {
+      title: 'Academic Calendar - EduLMS',
+      layout: 'layouts/layout',
+      deadlines: [],
+      courseDates: []
+    });
+  }
 });
 
 // Public Course Catalog
-router.get('/courses', (req, res) => {
-  res.render('courses_public', {
-    title: 'Browse Courses - EduLMS',
-    layout: 'layouts/layout'
-  });
+router.get('/courses', async (req, res) => {
+  const searchQuery = String(req.query.q || '').trim();
+  try {
+    const coursesData = await Course.getPublicCourses(1, 100);
+    res.render('courses_public', {
+      title: 'Browse Courses - EduLMS',
+      layout: 'layouts/layout',
+      courses: (coursesData && coursesData.courses) || [],
+      totalCourses: (coursesData && coursesData.total) || 0,
+      searchQuery: searchQuery
+    });
+  } catch (error) {
+    console.error('Public courses error:', error);
+    res.render('courses_public', {
+      title: 'Browse Courses - EduLMS',
+      layout: 'layouts/layout',
+      courses: [],
+      totalCourses: 0,
+      searchQuery: searchQuery
+    });
+  }
 });
 
 // System status

@@ -10,9 +10,16 @@ built for educational institutions.
 - **Assignments**: file/text submissions with grading
 - **Attendance tracking** and grade management
 - **M-Pesa payments**: fee structures, STK push, payment reports
-- **PDF reports**: academic and financial reports
-- **Notifications**: system-wide and per-user notifications
-- **Audit logging** of user activity
+- **Invoicing**: generate, send, and print student invoices
+- **PDF reports**: academic and financial reports (CSV/Excel/PDF export)
+- **Notifications**: notification center with bulk actions and per-user inboxes
+- **Weekly timetable & cohorts**: instructor-managed class schedules, course
+  sections/intake groups, and cohort-aware student enrolment
+- **Role calendars**: students and instructors see classes, deadlines, and
+  cohort dates in one place
+- **Certificates**: course completion certificates
+- **Audit logging** of user activity with CSV export
+- **System health**: live database and usage dashboard
 - **Email and SMS notifications**
 
 ## Tech Stack
@@ -45,6 +52,9 @@ cp .env.example .env
 # Edit .env with your database and service credentials (never commit .env)
 
 # Create the schema and seed the database
+# WARNING: npm run migrate is for FRESH installs only — it drops and
+# recreates 19 tables (users, roles, courses, payments, ...).
+# Never run it against a database that holds real data. See docs/setup.md.
 npm run migrate
 npm run seed
 ```
@@ -59,7 +69,8 @@ npm run dev
 NODE_ENV=production npm start
 ```
 
-The server runs on `PORT` (default 3000). `GET /health` reports database status.
+The server runs on `PORT` (default 3000; it falls back to `30001` if the port
+is busy). `GET /status` reports database health as JSON.
 
 ## Default Accounts
 
@@ -106,6 +117,20 @@ tests/                 Jest tests and fixtures
 views/                 EJS templates
 public/                Static assets
 ```
+
+## Documentation
+
+| Doc | Contents |
+| --- | --- |
+| [docs/setup.md](docs/setup.md) | Full installation, configuration, troubleshooting |
+| [docs/deployment.md](docs/deployment.md) | Production checklist, process management, security |
+| [docs/mpesa-integration.md](docs/mpesa-integration.md) | Daraja STK Push setup, callback contract, testing |
+| [docs/api/auth.md](docs/api/auth.md) | Authentication routes |
+| [docs/api/users.md](docs/api/users.md) | User management and profiles |
+| [docs/api/finance.md](docs/api/finance.md) | Finance portal: payments, fees, invoices, reports |
+| [docs/api/payments.md](docs/api/payments.md) | Payment API, M-Pesa callback, receipts |
+| [docs/api/academic.md](docs/api/academic.md) | Courses, assignments, submissions, grades, enrollments, notifications, system, timetable |
+| [docs/user-guides/](docs/user-guides/) | Role walkthroughs: student, instructor, finance, admin |
 
 ## Deployment
 

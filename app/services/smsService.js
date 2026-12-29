@@ -53,7 +53,7 @@ class SMSService {
       return result;
 
     } catch (error) {
-      console.error('❌ SMS sending failed:', error);
+      console.error('SMS sending failed:', error);
       
       await this.logSMSDelivery({
         phone: phone,
@@ -272,7 +272,7 @@ class SMSService {
         ]
       );
     } catch (error) {
-      console.error('❌ Error logging SMS delivery:', error);
+      console.error('Error logging SMS delivery:', error);
     }
   }
 

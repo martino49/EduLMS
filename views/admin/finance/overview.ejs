@@ -36,7 +36,6 @@
         box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
         transition: transform 0.3s, box-shadow 0.3s;
         border: none;
-        border-left: 4px solid var(--primary);
     }
     
     .stat-card:hover {
@@ -44,10 +43,6 @@
         box-shadow: 0 0.5rem 2rem 0 rgba(58, 59, 69, 0.2);
     }
     
-    .stat-card.revenue { border-left-color: var(--success); }
-    .stat-card.pending { border-left-color: var(--warning); }
-    .stat-card.failed { border-left-color: var(--danger); }
-    .stat-card.total { border-left-color: var(--info); }
     
     .stat-header {
         display: flex;
@@ -63,14 +58,13 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        color: white;
+        font-size: 1rem; color: #475569;
     }
     
-    .stat-card.revenue .stat-icon { background: var(--success); }
-    .stat-card.pending .stat-icon { background: var(--warning); }
-    .stat-card.failed .stat-icon { background: var(--danger); }
-    .stat-card.total .stat-icon { background: var(--info); }
+    .stat-card.revenue .stat-icon { background: #eef2f7; }
+    .stat-card.pending .stat-icon { background: #eef2f7; }
+    .stat-card.failed .stat-icon { background: #eef2f7; }
+    .stat-card.total .stat-icon { background: #eef2f7; }
     
     .stat-value {
         font-size: 1.5rem;
@@ -172,14 +166,13 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.9rem;
-        color: white;
+        font-size: 0.9rem; color: #475569;
         flex-shrink: 0;
     }
     
-    .payment-icon.completed { background: var(--success); }
-    .payment-icon.pending { background: var(--warning); }
-    .payment-icon.failed { background: var(--danger); }
+    .payment-icon.completed { background: #eef2f7; }
+    .payment-icon.pending { background: #eef2f7; }
+    .payment-icon.failed { background: #eef2f7; }
     
     .payment-details h6 {
         margin: 0;
@@ -294,7 +287,7 @@
         <div class="stat-header">
             <div>
                 <div class="stat-value">
-                    KSh 
+                    KES 
                     <% if (typeof stats !== 'undefined' && stats.totalRevenue) { %>
                         <%= stats.totalRevenue.toLocaleString() %>
                     <% } else { %>
@@ -307,17 +300,13 @@
                 <i class="fas fa-money-bill-wave"></i>
             </div>
         </div>
-        <div class="stat-change positive">
-            <i class="fas fa-arrow-up"></i>
-            <span>+15% this month</span>
-        </div>
     </div>
 
     <div class="stat-card pending">
         <div class="stat-header">
             <div>
                 <div class="stat-value">
-                    KSh 
+                    KES 
                     <% if (typeof stats !== 'undefined' && stats.pendingRevenue) { %>
                         <%= stats.pendingRevenue.toLocaleString() %>
                     <% } else { %>
@@ -330,17 +319,13 @@
                 <i class="fas fa-clock"></i>
             </div>
         </div>
-        <div class="stat-change negative">
-            <i class="fas fa-arrow-down"></i>
-            <span>-5% this month</span>
-        </div>
     </div>
 
     <div class="stat-card failed">
         <div class="stat-header">
             <div>
                 <div class="stat-value">
-                    KSh 
+                    KES 
                     <% if (typeof stats !== 'undefined' && stats.failedRevenue) { %>
                         <%= stats.failedRevenue.toLocaleString() %>
                     <% } else { %>
@@ -352,10 +337,6 @@
             <div class="stat-icon">
                 <i class="fas fa-times-circle"></i>
             </div>
-        </div>
-        <div class="stat-change positive">
-            <i class="fas fa-arrow-up"></i>
-            <span>+2% this month</span>
         </div>
     </div>
 
@@ -375,10 +356,6 @@
                 <i class="fas fa-receipt"></i>
             </div>
         </div>
-        <div class="stat-change positive">
-            <i class="fas fa-arrow-up"></i>
-            <span>+12% this month</span>
-        </div>
     </div>
 </div>
 
@@ -387,21 +364,11 @@
         <!-- Revenue Chart -->
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title mb-0">Revenue Overview</h5>
-                <div class="btn-group">
-                    <button class="btn btn-sm btn-outline-primary active">Monthly</button>
-                    <button class="btn btn-sm btn-outline-primary">Quarterly</button>
-                    <button class="btn btn-sm btn-outline-primary">Yearly</button>
-                </div>
+                <h5 class="card-title mb-0">Revenue - Last 6 Months</h5>
             </div>
             <div class="card-body">
                 <div class="chart-container">
-                    <div class="empty-state">
-                        <i class="fas fa-chart-line"></i>
-                        <h5>Revenue Chart</h5>
-                        <p>Revenue analytics and charts will be displayed here</p>
-                        <small class="text-muted">Chart integration coming soon</small>
-                    </div>
+                    <canvas id="revenueChart"></canvas>
                 </div>
             </div>
         </div>
@@ -414,57 +381,28 @@
             </div>
             <div class="card-body">
                 <div class="recent-payments">
+                    <% if (typeof recentPayments !== 'undefined' && recentPayments.length > 0) { %>
+                    <% recentPayments.forEach(function (p) { %>
                     <div class="payment-item">
                         <div class="payment-info">
-                            <div class="payment-icon completed">
-                                <i class="fas fa-check"></i>
+                            <div class="payment-icon <%= p.status === 'completed' ? 'completed' : p.status === 'pending' ? 'pending' : 'failed' %>">
+                                <i class="fas fa-<%= p.status === 'completed' ? 'check' : p.status === 'pending' ? 'clock' : 'times' %>"></i>
                             </div>
                             <div class="payment-details">
-                                <h6>John Doe - Course Fee</h6>
-                                <small>Completed • Today, 10:30 AM</small>
+                                <h6><%= p.student_name || 'Unknown' %><%= p.fee_name ? ' - ' + p.fee_name : '' %></h6>
+                                <small class="text-capitalize"><%= p.status %> &bull; <%= new Date(p.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></small>
                             </div>
                         </div>
-                        <div class="payment-amount">KSh 15,000</div>
+                        <div class="payment-amount">KES <%= Number(p.amount || 0).toLocaleString() %></div>
                     </div>
-                    
-                    <div class="payment-item">
-                        <div class="payment-info">
-                            <div class="payment-icon pending">
-                                <i class="fas fa-clock"></i>
-                            </div>
-                            <div class="payment-details">
-                                <h6>Jane Smith - Registration</h6>
-                                <small>Pending • Today, 09:15 AM</small>
-                            </div>
-                        </div>
-                        <div class="payment-amount">KSh 5,000</div>
+                    <% }); %>
+                    <% } else { %>
+                    <div class="empty-state">
+                        <i class="fas fa-receipt"></i>
+                        <h5>No payments yet</h5>
+                        <p>Recent transactions will appear here.</p>
                     </div>
-                    
-                    <div class="payment-item">
-                        <div class="payment-info">
-                            <div class="payment-icon completed">
-                                <i class="fas fa-check"></i>
-                            </div>
-                            <div class="payment-details">
-                                <h6>Mike Johnson - Exam Fee</h6>
-                                <small>Completed • Yesterday, 03:45 PM</small>
-                            </div>
-                        </div>
-                        <div class="payment-amount">KSh 3,000</div>
-                    </div>
-                    
-                    <div class="payment-item">
-                        <div class="payment-info">
-                            <div class="payment-icon failed">
-                                <i class="fas fa-times"></i>
-                            </div>
-                            <div class="payment-details">
-                                <h6>Sarah Wilson - Course Material</h6>
-                                <small>Failed • Yesterday, 02:20 PM</small>
-                            </div>
-                        </div>
-                        <div class="payment-amount">KSh 2,500</div>
-                    </div>
+                    <% } %>
                 </div>
             </div>
         </div>
@@ -508,7 +446,7 @@
                         </div>
                     </a>
                     
-                    <a href="/admin/finance/invoices" class="quick-action">
+                    <a href="/finance/invoices" class="quick-action">
                         <div class="action-icon">
                             <i class="fas fa-file-invoice"></i>
                         </div>
@@ -527,25 +465,57 @@
                 <h5 class="card-title mb-0">This Month</h5>
             </div>
             <div class="card-body">
-                <div class="detail-grid" style="grid-template-columns: 1fr; gap: 1rem;">
-                    <div class="detail-item">
-                        <span class="detail-label">Revenue Collected</span>
-                        <span class="detail-value">KSh 245,800</span>
+                <div style="display: grid; gap: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="text-muted small">Revenue Collected</span>
+                        <span class="fw-bold">KES <%= Number((typeof monthStats !== 'undefined' && monthStats.month_revenue) || 0).toLocaleString() %></span>
                     </div>
-                    <div class="detail-item">
-                        <span class="detail-label">Pending Payments</span>
-                        <span class="detail-value">KSh 45,200</span>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="text-muted small">Pending Payments</span>
+                        <span class="fw-bold">KES <%= Number((typeof monthStats !== 'undefined' && monthStats.month_pending) || 0).toLocaleString() %></span>
                     </div>
-                    <div class="detail-item">
-                        <span class="detail-label">Successful Transactions</span>
-                        <span class="detail-value">128</span>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="text-muted small">Successful Transactions</span>
+                        <span class="fw-bold"><%= Number((typeof monthStats !== 'undefined' && monthStats.month_completed) || 0) %></span>
                     </div>
-                    <div class="detail-item">
-                        <span class="detail-label">Failed Transactions</span>
-                        <span class="detail-value">12</span>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="text-muted small">Failed Transactions</span>
+                        <span class="fw-bold"><%= Number((typeof monthStats !== 'undefined' && monthStats.month_failed) || 0) %></span>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    var monthly = <%- JSON.stringify(typeof monthlyData !== 'undefined' ? monthlyData : []) %>;
+    var el = document.getElementById('revenueChart');
+    if (!el || typeof Chart === 'undefined') return;
+    if (!monthly.length) {
+        el.parentElement.innerHTML = '<div class="empty-state"><i class="fas fa-chart-line"></i><h5>No revenue data yet</h5><p>Completed payments will appear here.</p></div>';
+        return;
+    }
+    new Chart(el, {
+        type: 'bar',
+        data: {
+            labels: monthly.map(function (m) { return m.month; }),
+            datasets: [{
+                label: 'Revenue (KES)',
+                data: monthly.map(function (m) { return Number(m.total || 0); }),
+                backgroundColor: 'rgba(1, 156, 226, 0.65)',
+                borderColor: '#004289',
+                borderWidth: 1,
+                borderRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+})();
+</script>

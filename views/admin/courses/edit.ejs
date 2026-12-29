@@ -57,8 +57,7 @@
         width: 50px;
         height: 50px;
         border-radius: 8px;
-        background: var(--primary);
-        color: white;
+        background: #eef2f7; color: #475569;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -206,7 +205,6 @@
         padding: 1rem;
         background: #f8f9fc;
         border-radius: 6px;
-        border-left: 4px solid var(--info);
     }
     
     .tip-item strong {
@@ -299,7 +297,7 @@
                     <%= course.course_code.substring(0, 2) %>
                 </div>
                 <div>
-                    <h5 class="card-title"><%= course.course_name %></h5>
+                    <h5 class="card-title"><%= course.title %></h5>
                     <p class="course-subtitle">
                         <%= course.course_code %> • 
                         <%= course.instructor_name || 'No Instructor Assigned' %>
@@ -307,7 +305,7 @@
                 </div>
             </div>
             <div class="card-body">
-                <form action="/admin/courses/<%= course.id %>/edit" method="POST" id="editCourseForm">
+                <form action="/admin/courses/<%= course.id %>/edit" method="POST" id="editCourseForm" enctype="multipart/form-data">
                     <div class="form-group">
                         <label for="courseCode" class="form-label">Course Code</label>
                         <input type="text" id="courseCode" name="courseCode" class="form-control readonly-field" 
@@ -318,7 +316,7 @@
                     <div class="form-group">
                         <label for="courseName" class="form-label">Course Name *</label>
                         <input type="text" id="courseName" name="courseName" class="form-control" required 
-                               value="<%= course.course_name %>">
+                               value="<%= course.title %>">
                     </div>
 
                     <div class="form-row">
@@ -333,6 +331,7 @@
                                 <option value="biology" <%= course.department === 'biology' ? 'selected' : '' %>>Biology</option>
                                 <option value="business" <%= course.department === 'business' ? 'selected' : '' %>>Business</option>
                                 <option value="engineering" <%= course.department === 'engineering' ? 'selected' : '' %>>Engineering</option>
+                                <option value="english" <%= course.department === 'english' ? 'selected' : '' %>>English</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -346,9 +345,9 @@
                         <label for="instructor" class="form-label">Instructor</label>
                         <select id="instructor" name="instructor_id" class="form-select">
                             <option value="">Select Instructor</option>
-                            <option value="1" <%= course.instructor_id == 1 ? 'selected' : '' %>>Dr. John Smith</option>
-                            <option value="2" <%= course.instructor_id == 2 ? 'selected' : '' %>>Prof. Sarah Johnson</option>
-                            <option value="3" <%= course.instructor_id == 3 ? 'selected' : '' %>>Dr. Mike Williams</option>
+                            <% (typeof instructors !== 'undefined' ? instructors || [] : []).forEach(function (ins) { %>
+                            <option value="<%= ins.id %>" <%= course.teacher_id == ins.id ? 'selected' : '' %>><%= ins.name %></option>
+                            <% }); %>
                         </select>
                     </div>
 
@@ -356,6 +355,18 @@
                         <label for="description" class="form-label">Course Description</label>
                         <textarea id="description" name="description" class="form-textarea" 
                                   placeholder="Provide a detailed description of the course..."><%= course.description || '' %></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="courseImage" class="form-label">Course Image</label>
+                        <% if (course.course_image) { %>
+                        <div class="mb-2">
+                            <img src="/<%= course.course_image %>" alt="Current course image"
+                                style="max-width: 220px; border-radius: 8px; display: block;">
+                        </div>
+                        <% } %>
+                        <input type="file" id="courseImage" name="course_image" class="form-control" accept="image/png,image/jpeg">
+                        <small class="form-text">Optional. JPG or PNG up to 5 MB — leave empty to keep the current image.</small>
                     </div>
 
                     <div class="form-row">
@@ -380,13 +391,13 @@
                         <div class="form-group">
                             <label for="courseFee" class="form-label">Course Fee (KES)</label>
                             <input type="number" id="courseFee" name="courseFee" class="form-control" 
-                                   min="0" step="100" value="<%= course.course_fee || 15000 %>">
+                                   min="0" step="100" value="<%= course.fee_amount != null ? course.fee_amount : '' %>">
                         </div>
                     </div>
 
                     <div class="form-check">
                         <input type="checkbox" id="isActive" name="isActive" class="form-check-input" 
-                               <%= course.is_active ? 'checked' : '' %>>
+                               <%= course.status === 'active' ? 'checked' : '' %>>
                         <label for="isActive" class="form-check-label">
                             Active Course
                         </label>
@@ -420,26 +431,23 @@
                 <h5 class="card-title">Course Statistics</h5>
             </div>
             <div class="card-body">
+                <% const cs = (typeof enrollmentStats !== 'undefined' && enrollmentStats) ? enrollmentStats : {}; %>
                 <div class="course-stats">
                     <div class="stat-item">
                         <span class="stat-label">Current Enrollment</span>
-                        <span class="stat-value">42/50</span>
+                        <span class="stat-value"><%= Number(cs.active_enrollments || 0) %>/<%= course.max_students || '—' %></span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-label">Completion Rate</span>
-                        <span class="stat-value">85%</span>
+                        <span class="stat-label">Total Enrollments</span>
+                        <span class="stat-value"><%= Number(cs.total_enrollments || 0) %></span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-label">Average Grade</span>
-                        <span class="stat-value">B+</span>
+                        <span class="stat-label">Completed</span>
+                        <span class="stat-value"><%= Number(cs.completed_enrollments || 0) %></span>
                     </div>
                     <div class="stat-item">
                         <span class="stat-label">Assignments</span>
-                        <span class="stat-value">8</span>
-                    </div>
-                    <div class="stat-item">
-                        <span class="stat-label">Active Students</span>
-                        <span class="stat-value">38</span>
+                        <span class="stat-value"><%= Number(cs.assignment_count || 0) %></span>
                     </div>
                 </div>
             </div>

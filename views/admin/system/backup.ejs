@@ -1,0 +1,60 @@
+<%
+  const info = (typeof backupInfo !== 'undefined' && backupInfo) ? backupInfo : {};
+%>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <i class="fas fa-clock fa-2x mb-3"></i>
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Last Backup</div>
+                <div class="fs-5 fw-bold mt-1"><%= info.lastBackup || 'Never' %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <i class="fas fa-database fa-2x mb-3"></i>
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Backup Size</div>
+                <div class="fs-5 fw-bold mt-1"><%= info.backupSize || '—' %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <i class="fas fa-check-circle fa-2x mb-3"></i>
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Status</div>
+                <div class="mt-1">
+                    <span class="badge bg-<%= (info.backupStatus || '') === 'Completed' ? 'success' : 'secondary' %> fs-6">
+                        <%= info.backupStatus || 'Unknown' %>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-shield-alt me-2"></i>How backups work here</h5>
+    </div>
+    <div class="card-body">
+        <p class="text-muted mb-3">
+            EduLMS stores data in MySQL. Database backups and restore points are managed at the
+            infrastructure level (hosting provider or database administrator) — they are not triggered
+            from the web app, which keeps credentials and large dumps out of the application server.
+        </p>
+        <ul class="text-muted mb-3">
+            <li><strong>Scheduled dumps:</strong> configured on the database server (e.g. nightly mysqldump via cron).</li>
+            <li><strong>Restore:</strong> performed by an administrator with shell/database access.</li>
+            <li><strong>Verify regularly:</strong> a backup you have not tested is not a backup.</li>
+        </ul>
+        <div class="alert alert-info mb-0" role="alert">
+            <i class="fas fa-info-circle me-2"></i>
+            Need a restore point or a manual dump? Contact your hosting provider or database
+            administrator — or see the <a href="/admin/system/audit-logs" class="alert-link">Audit Logs</a>
+            for recent data changes.
+        </div>
+    </div>
+</div>

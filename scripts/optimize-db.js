@@ -72,16 +72,16 @@ async function optimizeDatabase() {
 
                 if (rows.length === 0) {
                     await connection.query(op.sql);
-                    console.log(`✅ Created index: ${op.name} on ${op.table}`);
+                    console.log(`Created index: ${op.name} on ${op.table}`);
                 } else {
-                    console.log(`ℹ️  Index already exists: ${op.name} on ${op.table}`);
+                    console.log(`ℹ Index already exists: ${op.name} on ${op.table}`);
                 }
             } catch (err) {
                 // Warning instead of error to continue with others
                 if (err.code === 'ER_DUP_KEYNAME' || err.code === 'ER_INDEX_ALREADY_EXISTS') {
-                    console.log(`ℹ️  Index already exists (caught error): ${op.name} on ${op.table}`);
+                    console.log(`ℹ Index already exists (caught error): ${op.name} on ${op.table}`);
                 } else {
-                    console.warn(`⚠️  Failed to create index ${op.name}: ${err.message}`);
+                    console.warn(` Failed to create index ${op.name}: ${err.message}`);
                 }
             }
         }
@@ -89,7 +89,7 @@ async function optimizeDatabase() {
         console.log('--- Database Optimization Completed ---');
 
     } catch (error) {
-        console.error('❌ Optimization failed:', error);
+        console.error('Optimization failed:', error);
     } finally {
         if (connection) connection.release();
         process.exit(0);

@@ -232,7 +232,6 @@
         padding: 1.25rem;
         box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.1);
         text-align: center;
-        border-left: 4px solid var(--primary);
     }
     
     .stat-card h3 {
@@ -438,9 +437,9 @@ document.addEventListener('DOMContentLoaded', function() {
     
     function activateUser(userId) {
         if (confirm('Are you sure you want to activate this student?')) {
-            // Implement activation logic here
-            console.log('Activating student:', userId);
-            alert('Student activation feature coming soon!');
+            fetch('/admin/users/' + userId + '/status', { method: 'POST' })
+                .then(function () { window.location.reload(); })
+                .catch(function () { alert('Could not update status. Please try again.'); });
         }
     }
 });

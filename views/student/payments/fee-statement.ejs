@@ -1,0 +1,150 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function statusBadge(s) {
+    return s === 'completed' ? 'success' : s === 'pending' ? 'warning text-dark' : s === 'failed' ? 'danger' : 'secondary';
+  }
+  const feeList = fees || [];
+%>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Fee Statement</h4>
+        <p class="text-muted mb-0">What is due, what is paid, what remains</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/student/payments" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-receipt me-1"></i>Payment History
+        </a>
+        <a href="/student/payments/make" class="btn btn-sm btn-primary">
+            <i class="fas fa-mobile-alt me-1"></i>Make Payment
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body text-center py-4">
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Total Due</div>
+                <div class="fs-4 fw-bold mt-1"><%= kes(summary.totalDue) %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body text-center py-4">
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Total Paid</div>
+                <div class="fs-4 fw-bold mt-1" style="color:#35A321"><%= kes(summary.totalPaid) %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body text-center py-4">
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Outstanding</div>
+                <div class="fs-4 fw-bold mt-1" style="color:<%= summary.outstanding > 0 ? '#dc3545' : '#35A321' %>">
+                    <%= kes(summary.outstanding) %>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-file-invoice-dollar me-2"></i>Active Fee Structures</h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Fee</th>
+                        <th>Type</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end">Paid</th>
+                        <th class="text-end">Balance</th>
+                        <th>Due Date</th>
+                        <th class="pe-4">Period</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (feeList.length > 0) { %>
+                        <% feeList.forEach(f => { %>
+                            <tr>
+                                <td class="ps-4 fw-bold"><%= f.name %></td>
+                                <td><% if (f.fee_type) { %><span class="badge bg-light text-dark border"><%= f.fee_type %></span><% } else { %>—<% } %></td>
+                                <td class="text-end"><%= kes(f.amount) %></td>
+                                <td class="text-end" style="color:#35A321"><%= kes(f.paid_total) %></td>
+                                <td class="text-end">
+                                    <% if (Number(f.balance) > 0) { %>
+                                        <span class="badge bg-danger"><%= kes(f.balance) %></span>
+                                    <% } else { %>
+                                        <span class="badge bg-success">Clear</span>
+                                    <% } %>
+                                </td>
+                                <td class="small"><%= fmtDate(f.due_date) %></td>
+                                <td class="small text-muted pe-4">
+                                    <%= [f.semester, f.academic_year].filter(Boolean).join(' ') || '—' %>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <i class="fas fa-file-invoice fa-3x mb-3 d-block"></i>
+                                <h5 class="text-muted">No fees published</h5>
+                                <p class="text-muted mb-0">When fee structures are published, your statement appears here.</p>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="fas fa-history me-2"></i>Recent Payments</h6>
+        <a href="/student/payments" class="btn btn-sm btn-outline-secondary">Full history</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Date</th>
+                        <th>Description</th>
+                        <th>Method</th>
+                        <th class="text-end">Amount</th>
+                        <th class="pe-4">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if ((payments || []).length > 0) { %>
+                        <% payments.slice(0, 10).forEach(p => { %>
+                            <tr>
+                                <td class="ps-4 small"><%= fmtDate(p.payment_date || p.created_at) %></td>
+                                <td class="small"><%= p.description || 'Fee payment' %></td>
+                                <td class="small text-uppercase"><%= p.payment_method || '—' %></td>
+                                <td class="text-end fw-bold" style="color:#083358"><%= kes(p.amount) %></td>
+                                <td class="pe-4"><span class="badge bg-<%= statusBadge(p.status) %>"><%= p.status %></span></td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">No payments recorded yet.</td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

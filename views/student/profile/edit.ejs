@@ -1,0 +1,44 @@
+<%
+  const u = (typeof user !== 'undefined' && user) ? user : {};
+%>
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="fas fa-user-edit me-2"></i>Edit Profile</h5>
+                <a href="/student/profile" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Back to Profile
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="/student/profile/edit">
+                    <div class="mb-3">
+                        <label for="name" class="form-label fw-bold">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" required
+                            value="<%= u.name || '' %>">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="phone" class="form-label fw-bold">Phone Number</label>
+                        <input type="tel" class="form-control" id="phone" name="phone"
+                            value="<%= u.phone || '' %>" placeholder="e.g. 0712345678">
+                        <div class="form-text">Used for M-Pesa STK Push payment prompts.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label fw-bold">Email</label>
+                        <input type="email" class="form-control" id="email" value="<%= u.email || '' %>" disabled>
+                        <div class="form-text">Your email is your login identifier and cannot be changed here. Contact an administrator if it needs updating.</div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="fas fa-save me-2"></i>Save Changes
+                        </button>
+                        <a href="/student/profile" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,44 @@
+<%
+  const n = notification || {};
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '—';
+    return dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+      ' at ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  function typeMeta(t) {
+    if (t === 'success') return { icon: 'fa-check-circle', color: '#35A321', badge: 'success' };
+    if (t === 'warning') return { icon: 'fa-exclamation-triangle', color: '#b45309', badge: 'warning text-dark' };
+    if (t === 'error') return { icon: 'fa-times-circle', color: '#dc3545', badge: 'danger' };
+    return { icon: 'fa-info-circle', color: '#0177B4', badge: 'info' };
+  }
+  const tm = typeMeta(n.type);
+%>
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="fas fa-bell me-2"></i>Notification</h5>
+                <a href="/instructor/notifications" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>All Notifications
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <div class="d-flex align-items-start gap-3 mb-3">
+                    <i class="fas <%= tm.icon %> fa-2x" style="color: <%= tm.color %>"></i>
+                    <div class="flex-grow-1">
+                        <h4 class="fw-bold mb-2"><%= n.title %></h4>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <span class="badge bg-<%= tm.badge %>"><%= n.type %></span>
+                            <span class="badge bg-<%= (n.status || 'unread') === 'read' ? 'secondary' : 'primary' %>"><%= n.status || 'unread' %></span>
+                        </div>
+                        <div class="text-muted small"><i class="far fa-clock me-1"></i><%= fmtDateTime(n.created_at) %></div>
+                    </div>
+                </div>
+                <hr>
+                <div style="white-space: pre-line;"><%= n.message %></div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -73,7 +73,12 @@
     <div class="card shadow-sm">
         <div class="card-header bg-white fw-semibold">Submit your work</div>
         <div class="card-body">
-            <form action="/student/assignments/<%= assignment.id %>/submit" method="POST" enctype="multipart/form-data">
+            <button type="button" class="btn btn-primary" data-form-modal="#studentSubmitForm"
+                data-form-title="Submit Assignment">
+                <i class="fas fa-paper-plane me-2"></i>Submit assignment
+            </button>
+            <form action="/student/assignments/<%= assignment.id %>/submit" method="POST" enctype="multipart/form-data"
+                id="studentSubmitForm" class="d-none mt-3">
                 <% if (assignment.submission_type === 'text' || assignment.submission_type === 'both') { %>
                 <div class="mb-3">
                     <label class="form-label">Your answer</label>

@@ -1,0 +1,134 @@
+<%
+  const f = filters || {};
+  const sum = summary || {};
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label">Students With Balances</div>
+      <div class="stat-value sky"><%= sum.total_students || 0 %></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label">Total Outstanding</div>
+      <div class="stat-value negative"><%= kes(sum.total_outstanding) %></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label">Average Balance</div>
+      <div class="stat-value"><%= kes(sum.average_balance) %></div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12 mb-4">
+    <div class="card fin-card">
+      <div class="card-header">
+        <h5 class="card-title mb-0 fin-heading"><i class="fas fa-filter me-2"></i>Filter Outstanding Fees</h5>
+      </div>
+      <div class="card-body">
+        <form method="GET" action="/finance/students/outstanding" class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label for="department" class="form-label">Department</label>
+            <select class="form-select" id="department" name="department">
+              <option value="">All Departments</option>
+              <% (departments || []).forEach(function(d) { %>
+                <option value="<%= d %>" <%= f.department === d ? 'selected' : '' %>><%= d %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label for="min_balance" class="form-label">Minimum Balance (KES)</label>
+            <input type="number" class="form-control" id="min_balance" name="min_balance" min="0" step="0.01"
+              placeholder="e.g. 1000" value="<%= f.min_balance || '' %>">
+          </div>
+          <div class="col-md-4">
+            <button type="submit" class="btn btn-brand me-2"><i class="fas fa-search me-2"></i>Filter</button>
+            <a href="/finance/students/outstanding" class="btn btn-outline-secondary">
+              <i class="fas fa-times me-2"></i>Clear
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card fin-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fin-heading">
+          <i class="fas fa-exclamation-triangle me-2"></i>Outstanding Balances
+          <span class="badge bg-danger ms-2"><%= (outstandingFees || []).length %> students</span>
+        </h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Student</th>
+                <th>Department</th>
+                <th class="text-end">Total Due</th>
+                <th class="text-end">Paid</th>
+                <th class="text-end">Outstanding</th>
+                <th class="text-center">Fee Types</th>
+                <th>Latest Due Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (outstandingFees && outstandingFees.length > 0) { %>
+                <% outstandingFees.forEach((row, index) => { %>
+                  <tr>
+                    <td><%= index + 1 %></td>
+                    <td>
+                      <div class="fw-bold"><%= row.student_name %></div>
+                      <div class="text-muted small"><%= row.student_id %></div>
+                      <% if (row.email) { %>
+                        <div class="text-muted small"><i class="fas fa-envelope me-1"></i><%= row.email %></div>
+                      <% } %>
+                    </td>
+                    <td class="small"><%= row.department || '—' %></td>
+                    <td class="text-end amount-cell"><%= kes(row.total_due) %></td>
+                    <td class="text-end text-success fw-bold"><%= kes(row.total_paid) %></td>
+                    <td class="text-end">
+                      <span class="badge bg-danger"><%= kes(row.outstanding_balance) %></span>
+                    </td>
+                    <td class="text-center small"><%= row.fee_types_count || 0 %></td>
+                    <td class="small"><%= fmtDate(row.latest_due_date) %></td>
+                    <td>
+                      <a href="/finance/students/payment-history/<%= row.student_id %>"
+                        class="btn btn-sm btn-brand-outline" title="Payment history">
+                        <i class="fas fa-history me-1"></i>History
+                      </a>
+                    </td>
+                  </tr>
+                <% }); %>
+              <% } else { %>
+                <tr>
+                  <td colspan="9" class="text-center py-5">
+                    <i class="fas fa-check-circle fa-3x mb-3 d-block"></i>
+                    <h5 class="text-muted">No outstanding balances</h5>
+                    <p class="text-muted mb-0">Every student is clear, or your filters are too narrow.</p>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

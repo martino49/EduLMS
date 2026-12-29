@@ -88,92 +88,6 @@
     </div>
 </div>
 
-<style>
-    .auth-container {
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        padding: 20px;
-    }
-
-    .auth-card {
-        background: white;
-        border-radius: 10px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-        padding: 2rem;
-        width: 100%;
-        max-width: 400px;
-    }
-
-    .auth-logo {
-        height: 60px;
-        margin-bottom: 1rem;
-    }
-
-    .auth-title {
-        color: #333;
-        margin-bottom: 0.5rem;
-    }
-
-    .auth-subtitle {
-        color: #666;
-        margin-bottom: 0;
-    }
-
-    .password-input-group {
-        position: relative;
-    }
-
-    .toggle-password {
-        position: absolute;
-        right: 0;
-        top: 0;
-        height: 100%;
-        border: none;
-        background: transparent;
-        border: none;
-        padding: 0.375rem 0.75rem;
-    }
-
-    .toggle-password:hover {
-        background-color: #f8f9fa;
-    }
-
-    .demo-accounts {
-        font-size: 0.9rem;
-    }
-
-    .demo-account {
-        padding: 0.25rem 0;
-        border-bottom: 1px solid #eee;
-        font-size: 0.85rem;
-    }
-
-    .demo-account:last-child {
-        border-bottom: none;
-    }
-
-    .card-title {
-        font-size: 0.95rem;
-        margin-bottom: 0.75rem;
-        color: #495057;
-    }
-
-    /* Responsive adjustments */
-    @media (max-width: 768px) {
-        .auth-card {
-            padding: 1.5rem;
-            margin: 10px;
-        }
-
-        .demo-accounts {
-            font-size: 0.8rem;
-        }
-    }
-</style>
-
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         // Toggle password visibility
@@ -197,33 +111,5 @@
             });
         });
 
-        // Quick login for demo accounts
-        const demoAccounts = {
-            'admin@edulms.com': 'admin123',
-            'student@edulms.com': 'student123',
-            'instructor@edulms.com': 'instructor123'
-        };
-
-        // Add click handlers to demo accounts for quick login
-        document.querySelectorAll('.demo-account').forEach(account => {
-            account.style.cursor = 'pointer';
-            account.addEventListener('click', function () {
-                const text = this.textContent;
-                const email = text.split(' ')[1]; // Get the email part
-
-                if (demoAccounts[email]) {
-                    document.getElementById('email').value = email;
-                    document.getElementById('password').value = demoAccounts[email];
-
-                    // Show confirmation
-                    const originalText = this.innerHTML;
-                    this.innerHTML = '<span style="color: green;">✓ Click "Sign In" to login</span>';
-
-                    setTimeout(() => {
-                        this.innerHTML = originalText;
-                    }, 3000);
-                }
-            });
-        });
     });
 </script>

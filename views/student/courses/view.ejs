@@ -1,0 +1,126 @@
+<%
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function fmtSize(bytes) {
+    const n = Number(bytes);
+    if (!n || isNaN(n)) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  const mats = materials || [];
+  const asgs = assignments || [];
+%>
+<div class="card shadow-sm border-0 rounded-3 mb-4">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <span class="badge bg-light text-dark mb-2"><%= course.course_code %></span>
+                <h4 class="fw-bold mb-1" style="color:#004289"><%= course.title %></h4>
+                <div class="text-muted small">
+                    <i class="fas fa-chalkboard-teacher me-1"></i><%= course.instructor_name || 'To be assigned' %>
+                    <% if (course.department) { %><span class="ms-3"><i class="fas fa-building me-1"></i><%= course.department %></span><% } %>
+                </div>
+            </div>
+            <a href="/student/courses" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i>My Courses
+            </a>
+        </div>
+        <% if (course.description) { %>
+            <p class="text-muted mb-3"><%= course.description %></p>
+        <% } %>
+        <div class="d-flex flex-wrap gap-4 small text-muted">
+            <span><i class="fas fa-award me-1"></i><%= course.credits || '—' %> credits</span>
+            <span><i class="fas fa-clock me-1"></i><%= course.duration || '—' %> weeks</span>
+            <% if (course.semester) { %><span><i class="fas fa-calendar me-1"></i><%= course.semester %><%= course.academic_year ? ' ' + course.academic_year : '' %></span><% } %>
+            <% if (course.start_date) { %><span><i class="fas fa-play me-1"></i>Starts <%= fmtDate(course.start_date) %></span><% } %>
+            <span><i class="fas fa-users me-1"></i><%= course.current_students || 0 %>/<%= course.max_students || '—' %> enrolled</span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-folder-open me-2"></i>Course Materials
+                    <span class="badge bg-secondary ms-1"><%= mats.length %></span></h6>
+            </div>
+            <div class="card-body">
+                <% if (mats.length > 0) { %>
+                    <ul class="list-group list-group-flush">
+                        <% mats.forEach(m => { %>
+                            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2 px-0">
+                                <div>
+                                    <div class="fw-bold small"><%= m.title %></div>
+                                    <% if (m.description) { %>
+                                        <div class="text-muted small"><%= m.description %></div>
+                                    <% } %>
+                                    <div class="text-muted small">
+                                        <% if (m.file_type) { %><span class="badge bg-light text-dark me-1"><%= m.file_type %></span><% } %>
+                                        <% if (!m.is_external && m.file_size) { %><%= fmtSize(m.file_size) %><% } %>
+                                    </div>
+                                </div>
+                                <% if (m.is_external && m.external_url) { %>
+                                    <a href="<%= m.external_url %>" target="_blank" rel="noopener noreferrer"
+                                        class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-external-link-alt me-1"></i>Open
+                                    </a>
+                                <% } else if (m.file_path) { %>
+                                    <a href="/<%= m.file_path %>" target="_blank" rel="noopener"
+                                        class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-download me-1"></i>Download
+                                    </a>
+                                <% } else { %>
+                                    <span class="text-muted small">No file attached</span>
+                                <% } %>
+                            </li>
+                        <% }); %>
+                    </ul>
+                <% } else { %>
+                    <p class="text-muted text-center py-4 mb-0">
+                        <i class="fas fa-folder-open fa-2x d-block mb-2 opacity-50"></i>
+                        No materials posted for this course yet.
+                    </p>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-tasks me-2"></i>Assignments
+                    <span class="badge bg-secondary ms-1"><%= asgs.length %></span></h6>
+            </div>
+            <div class="card-body">
+                <% if (asgs.length > 0) { %>
+                    <ul class="list-group list-group-flush">
+                        <% asgs.forEach(a => { %>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <div>
+                                    <a href="/student/assignments/<%= a.id %>" class="fw-bold small text-decoration-none">
+                                        <%= a.title %>
+                                    </a>
+                                    <div class="text-muted small">
+                                        <i class="fas fa-calendar-day me-1"></i>Due <%= fmtDate(a.due_date) %>
+                                        · <%= a.max_points != null ? a.max_points + ' pts' : '—' %>
+                                    </div>
+                                </div>
+                                <i class="fas fa-chevron-right small"></i>
+                            </li>
+                        <% }); %>
+                    </ul>
+                <% } else { %>
+                    <p class="text-muted text-center py-4 mb-0">
+                        <i class="fas fa-tasks fa-2x d-block mb-2 opacity-50"></i>
+                        No published assignments yet.
+                    </p>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</div>

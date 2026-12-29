@@ -24,7 +24,7 @@ class MpesaService {
    */
   async generateAccessToken() {
     try {
-      console.log('🔑 Generating M-Pesa access token...');
+      console.log('Generating M-Pesa access token...');
       
       const auth = Buffer.from(`${this.consumerKey}:${this.consumerSecret}`).toString('base64');
       
@@ -43,13 +43,13 @@ class MpesaService {
         this.accessToken = response.data.access_token;
         this.tokenExpiry = Date.now() + (3500 * 1000); // Token expires in ~58 minutes
         
-        console.log('✅ M-Pesa access token generated successfully');
+        console.log('M-Pesa access token generated successfully');
         return this.accessToken;
       } else {
         throw new Error('Failed to generate access token: No token in response');
       }
     } catch (error) {
-      console.error('❌ M-Pesa access token generation failed:', error.response?.data || error.message);
+      console.error('M-Pesa access token generation failed:', error.response?.data || error.message);
       throw new Error(`M-Pesa authentication failed: ${error.response?.data?.errorMessage || error.message}`);
     }
   }
@@ -87,7 +87,7 @@ class MpesaService {
    */
   async initiateSTKPush(phone, amount, accountReference, description) {
     try {
-      console.log(`💰 Initiating STK Push for ${phone}, Amount: ${amount}`);
+      console.log(`Initiating STK Push for ${phone}, Amount: ${amount}`);
       
       // Validate inputs
       if (!Validators.isValidPhone(phone)) {
@@ -119,7 +119,7 @@ class MpesaService {
         TransactionDesc: description.substring(0, 13) // Max 13 characters
       };
 
-      console.log('📤 Sending STK Push request:', {
+      console.log('Sending STK Push request:', {
         ...requestData,
         Password: '***' // Hide password in logs
       });
@@ -136,7 +136,7 @@ class MpesaService {
         }
       );
 
-      console.log('📥 STK Push response:', response.data);
+      console.log('STK Push response:', response.data);
 
       if (response.data.ResponseCode === '0') {
         // Success
@@ -153,7 +153,7 @@ class MpesaService {
         throw new Error(response.data.ResponseDescription || 'STK push failed');
       }
     } catch (error) {
-      console.error('❌ STK Push initiation failed:', error.response?.data || error.message);
+      console.error('STK Push initiation failed:', error.response?.data || error.message);
       
       return {
         success: false,
@@ -169,7 +169,7 @@ class MpesaService {
    */
   async handleCallback(callbackData) {
     try {
-      console.log('📞 Received M-Pesa callback:', JSON.stringify(callbackData, null, 2));
+      console.log('Received M-Pesa callback:', JSON.stringify(callbackData, null, 2));
 
       const body = callbackData.Body;
       const stkCallback = body.stkCallback;
@@ -208,7 +208,7 @@ class MpesaService {
           throw new Error('Missing M-Pesa receipt number in callback');
         }
 
-        console.log('✅ Payment successful:', {
+        console.log('Payment successful:', {
           receipt: mpesaReceiptNumber,
           amount: amount,
           phone: phoneNumber,
@@ -236,7 +236,7 @@ class MpesaService {
         };
       } else {
         // Payment failed
-        console.log('❌ Payment failed:', {
+        console.log('Payment failed:', {
           resultCode: resultCode,
           resultDesc: resultDesc,
           checkoutRequestID: checkoutRequestID
@@ -261,7 +261,7 @@ class MpesaService {
         };
       }
     } catch (error) {
-      console.error('❌ M-Pesa callback handling failed:', error);
+      console.error('M-Pesa callback handling failed:', error);
       
       // Log error
       await this.logError('callback_handling', error.message, callbackData);
@@ -285,7 +285,7 @@ class MpesaService {
       );
 
       if (payments.length === 0) {
-        console.error('❌ Payment not found for checkout request ID:', checkoutRequestID);
+        console.error('Payment not found for checkout request ID:', checkoutRequestID);
         return false;
       }
 
@@ -317,7 +317,7 @@ class MpesaService {
         [...columns.map((column) => updateData[column]), payment.id]
       );
 
-      console.log(`✅ Payment ${payment.id} updated to status: ${status}`);
+      console.log(`Payment ${payment.id} updated to status: ${status}`);
 
       // If payment is completed, update student fee balance
       if (status === 'completed') {
@@ -326,7 +326,7 @@ class MpesaService {
 
       return true;
     } catch (error) {
-      console.error('❌ Error updating payment status:', error);
+      console.error('Error updating payment status:', error);
       throw error;
     }
   }
@@ -343,7 +343,7 @@ class MpesaService {
       );
 
       if (students.length === 0) {
-        console.error('❌ Student not found:', studentId);
+        console.error('Student not found:', studentId);
         return;
       }
 
@@ -355,9 +355,9 @@ class MpesaService {
         [newBalance, studentId]
       );
 
-      console.log(`✅ Updated student ${studentId} balance: ${currentBalance} -> ${newBalance}`);
+      console.log(`Updated student ${studentId} balance: ${currentBalance} -> ${newBalance}`);
     } catch (error) {
-      console.error('❌ Error updating student balance:', error);
+      console.error('Error updating student balance:', error);
       // Don't throw error as this shouldn't fail the main payment process
     }
   }
@@ -404,7 +404,7 @@ class MpesaService {
         };
       }
     } catch (error) {
-      console.error('❌ Transaction query failed:', error.response?.data || error.message);
+      console.error('Transaction query failed:', error.response?.data || error.message);
       return {
         success: false,
         error: error.response?.data?.errorMessage || error.message
@@ -460,7 +460,7 @@ class MpesaService {
         [JSON.stringify(callbackData)]
       );
     } catch (error) {
-      console.error('❌ Error logging callback:', error);
+      console.error('Error logging callback:', error);
     }
   }
 
@@ -476,7 +476,7 @@ class MpesaService {
         [errorType, errorMessage, context ? JSON.stringify(context) : null]
       );
     } catch (error) {
-      console.error('❌ Error logging M-Pesa error:', error);
+      console.error('Error logging M-Pesa error:', error);
     }
   }
 
@@ -513,7 +513,7 @@ class MpesaService {
         daily: dailyStats
       };
     } catch (error) {
-      console.error('❌ Error getting payment stats:', error);
+      console.error('Error getting payment stats:', error);
       throw error;
     }
   }

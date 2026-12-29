@@ -1,0 +1,110 @@
+<%
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Course Grades</h4>
+        <p class="text-muted mb-0">
+            <%= selectedCourse ? selectedCourse.title + ' (' + selectedCourse.course_code + ')' : 'Pick a course to see its grades' %>
+        </p>
+    </div>
+    <a href="/student/grades" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Back to Grades
+    </a>
+</div>
+
+<% if (!selectedCourse) { %>
+    <% if ((courses || []).length > 0) { %>
+        <div class="row g-4">
+            <% courses.forEach(c => { %>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/student/grades/course-grades?courseId=<%= c.id %>" class="text-decoration-none">
+                        <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift">
+                            <div class="card-body p-4 d-flex align-items-center gap-3">
+                                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                                    style="width: 48px; height: 48px; background: rgba(0, 66, 137, 0.1); color: #004289;">
+                                    <i class="fas fa-book"></i>
+                                </div>
+                                <div class="min-width-0">
+                                    <div class="fw-bold text-dark text-truncate"><%= c.title %></div>
+                                    <div class="text-muted small"><%= c.course_code %></div>
+                                </div>
+                                <i class="fas fa-chevron-right ms-auto"></i>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            <% }); %>
+        </div>
+    <% } else { %>
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-book fa-3x mb-3 d-block"></i>
+                <h5 class="text-muted">No enrolled courses</h5>
+                <p class="text-muted mb-3">Enroll in a course to see grades here.</p>
+                <a href="/student/courses/enroll" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i>Browse Courses</a>
+            </div>
+        </div>
+    <% } %>
+<% } else { %>
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Assignment</th>
+                            <th>Due</th>
+                            <th>Submitted</th>
+                            <th class="text-end">Points</th>
+                            <th>Grade</th>
+                            <th class="pe-4">Graded</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (grades.length > 0) { %>
+                            <% grades.forEach(g => { %>
+                                <tr>
+                                    <td class="ps-4 fw-bold"><%= g.assignment_title %></td>
+                                    <td class="small"><%= fmtDate(g.due_date) %></td>
+                                    <td class="small">
+                                        <% if (g.submitted_at) { %>
+                                            <%= fmtDate(g.submitted_at) %>
+                                            <% if (g.is_late) { %><span class="badge bg-warning text-dark ms-1">late</span><% } %>
+                                        <% } else { %>
+                                            <span class="badge bg-secondary">No submission</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="text-end fw-bold" style="color:#083358">
+                                        <%= g.points_earned != null ? g.points_earned + ' / ' + g.max_points : '—' %>
+                                    </td>
+                                    <td>
+                                        <% if (g.grade) { %>
+                                            <span class="badge bg-success"><%= g.grade %></span>
+                                        <% } else if (g.submitted_at) { %>
+                                            <span class="badge bg-light text-dark border">Awaiting grade</span>
+                                        <% } else { %>
+                                            <span class="text-muted">—</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="small text-muted pe-4"><%= fmtDate(g.graded_at) %></td>
+                                </tr>
+                            <% }); %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="6" class="text-center py-5">
+                                    <i class="fas fa-tasks fa-3x mb-3 d-block"></i>
+                                    <h5 class="text-muted">No assignments in this course</h5>
+                                </td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+<% } %>

@@ -1,0 +1,184 @@
+<%
+  const f = filters || {};
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function cap(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+
+<div class="row">
+  <div class="col-12 mb-4">
+    <div class="card fin-card">
+      <div class="card-header">
+        <h5 class="card-title mb-0 fin-heading"><i class="fas fa-filter me-2"></i>Filter Fee Structures</h5>
+      </div>
+      <div class="card-body">
+        <form method="GET" action="/finance/fees" class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label for="search" class="form-label">Search</label>
+            <input type="text" class="form-control" id="search" name="search" placeholder="Name or description..."
+              value="<%= f.search || '' %>">
+          </div>
+          <div class="col-md-2">
+            <label for="fee_type" class="form-label">Fee Type</label>
+            <select class="form-select" id="fee_type" name="fee_type">
+              <option value="">All Types</option>
+              <% (feeTypes || []).forEach(ft => { %>
+                <option value="<%= ft %>" <%= f.fee_type === ft ? 'selected' : '' %>><%= cap(ft) %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="academic_year" class="form-label">Academic Year</label>
+            <select class="form-select" id="academic_year" name="academic_year">
+              <option value="">All Years</option>
+              <% (academicYears || []).forEach(yr => { %>
+                <option value="<%= yr %>" <%= String(f.academic_year || '') === String(yr) ? 'selected' : '' %>><%= yr %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="semester" class="form-label">Semester</label>
+            <select class="form-select" id="semester" name="semester">
+              <option value="">All Semesters</option>
+              <% (semesters || []).forEach(sm => { %>
+                <option value="<%= sm %>" <%= f.semester === sm ? 'selected' : '' %>><%= cap(sm) %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="is_active" class="form-label">Status</label>
+            <select class="form-select" id="is_active" name="is_active">
+              <option value="">All</option>
+              <option value="1" <%= String(f.is_active) === '1' ? 'selected' : '' %>>Active</option>
+              <option value="0" <%= String(f.is_active) === '0' ? 'selected' : '' %>>Inactive</option>
+            </select>
+          </div>
+          <div class="col-md-1">
+            <button type="submit" class="btn btn-brand w-100"><i class="fas fa-search"></i></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card fin-card">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0 fin-heading">
+          <i class="fas fa-file-invoice-dollar me-2"></i>Fee Structures
+          <span class="badge bg-primary ms-2"><%= pagination ? pagination.total : 0 %> records</span>
+        </h5>
+        <a href="/finance/fees/create" class="btn btn-brand btn-sm" data-form-modal="/finance/fees/create"
+          data-form-title="Create Fee Structure">
+          <i class="fas fa-plus me-2"></i>New Fee Structure
+        </a>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Fee</th>
+                <th>Type</th>
+                <th class="text-end">Amount</th>
+                <th>Year</th>
+                <th>Semester</th>
+                <th>Due Date</th>
+                <th>Status</th>
+                <th class="text-end">Payments</th>
+                <th class="text-end">Collected</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (feeStructures && feeStructures.length > 0) { %>
+                <% feeStructures.forEach((fee, index) => { %>
+                  <tr>
+                    <td><%= (((pagination && pagination.current) || 1) - 1) * 20 + index + 1 %></td>
+                    <td>
+                      <div class="fw-bold"><%= fee.name %></div>
+                      <% if (fee.description) { %>
+                        <div class="text-muted small text-truncate" style="max-width: 260px;"><%= fee.description %></div>
+                      <% } %>
+                    </td>
+                    <td><span class="badge fee-type-badge"><%= fee.fee_type %></span></td>
+                    <td class="text-end amount-cell"><%= kes(fee.amount) %></td>
+                    <td class="small"><%= fee.academic_year || '—' %></td>
+                    <td class="small"><%= cap(fee.semester) || '—' %></td>
+                    <td class="small"><%= fmtDate(fee.due_date) %></td>
+                    <td>
+                      <span class="badge bg-<%= fee.is_active ? 'success' : 'secondary' %>">
+                        <%= fee.is_active ? 'Active' : 'Inactive' %>
+                      </span>
+                    </td>
+                    <td class="text-end small"><%= fee.payment_count || 0 %></td>
+                    <td class="text-end small amount-cell"><%= kes(fee.total_collected) %></td>
+                    <td>
+                      <div class="d-flex gap-1">
+                        <a href="/finance/fees/edit/<%= fee.id %>" class="btn btn-sm btn-outline-primary"
+                          title="Edit" data-form-modal="/finance/fees/edit/<%= fee.id %>"
+                          data-form-title="Edit Fee Structure">
+                          <i class="fas fa-edit"></i>
+                        </a>
+                        <% if (!fee.payment_count) { %>
+                          <form method="POST" action="/finance/fees/delete/<%= fee.id %>" class="d-inline"
+                            onsubmit="return confirm('Delete fee structure &quot;<%= fee.name %>&quot;? This cannot be undone.')">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                              <i class="fas fa-trash"></i>
+                            </button>
+                          </form>
+                        <% } %>
+                      </div>
+                    </td>
+                  </tr>
+                <% }); %>
+              <% } else { %>
+                <tr>
+                  <td colspan="11" class="text-center py-5">
+                    <i class="fas fa-file-invoice fa-3x mb-3 d-block"></i>
+                    <h5 class="text-muted">No fee structures found</h5>
+                    <p class="text-muted">Adjust your filters or create a new fee structure.</p>
+                    <a href="/finance/fees/create" class="btn btn-brand" data-form-modal="/finance/fees/create"
+                      data-form-title="Create Fee Structure">
+                      <i class="fas fa-plus me-2"></i>Create Fee Structure
+                    </a>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+        <% if (pagination && pagination.pages > 1) { %>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+            <div class="text-muted small">
+              Page <%= pagination.current %> of <%= pagination.pages %> · <%= pagination.total %> fee structures
+            </div>
+            <%- include('../../partials/pagination', {
+              currentPage: pagination.current,
+              totalPages: pagination.pages,
+              buildPageUrl: function(page) {
+                const params = new URLSearchParams();
+                if (f.search) params.set('search', f.search);
+                if (f.fee_type) params.set('fee_type', f.fee_type);
+                if (f.academic_year) params.set('academic_year', f.academic_year);
+                if (f.semester) params.set('semester', f.semester);
+                if (f.is_active !== undefined && f.is_active !== '') params.set('is_active', f.is_active);
+                params.set('page', page);
+                return '/finance/fees?' + params.toString();
+              }
+            }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

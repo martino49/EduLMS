@@ -1,0 +1,80 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const fees = (typeof feeStructures !== 'undefined' && feeStructures) ? feeStructures : [];
+  const u = (typeof user !== 'undefined' && user) ? user : {};
+%>
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="fas fa-mobile-alt me-2"></i>Make a Payment</h5>
+                <a href="/student/payments" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Payment History
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <% if (fees.length === 0) { %>
+                    <div class="text-center py-5">
+                        <i class="fas fa-file-invoice fa-3x mb-3 d-block"></i>
+                        <h5 class="text-muted">No fees are due right now</h5>
+                        <p class="text-muted mb-0">When a fee structure is published, it will appear here for M-Pesa payment.</p>
+                    </div>
+                <% } else { %>
+                    <div class="alert alert-info d-flex align-items-start" role="alert">
+                        <i class="fas fa-info-circle fa-lg me-3 mt-1"></i>
+                        <div class="small">
+                            <strong>How it works:</strong> choose a fee, and an M-Pesa STK Push is sent to your phone.
+                            Enter your M-Pesa PIN to complete — the payment is confirmed automatically and a receipt
+                            is saved in your history.
+                        </div>
+                    </div>
+
+                    <form method="POST" action="/student/payments/pay" id="payForm">
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Choose a fee</label>
+                            <div class="list-group">
+                                <% fees.forEach((f, i) => { %>
+                                    <label class="list-group-item list-group-item-action d-flex justify-content-between align-items-center flex-wrap gap-2 <%= i === 0 ? '' : '' %>">
+                                        <span class="d-flex align-items-center gap-3">
+                                            <input class="form-check-input mt-0" type="radio" name="fee_structure_id"
+                                                value="<%= f.id %>" <%= i === 0 ? 'checked' : '' %> required>
+                                            <span>
+                                                <span class="fw-bold d-block"><%= f.name %></span>
+                                                <span class="text-muted small">
+                                                    <% if (f.fee_type) { %><span class="badge bg-light text-dark me-1"><%= f.fee_type %></span><% } %>
+                                                    <% if (f.due_date) { %>Due <%= fmtDate(f.due_date) %><% } %>
+                                                </span>
+                                            </span>
+                                        </span>
+                                        <span class="fw-bold" style="color:#083358"><%= kes(f.amount) %></span>
+                                    </label>
+                                <% }); %>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="phone_number" class="form-label fw-bold">M-Pesa phone number</label>
+                            <input type="tel" class="form-control" id="phone_number" name="phone_number"
+                                value="<%= u.phone || '' %>" placeholder="e.g. 0712345678" required>
+                            <div class="form-text">The STK Push prompt is sent to this number.</div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-4">
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="fas fa-paper-plane me-2"></i>Send STK Push
+                            </button>
+                            <a href="/student/payments" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</div>

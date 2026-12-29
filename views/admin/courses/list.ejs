@@ -73,7 +73,6 @@
         padding: 1.25rem;
         box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.1);
         text-align: center;
-        border-left: 4px solid var(--primary);
     }
     
     .stat-card h3 {
@@ -169,8 +168,7 @@
         width: 40px;
         height: 40px;
         border-radius: 8px;
-        background: var(--primary);
-        color: white;
+        background: #eef2f7; color: #475569;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -321,10 +319,7 @@
             <i class="fas fa-plus me-1"></i>
             Create Course
         </a>
-        <a href="/admin/courses/categories" class="btn btn-outline-primary">
-            <i class="fas fa-folder me-1"></i>
-            Manage Categories
-        </a>
+
     </div>
 </div>
 
@@ -343,7 +338,7 @@
     <div class="stat-card">
         <h3>
             <% if (courses && courses.length) { %>
-                <%= courses.filter(c => c.is_active).length %>
+                <%= courses.filter(c => c.status === 'active').length %>
             <% } else { %>
                 0
             <% } %>
@@ -351,11 +346,11 @@
         <p>Active Courses</p>
     </div>
     <div class="stat-card">
-        <h3>42</h3>
+        <h3><%= (typeof stats !== 'undefined' && stats) ? Number(stats.totalEnrollments || 0) : 0 %></h3>
         <p>Total Enrollments</p>
     </div>
     <div class="stat-card">
-        <h3>85%</h3>
+        <h3><%= (typeof stats !== 'undefined' && stats) ? Number(stats.completionRate || 0) : 0 %>%</h3>
         <p>Average Completion</p>
     </div>
 </div>
@@ -371,10 +366,9 @@
             </select>
             <select id="departmentFilter" class="form-select">
                 <option value="">All Departments</option>
-                <option value="computer-science">Computer Science</option>
-                <option value="mathematics">Mathematics</option>
-                <option value="physics">Physics</option>
-                <option value="business">Business</option>
+                <% (typeof departments !== 'undefined' ? departments || [] : []).forEach(function (d) { %>
+                <option value="<%= d %>"><%= d.charAt(0).toUpperCase() + d.slice(1).replace('-', ' ') %></option>
+                <% }); %>
             </select>
             <input type="text" id="searchCourses" class="form-control" placeholder="Search courses...">
         </div>
@@ -396,15 +390,15 @@
                 <tbody>
                     <% if (courses && courses.length > 0) { %>
                         <% courses.forEach(course => { %>
-                            <tr>
+                            <tr data-department="<%= course.department || '' %>">
                                 <td>
                                     <div class="course-info">
                                         <div class="course-icon">
-                                            <%= course.course_code.substring(0, 2) %>
+                                            <%= course.course_code ? course.course_code.substring(0, 2) : '??' %>
                                         </div>
                                         <div class="course-details">
-                                            <h6><%= course.course_name %></h6>
-                                            <small><%= course.course_code %> • <%= course.credits || 3 %> credits</small>
+                                            <h6><%= course.title %></h6>
+                                            <small><%= course.course_code %> · <%= course.credits != null ? course.credits : '—' %> credits</small>
                                         </div>
                                     </div>
                                 </td>
@@ -412,23 +406,27 @@
                                     <%= course.instructor_name || '<span class="text-muted">Not assigned</span>' %>
                                 </td>
                                 <td>
-                                    <%= course.department ? course.department.charAt(0).toUpperCase() + course.department.slice(1).replace('-', ' ') : '<span class="text-muted">N/A</span>' %>
+                                    <% if (course.department) { %>
+                                        <%= course.department.charAt(0).toUpperCase() + course.department.slice(1).replace('-', ' ') %>
+                                    <% } else { %>
+                                        <span class="text-muted">—</span>
+                                    <% } %>
                                 </td>
                                 <td>
                                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                                         <div class="enrollment-progress">
-                                            <div class="progress-bar" style="width: 84%"></div>
+                                            <div class="progress-bar" style="width: <%= course.max_students > 0 ? Math.min(100, Math.round((Number(course.active_enrollments || 0) / Number(course.max_students)) * 100)) : 0 %>%"></div>
                                         </div>
-                                        <small>42/50</small>
+                                        <small><%= Number(course.active_enrollments || 0) %>/<%= course.max_students || '—' %></small>
                                     </div>
                                 </td>
                                 <td>
-                                    <span class="badge badge-<%= course.is_active ? 'success' : 'secondary' %>">
-                                        <%= course.is_active ? 'Active' : 'Inactive' %>
+                                    <span class="badge badge-<%= course.status === 'active' ? 'success' : 'secondary' %>">
+                                        <%= course.status === 'active' ? 'Active' : (course.status || 'Unknown') %>
                                     </span>
                                 </td>
                                 <td>
-                                    <strong>KES <%= (course.course_fee || 0).toLocaleString() %></strong>
+                                    <strong>KES <%= Number(course.fee_amount || 0).toLocaleString() %></strong>
                                 </td>
                                 <td>
                                     <div class="action-buttons">
@@ -441,18 +439,26 @@
                                         <a href="/admin/courses/<%= course.id %>/edit" class="btn btn-sm btn-info" title="Edit">
                                             <i class="fas fa-edit"></i>
                                         </a>
-                                        <% if (course.is_active) { %>
+                                        <% if (course.status === 'active') { %>
+                                            <form action="/admin/courses/<%= course.id %>/status" method="POST" style="display: inline;"
+                                                    onsubmit="return confirm('Deactivate this course?')">
+                                                <button type="submit" class="btn btn-sm btn-warning" title="Deactivate">
+                                                    <i class="fas fa-pause"></i>
+                                                </button>
+                                            </form>
                                             <form action="/admin/courses/<%= course.id %>/delete" method="POST" style="display: inline;">
-                                                <button type="submit" class="btn btn-sm btn-danger" title="Delete" 
+                                                <button type="submit" class="btn btn-sm btn-danger" title="Delete"
                                                         onclick="return confirm('Are you sure you want to delete this course?')">
                                                     <i class="fas fa-trash"></i>
                                                 </button>
                                             </form>
                                         <% } else { %>
-                                            <button class="btn btn-sm btn-success" title="Activate" 
-                                                    onclick="activateCourse(<%= course.id %>)">
-                                                <i class="fas fa-check"></i>
-                                            </button>
+                                            <form action="/admin/courses/<%= course.id %>/status" method="POST" style="display: inline;"
+                                                    onsubmit="return confirm('Activate this course?')">
+                                                <button type="submit" class="btn btn-sm btn-success" title="Activate">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </form>
                                         <% } %>
                                     </div>
                                 </td>
@@ -493,7 +499,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         rows.forEach(row => {
             const statusCell = row.cells[4].textContent.toLowerCase();
-            const departmentCell = row.cells[2].textContent.toLowerCase();
+            const departmentCell = (row.dataset.department || '').toLowerCase();
             const nameCell = row.cells[0].textContent.toLowerCase();
             const codeCell = row.cells[0].textContent.toLowerCase();
             const instructorCell = row.cells[1].textContent.toLowerCase();
@@ -513,12 +519,6 @@ document.addEventListener('DOMContentLoaded', function() {
     departmentFilter.addEventListener('change', filterCourses);
     searchInput.addEventListener('input', filterCourses);
     
-    function activateCourse(courseId) {
-        if (confirm('Are you sure you want to activate this course?')) {
-            // Implement activation logic here
-            console.log('Activating course:', courseId);
-            alert('Course activation feature coming soon!');
-        }
-    }
+
 });
 </script>

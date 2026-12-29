@@ -1,4 +1,4 @@
-const { pool: db } = require('../../config/database');
+const db = require('../../config/database');
 const User = require('./User');
 
 class Instructor {
@@ -65,6 +65,11 @@ class Instructor {
       params.push(filters.academic_year);
     }
 
+    if (filters.department) {
+      query += ` AND c.department = ?`;
+      params.push(filters.department);
+    }
+
     query += ` GROUP BY c.id ORDER BY c.created_at DESC LIMIT ? OFFSET ?`;
     params.push(limit, offset);
 
@@ -105,8 +110,7 @@ class Instructor {
         u.phone,
         e.enrolled_at,
         e.status as enrollment_status,
-        e.final_grade,
-        e.grade_points,
+        e.grade as final_grade,
         COUNT(DISTINCT a.id) as total_assignments,
         COUNT(DISTINCT s.id) as submissions_count,
         COUNT(DISTINCT g.id) as graded_count,
@@ -118,7 +122,7 @@ class Instructor {
       LEFT JOIN submissions s ON a.id = s.assignment_id AND s.student_id = u.id
       LEFT JOIN grades g ON s.id = g.submission_id
       WHERE e.course_id = ? AND e.status = 'active'
-      GROUP BY u.id
+      GROUP BY u.id, e.enrolled_at, e.status, e.grade
       ORDER BY u.name
     `, [courseId]);
 
@@ -268,7 +272,7 @@ class Instructor {
 
     // Verify instructor can grade this submission
     const submission = await db.query(`
-      SELECT s.*, a.max_points, a.title as assignment_title, c.teacher_id, u.name as student_name
+      SELECT s.*, a.max_points, a.title as assignment_title, c.teacher_id as course_teacher_id, u.name as student_name
       FROM submissions s
       JOIN assignments a ON s.assignment_id = a.id
       JOIN courses c ON a.course_id = c.id
@@ -280,7 +284,7 @@ class Instructor {
       throw new Error('Submission not found');
     }
 
-    if (submission[0].teacher_id !== instructorId) {
+    if (Number(submission[0].course_teacher_id) !== Number(instructorId)) {
       throw new Error('Access denied - not your student');
     }
 
@@ -452,17 +456,18 @@ class Instructor {
       due_date,
       allowed_extensions,
       max_file_size,
-      submission_type
+      submission_type,
+      cohort_id = null
     } = assignmentData;
 
     const result = await db.query(`
       INSERT INTO assignments (
         course_id, teacher_id, title, description, instructions, max_points,
-        due_date, allowed_extensions, max_file_size, submission_type, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+        due_date, allowed_extensions, max_file_size, submission_type, cohort_id, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
     `, [
       course_id, teacher_id, title, description, instructions, max_points,
-      due_date, allowed_extensions, max_file_size, submission_type
+      due_date, allowed_extensions, max_file_size, submission_type, cohort_id || null
     ]);
 
     return result.insertId;
@@ -486,13 +491,19 @@ class Instructor {
       [assignmentId]
     );
 
-    // Create notifications for enrolled students
-    const students = await db.query(`
+    // Create notifications for enrolled students (cohort-restricted assignments notify that cohort only)
+    let studentQuery = `
       SELECT u.id as student_id, u.name 
       FROM enrollments e
       JOIN users u ON e.student_id = u.id
       WHERE e.course_id = ? AND e.status = 'active'
-    `, [assignment[0].course_id]);
+    `;
+    const studentParams = [assignment[0].course_id];
+    if (assignment[0].cohort_id) {
+      studentQuery += ' AND (e.cohort_id IS NULL OR e.cohort_id = ?)';
+      studentParams.push(assignment[0].cohort_id);
+    }
+    const students = await db.query(studentQuery, studentParams);
 
     for (const student of students) {
       await db.query(`
@@ -566,9 +577,11 @@ class Instructor {
   static async getAssignments(instructorId, filters = {}) {
     let query = `
       SELECT a.*, c.title as course_title, c.course_code,
+             co.name as cohort_name,
              COUNT(DISTINCT s.id) as submission_count
       FROM assignments a
       JOIN courses c ON a.course_id = c.id
+      LEFT JOIN cohorts co ON a.cohort_id = co.id
       LEFT JOIN submissions s ON a.id = s.assignment_id
       WHERE c.teacher_id = ?
     `;
@@ -594,7 +607,7 @@ class Instructor {
   static async updateAssignment(assignmentId, assignmentData) {
     const allowedFields = [
       'title', 'description', 'instructions', 'due_date', 'max_points',
-      'allowed_extensions', 'max_file_size', 'submission_type', 'status'
+      'allowed_extensions', 'max_file_size', 'submission_type', 'status', 'cohort_id'
     ];
     const fields = [];
     const values = [];

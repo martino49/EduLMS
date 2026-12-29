@@ -1,0 +1,104 @@
+<%
+  const r = record || {};
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function fixed1(n) {
+    return n != null && !isNaN(Number(n)) ? Number(n).toFixed(1) + '%' : '—';
+  }
+%>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Academic Record</h4>
+        <p class="text-muted mb-0">Admission details and enrollment history</p>
+    </div>
+    <a href="/student/profile" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Back to Profile
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body p-4">
+                <h6 class="fw-bold mb-3"><i class="fas fa-id-card me-2"></i>Student Information</h6>
+                <ul class="list-unstyled mb-0 small">
+                    <li class="mb-2"><span class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">Full Name</span> <%= r.name || '—' %></li>
+                    <% if (r.student_id) { %>
+                        <li class="mb-2"><span class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">Student Number</span> <%= r.student_id %></li>
+                    <% } %>
+                    <% if (r.department) { %>
+                        <li class="mb-2"><span class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">Department</span> <%= r.department %></li>
+                    <% } %>
+                    <% if (r.admission_date) { %>
+                        <li class="mb-2"><span class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">Admitted</span> <%= fmtDate(r.admission_date) %></li>
+                    <% } %>
+                    <% if (r.email) { %>
+                        <li class="mb-2"><span class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">Email</span> <%= r.email %></li>
+                    <% } %>
+                    <% if (r.phone) { %>
+                        <li class="mb-0"><span class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">Phone</span> <%= r.phone %></li>
+                    <% } %>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="fas fa-book me-2"></i>Enrollment History</h6>
+                <span class="badge bg-secondary"><%= (enrollments || []).length %></span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Course</th>
+                                <th>Enrolled</th>
+                                <th>Status</th>
+                                <th class="text-end pe-4">Course Average</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if ((enrollments || []).length > 0) { %>
+                                <% enrollments.forEach(e => { %>
+                                    <tr>
+                                        <td class="ps-4">
+                                            <div class="fw-bold"><%= e.course_name %></div>
+                                            <div class="text-muted small"><%= e.course_code %></div>
+                                        </td>
+                                        <td class="small"><%= fmtDate(e.enrolled_at) %></td>
+                                        <td>
+                                            <span class="badge bg-<%= e.status === 'active' ? 'success' : e.status === 'completed' ? 'primary' : e.status === 'dropped' ? 'danger' : 'secondary' %>">
+                                                <%= e.status %>
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-4 fw-bold" style="color:#083358"><%= fixed1(e.avg_percent) %></td>
+                                    </tr>
+                                <% }); %>
+                            <% } else { %>
+                                <tr>
+                                    <td colspan="4" class="text-center py-5">
+                                        <i class="fas fa-book fa-3x mb-3 d-block"></i>
+                                        <h5 class="text-muted">No enrollments yet</h5>
+                                        <p class="text-muted mb-3">Courses you enroll in will be listed here.</p>
+                                        <a href="/student/courses/enroll" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i>Browse Courses</a>
+                                    </td>
+                                </tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-white">
+                <a href="/student/grades/transcript" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-graduation-cap me-1"></i>View Full Transcript
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

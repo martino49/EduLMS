@@ -1,0 +1,158 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+%>
+
+<div class="row">
+  <div class="col-12 mb-4">
+    <div class="alert alert-info d-flex align-items-start mb-0" role="alert">
+      <i class="fas fa-info-circle fa-lg me-3 mt-1"></i>
+      <div>
+        <strong>Pending payment queue.</strong>
+        M-Pesa STK pushes appear here until a finance officer verifies them. Use the row actions to
+        verify individual payments, or select multiple rows and apply a status in bulk.
+      </div>
+    </div>
+  </div>
+</div>
+
+<form method="POST" action="/finance/payments/bulk-verify" id="bulkForm">
+  <div class="card fin-card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h5 class="mb-0 fin-heading">
+        <i class="fas fa-clock me-2"></i>Pending Payments
+        <span class="badge bg-warning text-dark ms-2"><%= pagination ? pagination.total : 0 %> pending</span>
+      </h5>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <select class="form-select form-select-sm" id="bulkStatus" name="status" style="width: auto;">
+          <option value="completed">Mark Completed</option>
+          <option value="failed">Mark Failed</option>
+          <option value="cancelled">Cancel</option>
+        </select>
+        <input type="text" class="form-control form-control-sm" name="notes" placeholder="Notes (optional)"
+          style="width: 200px;">
+        <button type="submit" class="btn btn-brand btn-sm"
+          onclick="return confirm('Apply this status to all selected payments?')">
+          <i class="fas fa-check-double me-1"></i>Apply to Selected
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 36px;">
+                <input type="checkbox" class="form-check-input" aria-label="Select all"
+                  onclick="document.querySelectorAll('.row-cb').forEach(cb => cb.checked = this.checked)">
+              </th>
+              <th>#</th>
+              <th>Student</th>
+              <th>Fee</th>
+              <th class="text-end">Amount</th>
+              <th>Method / Reference</th>
+              <th>Waiting</th>
+              <th>Submitted</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (payments && payments.length > 0) { %>
+              <% payments.forEach((payment, index) => { %>
+                <tr>
+                  <td>
+                    <input type="checkbox" class="form-check-input row-cb" name="payment_ids[]"
+                      value="<%= payment.id %>" aria-label="Select payment <%= payment.id %>">
+                  </td>
+                  <td><%= (((pagination && pagination.current) || 1) - 1) * 20 + index + 1 %></td>
+                  <td>
+                    <div class="fw-bold"><%= payment.student_name %></div>
+                    <div class="text-muted small"><%= payment.student_id %></div>
+                    <% if (payment.student_email) { %>
+                      <div class="text-muted small"><i class="fas fa-envelope me-1"></i><%= payment.student_email %></div>
+                    <% } %>
+                  </td>
+                  <td>
+                    <div><%= payment.fee_name || '—' %></div>
+                    <% if (payment.fee_type) { %><span class="badge fee-type-badge"><%= payment.fee_type %></span><% } %>
+                  </td>
+                  <td class="text-end amount-cell"><%= kes(payment.amount) %></td>
+                  <td class="small">
+                    <% const method = payment.payment_method || ''; %>
+                    <div class="fw-bold text-uppercase">
+                      <i class="fas fa-<%= method === 'mpesa' ? 'mobile-alt' : method === 'card' ? 'credit-card' : 'university' %> me-1"></i>
+                      <%= method %>
+                    </div>
+                    <% const ref = payment.mpesa_receipt || payment.transaction_reference; %>
+                    <% if (ref) { %>
+                      <div class="text-muted">Ref: <code><%= ref %></code></div>
+                    <% } else { %>
+                      <div class="text-muted"><em>No receipt yet</em></div>
+                    <% } %>
+                    <% if (payment.payer_phone) { %>
+                      <div class="text-muted"><i class="fas fa-phone me-1"></i><%= payment.payer_phone %></div>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (payment.hours_pending != null) { %>
+                      <span class="badge bg-<%= payment.hours_pending >= 24 ? 'danger' : 'secondary' %>"><%= payment.hours_pending %>h</span>
+                    <% } else { %>—<% } %>
+                  </td>
+                  <td class="small"><%= fmtDateTime(payment.created_at) %></td>
+                  <td>
+                    <div class="d-flex gap-1">
+                      <button type="submit" class="btn btn-sm btn-outline-success" name="payment_ids[]"
+                        value="<%= payment.id %>"
+                        onclick="if (!confirm('Mark payment #<%= payment.id %> as completed?')) return false;
+                                 document.querySelectorAll('.row-cb:checked').forEach(cb => cb.checked = false);
+                                 document.getElementById('bulkStatus').value = 'completed';">
+                        <i class="fas fa-check me-1"></i>Verify
+                      </button>
+                      <button type="submit" class="btn btn-sm btn-outline-danger" name="payment_ids[]"
+                        value="<%= payment.id %>"
+                        onclick="if (!confirm('Mark payment #<%= payment.id %> as failed?')) return false;
+                                 document.querySelectorAll('.row-cb:checked').forEach(cb => cb.checked = false);
+                                 document.getElementById('bulkStatus').value = 'failed';">
+                        <i class="fas fa-times me-1"></i>Fail
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              <% }); %>
+            <% } else { %>
+              <tr>
+                <td colspan="9" class="text-center py-5">
+                  <i class="fas fa-check-circle fa-3x mb-3 d-block"></i>
+                  <h5 class="text-muted">No pending payments</h5>
+                  <p class="text-muted mb-0">The queue is clear — nothing waiting for verification.</p>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</form>
+
+<% if (pagination && pagination.pages > 1) { %>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="text-muted small">
+      Page <%= pagination.current %> of <%= pagination.pages %> · <%= pagination.total %> pending payments
+    </div>
+    <%- include('../../partials/pagination', {
+      currentPage: pagination.current,
+      totalPages: pagination.pages,
+      buildPageUrl: function(page) {
+        return '/finance/payments/pending?page=' + page;
+      }
+    }) %>
+  </div>
+<% } %>

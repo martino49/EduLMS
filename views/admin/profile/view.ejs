@@ -64,7 +64,24 @@
             <div class="col-md-8">
                 <div class="content-card">
                     <h3>Recent Activity</h3>
-                    <p class="text-muted text-center py-5">Activity logs feature coming soon.</p>
+                    <% const acts = (typeof recentActivity !== 'undefined' && recentActivity) ? recentActivity : []; %>
+                    <% if (acts.length === 0) { %>
+                        <p class="text-muted text-center py-5">No recorded activity yet.</p>
+                    <% } else { %>
+                        <div class="list-group list-group-flush">
+                            <% acts.forEach(function (a) { %>
+                                <div class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <div class="fw-semibold small text-capitalize"><%= String(a.action || '').replace(/_/g, ' ') %></div>
+                                        <div class="text-muted small">
+                                            <%= a.table_name || '' %><%= a.record_id ? ' #' + a.record_id : '' %>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted flex-shrink-0"><%= new Date(a.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></small>
+                                </div>
+                            <% }); %>
+                        </div>
+                    <% } %>
                 </div>
             </div>
         </div>
@@ -87,7 +104,7 @@
 
     .profile-cover {
         height: 150px;
-        background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+        background: #004289;
     }
 
     .profile-info-card {
@@ -194,7 +211,7 @@
     }
 
     .status-active {
-        color: #10b981;
+        color: #35A321;
     }
 
     .status-inactive {

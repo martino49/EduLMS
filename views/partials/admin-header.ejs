@@ -5,41 +5,43 @@
             <button class="sidebar-toggle" id="sidebarToggle">
                 <i class="fas fa-bars"></i>
             </button>
-            <h1 class="page-title">
-                <%= typeof pageTitle !=='undefined' ? pageTitle : 'Admin Dashboard' %>
-            </h1>
         </div>
 
         <div class="header-right">
             <div class="user-menu">
-                <% if (typeof currentUser !=='undefined' ) { %>
-                    <div class="user-info">
-                        <span class="user-name">Welcome, <%= currentUser.name || 'Admin' %></span>
-                        <span class="user-role">Admin</span>
-                    </div>
+                <% const unreadCount = typeof unreadNotifications !== 'undefined' ? Number(unreadNotifications) || 0 : 0; %>
+                <a href="/notifications/" class="hb-bell" title="Notifications" aria-label="Notifications">
+                    <i class="fas fa-bell"></i>
+                    <% if (unreadCount > 0) { %>
+                    <span class="hb-badge"><%= unreadCount > 99 ? '99+' : unreadCount %></span>
                     <% } %>
-                        <div class="user-actions">
-                            <a href="/admin/profile" class="btn-profile">
-                                <i class="fas fa-user"></i>
-                            </a>
-                            <div class="dropdown">
-                                <button class="btn-dropdown">
-                                    <i class="fas fa-cog"></i>
-                                </button>
-                                <div class="dropdown-menu">
-                                    <a href="/admin/profile" class="dropdown-item">
-                                        <i class="fas fa-user-cog"></i> Profile Settings
-                                    </a>
-                                    <a href="/admin/notifications" class="dropdown-item">
-                                        <i class="fas fa-bell"></i> Notifications
-                                    </a>
-                                    <div class="dropdown-divider"></div>
-                                    <a href="/auth/logout" class="dropdown-item text-danger">
-                                        <i class="fas fa-sign-out-alt"></i> Logout
-                                    </a>
-                                </div>
-                            </div>
+                </a>
+                <div class="dropdown">
+                    <button class="hb-avatar" type="button" aria-label="Account menu"
+                data-bs-toggle="dropdown" aria-expanded="false">
+                        <% if (typeof currentUser !== 'undefined' && currentUser && currentUser.profile_image) { %>
+                        <img src="<%= currentUser.profile_image %>" alt="<%= currentUser.name || 'Admin' %>">
+                        <% } else { %>
+                        <span class="hb-initials"><%= (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : 'AD' %></span>
+                        <% } %>
+                    </button>
+                    <div class="dropdown-menu">
+                        <div class="hb-dropdown-head">
+                            <span class="hb-dropdown-name"><%= (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : 'Administrator' %></span>
+                            <span class="hb-dropdown-role">Administrator</span>
                         </div>
+                        <a href="/admin/profile" class="dropdown-item">
+                            <i class="fas fa-user-cog"></i> Profile Settings
+                        </a>
+                        <a href="/admin/system/settings" class="dropdown-item">
+                            <i class="fas fa-gear"></i> System Settings
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <a href="/auth/logout" class="dropdown-item text-danger">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -140,6 +142,87 @@
         background-color: #f5f5f5;
     }
 
+    .hb-bell {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        color: #333;
+        transition: background-color 0.3s, color 0.3s;
+    }
+
+    .hb-bell:hover {
+        background-color: #f5f5f5;
+        color: #004289;
+    }
+
+    .hb-badge {
+        position: absolute;
+        top: 2px;
+        right: 0;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: #dc3545;
+        color: #fff;
+        font-size: 0.65rem;
+        font-weight: 700;
+        line-height: 17px;
+        text-align: center;
+    }
+
+    .hb-avatar {
+        background: none;
+        border: none;
+        padding: 2px;
+        border-radius: 50%;
+        cursor: pointer;
+        margin-left: 0.5rem;
+    }
+
+    .hb-avatar img {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    .hb-initials {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #eef2f7;
+        color: #475569;
+        font-size: 0.8rem;
+        font-weight: 700;
+    }
+
+    .hb-dropdown-head {
+        padding: 0.6rem 1rem 0.5rem;
+        border-bottom: 1px solid #e0e0e0;
+        margin-bottom: 0.25rem;
+    }
+
+    .hb-dropdown-name {
+        display: block;
+        font-weight: 600;
+        color: #333;
+        font-size: 0.9rem;
+    }
+
+    .hb-dropdown-role {
+        display: block;
+        font-size: 0.75rem;
+        color: #666;
+    }
+
     .dropdown {
         position: relative;
     }
@@ -190,6 +273,16 @@
     .text-danger:hover {
         color: #c82333 !important;
     }
+
+    .dropdown.open .dropdown-menu {
+        display: block;
+    }
+
+    @media (max-width: 991.98px) {
+        .sidebar-toggle {
+            display: none;
+        }
+    }
 </style>
 
 <script>
@@ -201,6 +294,21 @@
             sidebarToggle.addEventListener('click', function () {
                 sidebar.classList.toggle('collapsed');
                 document.body.classList.toggle('sidebar-collapsed');
+            });
+        }
+
+        const avatar = document.querySelector('.hb-avatar');
+        const dropdown = avatar ? avatar.closest('.dropdown') : null;
+        if (dropdown) {
+            avatar.addEventListener('click', function (e) {
+                e.stopPropagation();
+                dropdown.classList.toggle('open');
+            });
+            document.addEventListener('click', function () {
+                dropdown.classList.remove('open');
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') dropdown.classList.remove('open');
             });
         }
     });

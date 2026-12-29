@@ -1,0 +1,107 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '—';
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  function statusBadge(s) {
+    return s === 'completed' ? 'success' : s === 'pending' ? 'warning text-dark' : s === 'failed' ? 'danger' : 'secondary';
+  }
+  const list = recent || [];
+  const pending = Number((counts || {}).pending_count || 0);
+  const completed = Number((counts || {}).completed_count || 0);
+%>
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body text-center py-5">
+                <% if (pending > 0) { %>
+                    <i class="fas fa-hourglass-half fa-3x mb-3 d-block"></i>
+                    <h4 class="fw-bold mb-2">You have <%= pending %> payment<%= pending === 1 ? '' : 's' %> awaiting confirmation</h4>
+                    <p class="text-muted mb-4" style="max-width: 560px; margin-left: auto; margin-right: auto;">
+                        M-Pesa confirmations arrive automatically: once you enter your PIN, Safaricom notifies EduLMS
+                        and your payment is verified — usually within minutes. No action is needed from you.
+                    </p>
+                <% } else { %>
+                    <i class="fas fa-check-circle fa-3x mb-3 d-block"></i>
+                    <h4 class="fw-bold mb-2">You are all caught up</h4>
+                    <p class="text-muted mb-4" style="max-width: 520px; margin-left: auto; margin-right: auto;">
+                        No payments are awaiting confirmation right now.
+                        New STK Push payments will show up here until they are verified.
+                    </p>
+                <% } %>
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <a href="/student/payments/make" class="btn btn-primary">
+                        <i class="fas fa-mobile-alt me-2"></i>Make a Payment
+                    </a>
+                    <a href="/student/payments" class="btn btn-outline-secondary">
+                        <i class="fas fa-receipt me-1"></i>Payment History
+                    </a>
+                    <a href="/student/payments/fee-statement" class="btn btn-outline-secondary">
+                        <i class="fas fa-file-invoice-dollar me-1"></i>Fee Statement
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-6">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body text-center py-4">
+                        <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Awaiting Verification</div>
+                        <div class="fs-3 fw-bold mt-1" style="color:#0177B4"><%= pending %></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body text-center py-4">
+                        <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Completed</div>
+                        <div class="fs-3 fw-bold mt-1" style="color:#35A321"><%= completed %></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <% if (list.length > 0) { %>
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0"><i class="fas fa-history me-2"></i>Recent Payments</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Date</th>
+                                    <th>Description</th>
+                                    <th class="text-end">Amount</th>
+                                    <th>Status</th>
+                                    <th class="pe-4">Receipt</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% list.forEach(p => { %>
+                                    <tr>
+                                        <td class="ps-4 small"><%= fmtDateTime(p.created_at) %></td>
+                                        <td class="small"><%= p.description || 'Fee payment' %></td>
+                                        <td class="text-end fw-bold" style="color:#083358"><%= kes(p.amount) %></td>
+                                        <td><span class="badge bg-<%= statusBadge(p.status) %>"><%= p.status %></span></td>
+                                        <td class="pe-4 small">
+                                            <% if (p.mpesa_receipt) { %><code><%= p.mpesa_receipt %></code><% } else { %><span class="text-muted">—</span><% } %>
+                                        </td>
+                                    </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        <% } %>
+    </div>
+</div>

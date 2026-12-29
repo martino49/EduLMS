@@ -1,0 +1,129 @@
+<%
+  const p = payment || {};
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '—';
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) +
+      ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  const statusMeta = p.status === 'completed'
+    ? { label: 'PAID', color: '#35A321', icon: 'fa-check-circle' }
+    : p.status === 'pending'
+      ? { label: 'PENDING', color: '#b45309', icon: 'fa-clock' }
+      : p.status === 'failed'
+        ? { label: 'FAILED', color: '#dc3545', icon: 'fa-times-circle' }
+        : { label: (p.status || '—').toUpperCase(), color: '#64748b', icon: 'fa-ban' };
+%>
+<style>
+    @media print {
+        .portal-sidebar,
+        .header,
+        .sb-mobile-toggle,
+        .no-print {
+            display: none !important;
+        }
+
+        .student-main {
+            margin-left: 0 !important;
+        }
+
+        .invoice-card {
+            box-shadow: none !important;
+            border: 1px solid #e4ebf3 !important;
+        }
+    }
+</style>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 no-print">
+            <a href="/student/payments" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i>Payment History
+            </a>
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+                <i class="fas fa-print me-1"></i>Print / Save PDF
+            </button>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 invoice-card">
+            <div class="card-body p-4 p-md-5">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+                    <div>
+                        <img src="/img/logo.png" alt="EduLMS" style="height: 40px;" class="mb-2">
+                        <div class="text-muted small">EduLMS — Nairobi, Kenya</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold fs-4" style="color:#004289; letter-spacing: 2px;">INVOICE</div>
+                        <div class="text-muted small">Invoice #INV-<%= String(p.id).padStart(5, '0') %></div>
+                        <div class="text-muted small">Issued: <%= fmtDateTime(p.created_at) %></div>
+                    </div>
+                </div>
+
+                <div class="row g-4 mb-4">
+                    <div class="col-md-6">
+                        <div class="text-muted small text-uppercase fw-bold mb-2" style="letter-spacing:1px;">Billed To</div>
+                        <div class="fw-bold"><%= p.student_name || 'Student' %></div>
+                        <div class="text-muted small"><%= p.student_id || '' %></div>
+                        <% if (p.student_email) { %><div class="text-muted small"><%= p.student_email %></div><% } %>
+                        <% if (p.phone || p.payer_phone) { %><div class="text-muted small"><%= p.phone || p.payer_phone %></div><% } %>
+                    </div>
+                    <div class="col-md-6 text-md-end">
+                        <div class="text-muted small text-uppercase fw-bold mb-2" style="letter-spacing:1px;">Payment Status</div>
+                        <div class="d-inline-flex align-items-center gap-2 border rounded-3 px-3 py-2"
+                            style="border-color: <%= statusMeta.color %> !important; color: <%= statusMeta.color %>;">
+                            <i class="fas <%= statusMeta.icon %>"></i>
+                            <span class="fw-bold"><%= statusMeta.label %></span>
+                        </div>
+                        <% if (p.verified_at) { %>
+                            <div class="text-muted small mt-2">Verified: <%= fmtDateTime(p.verified_at) %></div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <div class="table-responsive mb-4">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Description</th>
+                                <th>Method</th>
+                                <th>Reference</th>
+                                <th class="text-end pe-3">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="fw-bold"><%= p.fee_name || p.description || 'Fee payment' %></div>
+                                    <% if (p.fee_type) { %><div class="text-muted small"><%= p.fee_type %></div><% } %>
+                                </td>
+                                <td class="text-uppercase small"><%= p.payment_method || '—' %></td>
+                                <td class="small">
+                                    <% const ref = p.mpesa_receipt || p.transaction_reference; %>
+                                    <% if (ref) { %><code><%= ref %></code><% } else { %><span class="text-muted">—</span><% } %>
+                                </td>
+                                <td class="text-end pe-3 fw-bold fs-5" style="color:#083358"><%= kes(p.amount) %></td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-top">
+                                <td colspan="3" class="text-end fw-bold ps-3">TOTAL</td>
+                                <td class="text-end pe-3 fw-bold fs-5" style="color:#004289"><%= kes(p.amount) %></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="text-muted small border-top pt-3">
+                    <i class="fas fa-info-circle me-1"></i>
+                    This invoice was generated automatically by EduLMS. M-Pesa receipts are issued per transaction;
+                    keep this document for your records. Questions? Visit the
+                    <a href="/help">Help Center</a>.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,133 @@
+<%
+  const f = filters || {};
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+
+<div class="row">
+  <div class="col-12 mb-4">
+    <div class="card fin-card">
+      <div class="card-header">
+        <h5 class="card-title mb-0 fin-heading"><i class="fas fa-filter me-2"></i>Filter Statements</h5>
+      </div>
+      <div class="card-body">
+        <form method="GET" action="/finance/students/fee-statements" class="row g-3 align-items-end">
+          <div class="col-md-6">
+            <label for="search" class="form-label">Search</label>
+            <input type="text" class="form-control" id="search" name="search"
+              placeholder="Student name, ID, or email..." value="<%= f.search || '' %>">
+          </div>
+          <div class="col-md-3">
+            <div class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" value="1" id="outstanding_only" name="outstanding_only"
+                <%= f.outstanding_only ? 'checked' : '' %>>
+              <label class="form-check-label" for="outstanding_only">Outstanding balances only</label>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <button type="submit" class="btn btn-brand me-2"><i class="fas fa-search me-2"></i>Filter</button>
+            <a href="/finance/students/fee-statements" class="btn btn-outline-secondary">
+              <i class="fas fa-times me-2"></i>Clear
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card fin-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fin-heading">
+          <i class="fas fa-file-invoice me-2"></i>Student Fee Statements
+          <span class="badge bg-primary ms-2"><%= pagination ? pagination.total : 0 %> students</span>
+        </h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Student</th>
+                <th class="text-end">Total Due</th>
+                <th class="text-end">Paid</th>
+                <th class="text-end">Outstanding</th>
+                <th class="text-center">Fee Types</th>
+                <th class="text-center">Transactions</th>
+                <th>Last Payment</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (statements && statements.length > 0) { %>
+                <% statements.forEach((s, index) => { %>
+                  <tr>
+                    <td><%= (((pagination && pagination.current) || 1) - 1) * 20 + index + 1 %></td>
+                    <td>
+                      <div class="fw-bold"><%= s.student_name %></div>
+                      <div class="text-muted small"><%= s.student_code %></div>
+                      <% if (s.email) { %>
+                        <div class="text-muted small"><i class="fas fa-envelope me-1"></i><%= s.email %></div>
+                      <% } %>
+                    </td>
+                    <td class="text-end amount-cell"><%= kes(s.total_fees_due) %></td>
+                    <td class="text-end text-success fw-bold"><%= kes(s.total_paid) %></td>
+                    <td class="text-end">
+                      <% if (s.outstanding_balance > 0) { %>
+                        <span class="badge bg-danger"><%= kes(s.outstanding_balance) %></span>
+                      <% } else { %>
+                        <span class="badge bg-success">Clear</span>
+                      <% } %>
+                    </td>
+                    <td class="text-center small"><%= s.total_fee_types || 0 %></td>
+                    <td class="text-center small"><%= s.total_transactions || 0 %></td>
+                    <td class="small"><%= fmtDate(s.last_payment_date) %></td>
+                    <td>
+                      <a href="/finance/students/payment-history/<%= s.student_id %>"
+                        class="btn btn-sm btn-brand-outline" title="Payment history">
+                        <i class="fas fa-history me-1"></i>History
+                      </a>
+                    </td>
+                  </tr>
+                <% }); %>
+              <% } else { %>
+                <tr>
+                  <td colspan="9" class="text-center py-5">
+                    <i class="fas fa-file-invoice fa-3x mb-3 d-block"></i>
+                    <h5 class="text-muted">No fee statements found</h5>
+                    <p class="text-muted mb-0">Try adjusting your filters.</p>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+        <% if (pagination && pagination.pages > 1) { %>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+            <div class="text-muted small">
+              Page <%= pagination.current %> of <%= pagination.pages %> · <%= pagination.total %> students
+            </div>
+            <%- include('../../partials/pagination', {
+              currentPage: pagination.current,
+              totalPages: pagination.pages,
+              buildPageUrl: function(page) {
+                const params = new URLSearchParams();
+                if (f.search) params.set('search', f.search);
+                if (f.outstanding_only) params.set('outstanding_only', '1');
+                params.set('page', page);
+                return '/finance/students/fee-statements?' + params.toString();
+              }
+            }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

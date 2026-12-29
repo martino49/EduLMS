@@ -1,4 +1,4 @@
-const { pool: db } = require('../../config/database');
+const db = require('../../config/database');
 
 class FinanceOfficer {
   // Get financial dashboard overview

@@ -60,7 +60,7 @@ class FileService {
   initializeDirectories() {
     // Skip directory creation on Vercel to prevent ENOENT/EROFS errors
     if (process.env.VERCEL) {
-      console.log('ℹ️ Running on Vercel: Skipping local directory creation.');
+      console.log('ℹRunning on Vercel: Skipping local directory creation.');
       return;
     }
 
@@ -81,7 +81,7 @@ class FileService {
           fsSync.mkdirSync(dir, { recursive: true });
         }
       } catch (error) {
-        console.warn(`⚠️ Failed to create directory ${dir}: ${error.message}`);
+        console.warn(`Failed to create directory ${dir}: ${error.message}`);
       }
     });
   }
@@ -212,7 +212,7 @@ class FileService {
       };
 
     } catch (error) {
-      console.error('❌ File upload failed:', error);
+      console.error('File upload failed:', error);
       return {
         success: false,
         error: error.message
@@ -286,7 +286,7 @@ class FileService {
         message: 'File deleted successfully'
       };
     } catch (error) {
-      console.error('❌ File deletion failed:', error);
+      console.error('File deletion failed:', error);
       return {
         success: false,
         error: error.message
@@ -426,7 +426,7 @@ class FileService {
         url: this.getFileUrl(thumbnailPath)
       };
     } catch (error) {
-      console.error('❌ Thumbnail generation failed:', error);
+      console.error('Thumbnail generation failed:', error);
       return {
         success: false,
         error: error.message
@@ -485,13 +485,13 @@ class FileService {
         }
       }
 
-      console.log(`🧹 Cleaned up ${deletedCount} temporary files`);
+      console.log(`Cleaned up ${deletedCount} temporary files`);
       return {
         success: true,
         deletedCount
       };
     } catch (error) {
-      console.error('❌ Temp file cleanup failed:', error);
+      console.error('Temp file cleanup failed:', error);
       return {
         success: false,
         error: error.message
@@ -661,7 +661,7 @@ class FileService {
         ]
       );
     } catch (error) {
-      console.error('❌ Error logging file upload:', error);
+      console.error('Error logging file upload:', error);
     }
   }
 
@@ -674,7 +674,7 @@ class FileService {
         [filePath]
       );
     } catch (error) {
-      console.error('❌ Error logging file deletion:', error);
+      console.error('Error logging file deletion:', error);
     }
   }
 

@@ -357,27 +357,27 @@
             <%= course.course_code.substring(0, 2) %>
         </div>
         <div class="course-code"><%= course.course_code %></div>
-        <div class="course-status" style="background: <%= course.is_active ? 'var(--success)' : 'var(--secondary)' %>;">
-            <%= course.is_active ? 'Active' : 'Inactive' %>
+        <div class="course-status" style="background: <%= course.status === 'active' ? 'var(--success)' : 'var(--secondary)' %>;">
+            <%= course.status === 'active' ? 'Active' : (course.status || 'Unknown') %>
         </div>
-        <h3 class="course-name" style="margin: 1rem 0; color: var(--dark);"><%= course.course_name %></h3>
+        <h3 class="course-name" style="margin: 1rem 0; color: var(--dark);"><%= course.title %></h3>
         
         <div class="course-stats">
             <div class="stat-item">
                 <span class="stat-label">Enrolled Students</span>
-                <span class="stat-value">42/50</span>
+                <span class="stat-value"><%= (typeof enrollments !== 'undefined' && enrollments) ? enrollments.length : 0 %>/<%= course.max_students || '—' %></span>
             </div>
             <div class="stat-item">
                 <span class="stat-label">Completion Rate</span>
-                <span class="stat-value">85%</span>
+                <span class="stat-value"><%= (typeof enrollments !== 'undefined' && enrollments && enrollments.length) ? Math.round(enrollments.filter(e => e.status === 'completed').length / enrollments.length * 100) : 0 %>%</span>
             </div>
             <div class="stat-item">
-                <span class="stat-label">Average Grade</span>
-                <span class="stat-value">B+</span>
+                <span class="stat-label">Assignments</span>
+                <span class="stat-value"><%= (typeof assignments !== 'undefined' && assignments) ? assignments.length : 0 %></span>
             </div>
             <div class="stat-item">
                 <span class="stat-label">Course Fee</span>
-                <span class="stat-value">KES <%= (course.course_fee || 0).toLocaleString() %></span>
+                <span class="stat-value">KES <%= Number(course.fee_amount || 0).toLocaleString() %></span>
             </div>
         </div>
     </div>
@@ -392,7 +392,7 @@
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">Course Name</span>
-                    <span class="detail-value"><%= course.course_name %></span>
+                    <span class="detail-value"><%= course.title %></span>
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">Department</span>
@@ -410,7 +410,7 @@
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">Course Fee</span>
-                    <span class="detail-value">KES <%= (course.course_fee || 0).toLocaleString() %></span>
+                    <span class="detail-value">KES <%= Number(course.fee_amount || 0).toLocaleString() %></span>
                 </div>
             </div>
         </div>
@@ -477,77 +477,62 @@
 
 <div class="course-tabs">
     <div class="tab-nav">
-        <button class="tab-link active" data-tab="students">Enrolled Students (42)</button>
-        <button class="tab-link" data-tab="assignments">Assignments (8)</button>
-        <button class="tab-link" data-tab="grades">Grade Distribution</button>
-        <button class="tab-link" data-tab="analytics">Course Analytics</button>
+        <button class="tab-link active" data-tab="students">Enrolled Students (<%= (typeof enrollments !== 'undefined' && enrollments) ? enrollments.length : 0 %>)</button>
+        <button class="tab-link" data-tab="assignments">Assignments (<%= (typeof assignments !== 'undefined' && assignments) ? assignments.length : 0 %>)</button>
     </div>
 
     <div class="tab-content active" id="students-tab">
         <div class="students-list">
-            <!-- Sample student data - would come from backend -->
+            <% if (typeof enrollments !== 'undefined' && enrollments && enrollments.length > 0) { %>
+                <% enrollments.forEach(function (e) { %>
             <div class="student-item">
                 <div class="student-info">
-                    <div class="student-avatar">JD</div>
+                    <div class="student-avatar"><%= String(e.student_name || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() %></div>
                     <div class="student-details">
-                        <h6>John Doe</h6>
-                        <small>STU2024001 • Computer Science</small>
+                        <h6><%= e.student_name || 'Unknown' %></h6>
+                        <small><%= e.student_id || '' %><%= e.status ? ' • ' + e.status : '' %><%= e.grade ? ' • Grade: ' + e.grade : '' %></small>
                     </div>
                 </div>
-                <div class="enrollment-date">Enrolled: Jan 15, 2024</div>
+                <div class="enrollment-date">Enrolled: <%= (e.enrolled_at || e.enrollment_date) ? new Date(e.enrolled_at || e.enrollment_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A' %></div>
             </div>
-            
-            <div class="student-item">
-                <div class="student-info">
-                    <div class="student-avatar">JS</div>
-                    <div class="student-details">
-                        <h6>Jane Smith</h6>
-                        <small>STU2024002 • Mathematics</small>
-                    </div>
-                </div>
-                <div class="enrollment-date">Enrolled: Jan 16, 2024</div>
+                <% }); %>
+            <% } else { %>
+            <div class="empty-state">
+                <i class="fas fa-users"></i>
+                <h4>No students enrolled</h4>
+                <p>Students who enroll in this course will appear here.</p>
             </div>
-            
-            <div class="student-item">
-                <div class="student-info">
-                    <div class="student-avatar">MJ</div>
-                    <div class="student-details">
-                        <h6>Mike Johnson</h6>
-                        <small>STU2024003 • Physics</small>
-                    </div>
-                </div>
-                <div class="enrollment-date">Enrolled: Jan 18, 2024</div>
-            </div>
+            <% } %>
         </div>
     </div>
 
     <div class="tab-content" id="assignments-tab">
+        <% if (typeof assignments !== 'undefined' && assignments && assignments.length > 0) { %>
+        <div class="students-list">
+            <% assignments.forEach(function (a) { %>
+            <div class="student-item">
+                <div class="student-info">
+                    <div class="student-avatar"><i class="fas fa-tasks"></i></div>
+                    <div class="student-details">
+                        <h6><%= a.title %></h6>
+                        <small class="text-capitalize"><%= a.status || 'draft' %> • Due: <%= a.due_date ? new Date(a.due_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No due date' %> • <%= a.submission_count || 0 %> submissions</small>
+                    </div>
+                </div>
+            </div>
+            <% }); %>
+        </div>
+        <% } else { %>
         <div class="empty-state">
             <i class="fas fa-tasks"></i>
-            <h4>Assignment Management</h4>
-            <p>View and manage course assignments, submissions, and grading.</p>
-            <a href="/admin/academic/assignments?course=<%= course.id %>" class="btn btn-primary mt-2">
+            <h4>No assignments yet</h4>
+            <p>Create assignments for this course to track submissions.</p>
+        </div>
+        <% } %>
+        <div class="text-center mt-3">
+            <a href="/admin/assignments" class="btn btn-primary">
                 <i class="fas fa-external-link-alt me-1"></i>
                 Manage Assignments
             </a>
-        </div>
-    </div>
-
-    <div class="tab-content" id="grades-tab">
-        <div class="empty-state">
-            <i class="fas fa-chart-bar"></i>
-            <h4>Grade Distribution</h4>
-            <p>View student performance analytics and grade distribution charts.</p>
-            <small class="text-muted">Grade analytics coming soon</small>
-        </div>
-    </div>
-
-    <div class="tab-content" id="analytics-tab">
-        <div class="empty-state">
-            <i class="fas fa-chart-line"></i>
-            <h4>Course Analytics</h4>
-            <p>Detailed analytics on student engagement, completion rates, and performance trends.</p>
-            <small class="text-muted">Advanced analytics coming soon</small>
         </div>
     </div>
 </div>

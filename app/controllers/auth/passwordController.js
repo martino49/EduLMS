@@ -53,7 +53,7 @@ const passwordController = {
       );
 
       const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}`;
-      console.log(`📧 Password reset link for ${email}: ${resetUrl}`);
+      console.log(`Password reset link for ${email}: ${resetUrl}`);
 
       try {
         await emailService.sendPasswordResetEmail(user, resetUrl);

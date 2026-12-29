@@ -53,10 +53,10 @@ function findMissingViews() {
 
     console.log('\n--- Missing EJS Views Audit ---');
     if (missingViews.length === 0) {
-        console.log('✅ No missing views found!');
+        console.log('No missing views found!');
     } else {
         const uniqueMissing = [...new Set(missingViews.map(m => m.view))];
-        console.log(`❌ Found ${uniqueMissing.length} unique missing views:\n`);
+        console.log(`Found ${uniqueMissing.length} unique missing views:\n`);
         uniqueMissing.sort().forEach(view => {
             const referencedIn = missingViews.filter(m => m.view === view).map(m => m.file);
             console.log(`- ${view}`);

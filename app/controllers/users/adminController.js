@@ -3,6 +3,35 @@ const { pool } = require('../../../config/database');
 const bcrypt = require('bcryptjs');
 const idGeneratorService = require('../../services/idGeneratorService');
 
+// Letter grade + grade points from a percentage (aligned with the grading model)
+const letterFor = (points, max) => {
+  const pct = max > 0 ? (points / max) * 100 : 0;
+  if (pct >= 90) return 'A';
+  if (pct >= 85) return 'A-';
+  if (pct >= 80) return 'B+';
+  if (pct >= 75) return 'B';
+  if (pct >= 70) return 'B-';
+  if (pct >= 65) return 'C+';
+  if (pct >= 60) return 'C';
+  if (pct >= 55) return 'D';
+  return 'F';
+};
+
+const gradePointsFor = (points, max) => {
+  const pct = max > 0 ? (points / max) * 100 : 0;
+  if (pct >= 90) return 4.0;
+  if (pct >= 85) return 3.7;
+  if (pct >= 80) return 3.3;
+  if (pct >= 75) return 3.0;
+  if (pct >= 70) return 2.7;
+  if (pct >= 65) return 2.3;
+  if (pct >= 60) return 2.0;
+  if (pct >= 55) return 1.7;
+  if (pct >= 50) return 1.3;
+  if (pct >= 45) return 1.0;
+  return 0.0;
+};
+
 // Simple utility functions
 const Generators = {
   generateStudentId: () => `STU${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`,
@@ -447,12 +476,15 @@ const AdminController = {
   // System Settings - ADDED MISSING METHOD
   async systemSettings(req, res) {
     try {
+      const [rows] = await pool.execute('SELECT setting_key, setting_value FROM system_settings');
+      const settings = {};
+      rows.forEach(r => { settings[r.setting_key] = r.setting_value; });
       res.render('admin/system/settings', {
         title: 'System Settings - EduLMS',
         layout: 'layouts/admin-layout',
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'system',
-        settings: {}
+        settings
       });
     } catch (error) {
       console.error('System settings error:', error);
@@ -461,14 +493,23 @@ const AdminController = {
     }
   },
 
-  // Update System Settings - ADDED MISSING METHOD
   async updateSystemSettings(req, res) {
     try {
-      const { system_name, email_from, max_file_size } = req.body;
-
-      // Here you would typically save to database
-      // For now, just show success message
-
+      const { system_name, support_email, timezone } = req.body;
+      const entries = [
+        ['system_name', String(system_name || '').trim().slice(0, 100), 'Platform display name'],
+        ['support_email', String(support_email || '').trim().slice(0, 255), 'Support contact email'],
+        ['timezone', String(timezone || '').trim().slice(0, 50), 'Default timezone']
+      ];
+      for (const [key, value, description] of entries) {
+        if (!value) continue;
+        const [existing] = await pool.execute('SELECT id FROM system_settings WHERE setting_key = ?', [key]);
+        if (existing.length) {
+          await pool.execute('UPDATE system_settings SET setting_value = ?, description = ? WHERE setting_key = ?', [value, description, key]);
+        } else {
+          await pool.execute('INSERT INTO system_settings (setting_key, setting_value, description) VALUES (?, ?, ?)', [key, value, description]);
+        }
+      }
       req.flash('success', 'System settings updated successfully');
       res.redirect('/admin/system/settings');
     } catch (error) {
@@ -486,6 +527,34 @@ const AdminController = {
       const [pending] = await pool.execute('SELECT SUM(amount) as total FROM payments WHERE status = "pending"');
       const [failed] = await pool.execute('SELECT SUM(amount) as total FROM payments WHERE status = "failed"');
       const [totalPayments] = await pool.execute('SELECT COUNT(*) as total FROM payments');
+      const [monthlyData] = await pool.execute(`
+        SELECT DATE_FORMAT(payment_date, '%Y-%m') as month,
+               SUM(amount) as total,
+               COUNT(*) as transaction_count
+        FROM payments
+        WHERE status = 'completed' AND payment_date IS NOT NULL
+          AND payment_date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
+        GROUP BY DATE_FORMAT(payment_date, '%Y-%m')
+        ORDER BY month
+      `);
+      const [recentPayments] = await pool.execute(`
+        SELECT p.id, p.amount, p.status, p.payment_method, p.created_at,
+               u.name as student_name, u.student_id, fs.name as fee_name
+        FROM payments p
+        LEFT JOIN users u ON p.student_id = u.id
+        LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
+        ORDER BY p.created_at DESC
+        LIMIT 5
+      `);
+      const [monthStats] = await pool.execute(`
+        SELECT
+          SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END) as month_revenue,
+          SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END) as month_pending,
+          SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as month_completed,
+          SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as month_failed
+        FROM payments
+        WHERE created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+      `);
 
       res.render('admin/finance/overview', {
         title: 'Finance Overview - EduLMS',
@@ -497,7 +566,10 @@ const AdminController = {
           pendingRevenue: pending[0]?.total || 0,
           failedRevenue: failed[0]?.total || 0,
           totalPayments: totalPayments[0]?.total || 0
-        }
+        },
+        monthlyData: monthlyData || [],
+        recentPayments: recentPayments || [],
+        monthStats: monthStats[0] || {}
       });
     } catch (error) {
       console.error('Finance overview error:', error);
@@ -510,18 +582,35 @@ const AdminController = {
   async listCourses(req, res) {
     try {
       const [courses] = await pool.execute(`
-        SELECT c.*, u.name as instructor_name 
+        SELECT c.*, u.name as instructor_name,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'active') as active_enrollments
         FROM courses c 
         LEFT JOIN users u ON c.teacher_id = u.id 
         ORDER BY c.created_at DESC
       `);
+
+      const [deptRows] = await pool.execute(
+        "SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> '' ORDER BY department"
+      );
+      const [enrollStats] = await pool.execute(`
+        SELECT COUNT(*) as total_enrollments,
+               COALESCE(SUM(status = 'completed'), 0) as completed
+        FROM enrollments
+      `);
+      const totalEnrollments = Number((enrollStats[0] && enrollStats[0].total_enrollments) || 0);
+      const completedEnrollments = Number((enrollStats[0] && enrollStats[0].completed) || 0);
 
       res.render('admin/courses/list', {
         title: 'Course Management - EduLMS',
         layout: 'layouts/admin-layout',
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'courses',
-        courses: courses
+        courses: courses,
+        departments: deptRows.map(r => r.department),
+        stats: {
+          totalEnrollments: totalEnrollments,
+          completionRate: totalEnrollments ? Math.round((completedEnrollments / totalEnrollments) * 100) : 0
+        }
       });
     } catch (error) {
       console.error('List courses error:', error);
@@ -558,13 +647,23 @@ const AdminController = {
         WHERE e.course_id = ?
       `, [courseId]);
 
+      const [assignments] = await pool.execute(`
+        SELECT a.*, COUNT(s.id) as submission_count
+        FROM assignments a
+        LEFT JOIN submissions s ON a.id = s.assignment_id
+        WHERE a.course_id = ?
+        GROUP BY a.id
+        ORDER BY a.due_date DESC
+      `, [courseId]);
+
       res.render('admin/courses/view', {
         title: 'Course Details - EduLMS',
         layout: 'layouts/admin-layout',
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'courses',
         course: course,
-        enrollments: enrollments || []
+        enrollments: enrollments || [],
+        assignments: assignments || []
       });
     } catch (error) {
       console.error('View course error:', error);
@@ -579,7 +678,14 @@ const AdminController = {
       const [instructors] = await pool.execute(`
         SELECT id, name, teacher_id 
         FROM users 
-        WHERE role_id = 2 AND teacher_id IS NOT NULL
+        WHERE role_id = 3 AND teacher_id IS NOT NULL
+      `);
+
+      const [statsRows] = await pool.execute(`
+        SELECT COUNT(*) as total_courses,
+               COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as active_courses,
+               (SELECT COALESCE(AVG(cnt), 0) FROM (SELECT COUNT(*) as cnt FROM enrollments GROUP BY course_id) t) as avg_enrollment
+        FROM courses
       `);
 
       res.render('admin/courses/create', {
@@ -588,6 +694,7 @@ const AdminController = {
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'courses',
         instructors: instructors || [],
+        courseStats: statsRows[0] || {},
         formData: {}
       });
     } catch (error) {
@@ -599,18 +706,37 @@ const AdminController = {
 
   async createCourse(req, res) {
     try {
-      const { course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date } = req.body;
+      const b = req.body;
+      const course_code = String(b.course_code || b.courseCode || '').trim();
+      const title = String(b.title || b.courseName || '').trim();
+      const teacher_id = b.teacher_id || b.instructor_id || null;
+      const description = b.description || null;
+      const credits = b.credits || null;
+      const department = b.department || null;
+      const semester = b.semester || null;
+      const academic_year = b.academic_year || null;
+      const max_students = b.max_students || b.maxStudents || null;
+      const fee_amount = b.fee_amount || b.courseFee || null;
+      const start_date = (b.start_date || b.startDate) || null;
+      const end_date = (b.end_date || b.endDate) || null;
+      const status = b.status || ((b.isActive === 'on' || b.is_active === 'on') ? 'active' : 'inactive');
 
-      // Validate required fields
       if (!course_code || !title || !teacher_id) {
         req.flash('error', 'Course code, title, and instructor are required');
         return res.redirect('/admin/courses/create');
       }
 
+      let courseImage = null;
+      if (req.file) {
+        const path = require('path');
+        const { UPLOAD_ROOT } = require('../../middleware/upload');
+        courseImage = 'uploads/' + path.relative(UPLOAD_ROOT, req.file.path).split(path.sep).join('/');
+      }
+
       await pool.execute(
-        `INSERT INTO courses (course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date, status) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
-        [course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date]
+        `INSERT INTO courses (course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date, status, course_image)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date, status, courseImage]
       );
 
       req.flash('success', 'Course created successfully');
@@ -646,8 +772,16 @@ const AdminController = {
       const [instructors] = await pool.execute(`
         SELECT id, name, teacher_id 
         FROM users 
-        WHERE role_id = 2 AND teacher_id IS NOT NULL
+        WHERE role_id = 3 AND teacher_id IS NOT NULL
       `);
+
+      const [statsRows] = await pool.execute(`
+        SELECT
+          (SELECT COUNT(*) FROM enrollments WHERE course_id = ?) as total_enrollments,
+          (SELECT COUNT(*) FROM enrollments WHERE course_id = ? AND status = 'active') as active_enrollments,
+          (SELECT COUNT(*) FROM enrollments WHERE course_id = ? AND status = 'completed') as completed_enrollments,
+          (SELECT COUNT(*) FROM assignments WHERE course_id = ?) as assignment_count
+      `, [courseId, courseId, courseId, courseId]);
 
       res.render('admin/courses/edit', {
         title: 'Edit Course - EduLMS',
@@ -655,7 +789,8 @@ const AdminController = {
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'courses',
         course: course,
-        instructors: instructors || []
+        instructors: instructors || [],
+        enrollmentStats: statsRows[0] || {}
       });
 
     } catch (error) {
@@ -668,21 +803,41 @@ const AdminController = {
   async updateCourse(req, res) {
     const courseId = req.params.id;
     try {
-      const { course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date, status } = req.body;
+      const b = req.body;
+      const course_code = String(b.course_code || b.courseCode || '').trim();
+      const title = String(b.title || b.courseName || '').trim();
+      const teacher_id = b.teacher_id || b.instructor_id || null;
+      const description = b.description || null;
+      const credits = b.credits || null;
+      const department = b.department || null;
+      const semester = b.semester || null;
+      const academic_year = b.academic_year || null;
+      const max_students = b.max_students || b.maxStudents || null;
+      const fee_amount = b.fee_amount || b.courseFee || null;
+      const start_date = (b.start_date || b.startDate) || null;
+      const end_date = (b.end_date || b.endDate) || null;
+      const status = b.status || ((b.isActive === 'on' || b.is_active === 'on') ? 'active' : 'inactive');
 
-      // Validate required fields
       if (!course_code || !title || !teacher_id) {
         req.flash('error', 'Course code, title, and instructor are required');
-        return res.redirect(`/admin/courses/edit/${courseId}`);
+        return res.redirect(`/admin/courses/${courseId}/edit`);
+      }
+
+      let courseImage = null;
+      if (req.file) {
+        const path = require('path');
+        const { UPLOAD_ROOT } = require('../../middleware/upload');
+        courseImage = 'uploads/' + path.relative(UPLOAD_ROOT, req.file.path).split(path.sep).join('/');
       }
 
       await pool.execute(
-        `UPDATE courses SET 
-          course_code = ?, title = ?, description = ?, credits = ?, teacher_id = ?, 
-          department = ?, semester = ?, academic_year = ?, max_students = ?, 
-          fee_amount = ?, start_date = ?, end_date = ?, status = ?
+        `UPDATE courses SET
+          course_code = ?, title = ?, description = ?, credits = ?, teacher_id = ?,
+          department = ?, semester = ?, academic_year = ?, max_students = ?,
+          fee_amount = ?, start_date = ?, end_date = ?, status = ?,
+          course_image = COALESCE(?, course_image)
          WHERE id = ?`,
-        [course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date, status, courseId]
+        [course_code, title, description, credits, teacher_id, department, semester, academic_year, max_students, fee_amount, start_date, end_date, status, courseImage, courseId]
       );
 
       req.flash('success', 'Course updated successfully');
@@ -725,6 +880,23 @@ const AdminController = {
     }
   },
 
+  async toggleCourseStatus(req, res) {
+    try {
+      const [rows] = await pool.execute('SELECT id, status FROM courses WHERE id = ?', [req.params.id]);
+      if (!rows.length) {
+        req.flash('error', 'Course not found');
+        return res.redirect('/admin/courses');
+      }
+      const next = rows[0].status === 'active' ? 'inactive' : 'active';
+      await pool.execute('UPDATE courses SET status = ? WHERE id = ?', [next, rows[0].id]);
+      req.flash('success', next === 'active' ? 'Course activated' : 'Course deactivated');
+    } catch (error) {
+      console.error('Toggle course status error:', error);
+      req.flash('error', 'Error updating course status');
+    }
+    res.redirect('/admin/courses');
+  },
+
   async manageCourse(req, res) {
     try {
       const courseId = req.params.id;
@@ -761,6 +933,11 @@ const AdminController = {
         ORDER BY a.due_date DESC
       `, [courseId]);
 
+      const [materialRows] = await pool.execute(
+        'SELECT COUNT(*) as n FROM course_materials WHERE course_id = ?',
+        [courseId]
+      );
+
       res.render('admin/courses/manage', {
         title: 'Manage Course - EduLMS',
         layout: 'layouts/admin-layout',
@@ -768,7 +945,8 @@ const AdminController = {
         currentPage: 'courses',
         course: course,
         enrollments: enrollments || [],
-        assignments: assignments || []
+        assignments: assignments || [],
+        materialCount: materialRows[0]?.n || 0
       });
     } catch (error) {
       console.error('Manage course error:', error);
@@ -782,10 +960,12 @@ const AdminController = {
   async listEnrollments(req, res) {
     try {
       const [enrollments] = await pool.execute(`
-        SELECT e.*, u.name as student_name, u.student_id, c.title as course_name, c.course_code
+        SELECT e.*, u.name as student_name, u.student_id, c.title as course_name, c.course_code,
+               co.name as cohort_name, co.intake_period
         FROM enrollments e
         JOIN users u ON e.student_id = u.id
         JOIN courses c ON e.course_id = c.id
+        LEFT JOIN cohorts co ON e.cohort_id = co.id
         ORDER BY e.enrolled_at DESC
       `);
 
@@ -932,6 +1112,68 @@ const AdminController = {
     }
   },
 
+  async createFeeStructure(req, res) {
+    try {
+      const { name, description, amount, fee_type, academic_year, semester, due_date } = req.body;
+      const parsedAmount = parseFloat(amount);
+      if (!name || !String(name).trim()) {
+        req.flash('error', 'Fee name is required');
+        return res.redirect('/admin/finance/fee-structure');
+      }
+      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+        req.flash('error', 'Amount must be a positive number');
+        return res.redirect('/admin/finance/fee-structure');
+      }
+      await pool.execute(
+        `INSERT INTO fee_structures (name, description, amount, fee_type, academic_year, semester, due_date, created_by, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [String(name).trim(), description || null, parsedAmount, fee_type || null,
+         academic_year || null, semester || null, due_date || null, req.user.id]
+      );
+      req.flash('success', 'Fee structure created');
+      res.redirect('/admin/finance/fee-structure');
+    } catch (error) {
+      console.error('Create fee structure error:', error);
+      req.flash('error', 'Error creating fee structure');
+      res.redirect('/admin/finance/fee-structure');
+    }
+  },
+
+  async updateFeeStructure(req, res) {
+    try {
+      const { name, description, amount, fee_type, academic_year, semester, due_date, is_active } = req.body;
+      const parsedAmount = parseFloat(amount);
+      if (!name || !String(name).trim() || isNaN(parsedAmount) || parsedAmount <= 0) {
+        req.flash('error', 'Name and a positive amount are required');
+        return res.redirect('/admin/finance/fee-structure');
+      }
+      await pool.execute(
+        `UPDATE fee_structures
+         SET name = ?, description = ?, amount = ?, fee_type = ?, academic_year = ?, semester = ?, due_date = ?, is_active = ?
+         WHERE id = ?`,
+        [String(name).trim(), description || null, parsedAmount, fee_type || null,
+         academic_year || null, semester || null, due_date || null, is_active ? 1 : 0, req.params.id]
+      );
+      req.flash('success', 'Fee structure updated');
+      res.redirect('/admin/finance/fee-structure');
+    } catch (error) {
+      console.error('Update fee structure error:', error);
+      req.flash('error', 'Error updating fee structure');
+      res.redirect('/admin/finance/fee-structure');
+    }
+  },
+
+  async deleteFeeStructure(req, res) {
+    try {
+      await pool.execute('DELETE FROM fee_structures WHERE id = ?', [req.params.id]);
+      req.flash('success', 'Fee structure deleted');
+    } catch (error) {
+      console.error('Delete fee structure error:', error);
+      req.flash('error', 'Could not delete this fee structure (it may be referenced by payments)');
+    }
+    res.redirect('/admin/finance/fee-structure');
+  },
+
   async revenueReports(req, res) {
     try {
       // Get revenue data for reports
@@ -963,30 +1205,6 @@ const AdminController = {
 
   // ==================== SYSTEM MANAGEMENT METHODS ====================
 
-  async listNotifications(req, res) {
-    try {
-      const [notifications] = await pool.execute(`
-        SELECT n.*, u.name as user_name
-        FROM notifications n
-        LEFT JOIN users u ON n.user_id = u.id
-        ORDER BY n.created_at DESC
-        LIMIT 100
-      `);
-
-      res.render('admin/system/notifications', {
-        title: 'Notification Center - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: getUserWithInitials(req.user || {}),
-        currentPage: 'system',
-        notifications: notifications || []
-      });
-    } catch (error) {
-      console.error('List notifications error:', error);
-      req.flash('error', 'Error loading notifications');
-      res.redirect('/admin/dashboard');
-    }
-  },
-
   async systemHealth(req, res) {
     try {
       // Get system health metrics
@@ -994,6 +1212,17 @@ const AdminController = {
       const [courseCount] = await pool.execute('SELECT COUNT(*) as total FROM courses');
       const [paymentCount] = await pool.execute('SELECT COUNT(*) as total FROM payments');
       const [assignmentCount] = await pool.execute('SELECT COUNT(*) as total FROM assignments');
+
+      let dbStatus = 'Healthy';
+      try {
+        await pool.execute('SELECT 1 as ok');
+      } catch (dbError) {
+        dbStatus = 'Unhealthy';
+      }
+      const upSec = Math.floor(process.uptime());
+      const uptimeStr = upSec >= 3600
+        ? `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`
+        : `${Math.floor(upSec / 60)}m ${upSec % 60}s`;
 
       res.render('admin/system/system-health', {
         title: 'System Health - EduLMS',
@@ -1005,8 +1234,8 @@ const AdminController = {
           totalCourses: courseCount[0]?.total || 0,
           totalPayments: paymentCount[0]?.total || 0,
           totalAssignments: assignmentCount[0]?.total || 0,
-          databaseStatus: 'Healthy',
-          serverUptime: '24/7'
+          databaseStatus: dbStatus,
+          serverUptime: uptimeStr
         }
       });
     } catch (error) {
@@ -1165,12 +1394,12 @@ const AdminController = {
       SELECT 
         c.title as course_name,
         c.course_code,
-        COUNT(e.id) as enrollment_count,
-        AVG(g.points_earned) as average_grade
+        (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) as enrollment_count,
+        (SELECT AVG(g.points_earned)
+           FROM grades g
+           JOIN assignments a ON g.assignment_id = a.id
+          WHERE a.course_id = c.id) as average_grade
       FROM courses c
-      LEFT JOIN enrollments e ON c.id = e.course_id
-      LEFT JOIN grades g ON c.id = g.assignment_id  -- FIXED: Join through assignments
-      GROUP BY c.id
       ORDER BY c.created_at DESC
     `);
 
@@ -1192,6 +1421,148 @@ const AdminController = {
   getUserRole(roleId) {
     return ROLE_MAP[roleId] || 'user';
   },
+  // Update a grade from the admin grades page
+  async updateGrade(req, res) {
+    try {
+      const { gradeId } = req.params;
+      const { points_earned, feedback } = req.body;
+      const points = Number(points_earned);
+
+      const [rows] = await pool.query(`
+        SELECT g.id, a.max_points
+        FROM grades g
+        JOIN assignments a ON g.assignment_id = a.id
+        WHERE g.id = ?
+      `, [gradeId]);
+
+      if (!rows.length) {
+        req.flash('error_msg', 'Grade not found');
+        return res.redirect('/admin/grades');
+      }
+      if (isNaN(points) || points < 0 || points > rows[0].max_points) {
+        req.flash('error_msg', `Points must be between 0 and ${rows[0].max_points}`);
+        return res.redirect('/admin/grades');
+      }
+
+      await pool.query(
+        'UPDATE grades SET points_earned = ?, feedback = ?, grade = ?, grade_points = ? WHERE id = ?',
+        [points, feedback || '', letterFor(points, rows[0].max_points), gradePointsFor(points, rows[0].max_points), gradeId]
+      );
+
+      req.flash('success_msg', 'Grade updated');
+      res.redirect('/admin/grades');
+    } catch (error) {
+      console.error('Update grade error:', error);
+      req.flash('error_msg', 'Error updating grade');
+      res.redirect('/admin/grades');
+    }
+  },
+
+  // Password reset page + handler (admin sets a new password for a user)
+  async showChangePassword(req, res) {
+    try {
+      const [rows] = await pool.query('SELECT id, name, email, role_id FROM users WHERE id = ?', [req.params.id]);
+      if (!rows.length) {
+        req.flash('error_msg', 'User not found');
+        return res.redirect('/admin/users');
+      }
+      res.render('admin/users/change-password', {
+        title: 'Reset Password - EduLMS',
+        layout: 'layouts/admin-layout',
+        currentUser: getUserWithInitials(req.user || {}),
+        currentPage: 'users',
+        user: rows[0],
+        pageTitle: 'Reset Password',
+        breadcrumbs: [
+          { title: 'Users', url: '/admin/users' },
+          { title: rows[0].name, url: `/admin/users/${rows[0].id}` },
+          { title: 'Reset Password', active: true }]
+      });
+    } catch (error) {
+      console.error('Show change password error:', error);
+      req.flash('error_msg', 'Error loading reset form');
+      res.redirect('/admin/users');
+    }
+  },
+
+  async changePassword(req, res) {
+    try {
+      const { id } = req.params;
+      const { password, confirmPassword } = req.body;
+
+      const [rows] = await pool.query('SELECT id, name FROM users WHERE id = ?', [id]);
+      if (!rows.length) {
+        req.flash('error_msg', 'User not found');
+        return res.redirect('/admin/users');
+      }
+
+      if (!password || password.length < 8) {
+        req.flash('error_msg', 'Password must be at least 8 characters');
+        return res.redirect(`/admin/users/${id}/change-password`);
+      }
+      if (password !== confirmPassword) {
+        req.flash('error_msg', 'Passwords do not match');
+        return res.redirect(`/admin/users/${id}/change-password`);
+      }
+
+      const hash = await bcrypt.hash(password, 10);
+      await pool.query('UPDATE users SET password = ? WHERE id = ?', [hash, id]);
+
+      req.flash('success_msg', `Password reset for ${rows[0].name}`);
+      res.redirect(`/admin/users/${id}/edit`);
+    } catch (error) {
+      console.error('Change password error:', error);
+      req.flash('error_msg', 'Error resetting password');
+      res.redirect(`/admin/users/${req.params.id}/change-password`);
+    }
+  },
+
+  // JSON active/inactive toggle (used by admin-scripts.ejs)
+  async toggleUserStatus(req, res) {
+    try {
+      const { id } = req.params;
+      const { status } = req.body || {};
+
+      if (!['active', 'inactive'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Invalid status' });
+      }
+
+      const [rows] = await pool.query('SELECT id FROM users WHERE id = ?', [id]);
+      if (!rows.length) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
+
+      await pool.query('UPDATE users SET status = ?, is_active = ? WHERE id = ?',
+        [status, status === 'active' ? 1 : 0, id]);
+
+      res.json({ success: true, status });
+    } catch (error) {
+      console.error('Toggle user status error:', error);
+      res.status(500).json({ success: false, message: 'Error updating status' });
+    }
+  },
+
+  // Lightweight health probe for the admin dashboard indicator
+  async healthCheck(req, res) {
+    try {
+      await pool.query('SELECT 1');
+      res.json({
+        success: true,
+        status: 'healthy',
+        database: 'connected',
+        timestamp: new Date().toISOString(),
+        uptime: Math.round(process.uptime())
+      });
+    } catch (error) {
+      res.json({
+        success: false,
+        status: 'unhealthy',
+        database: 'disconnected',
+        timestamp: new Date().toISOString()
+      });
+    }
+  },
+
   // View Self Profile
   viewProfile: async (req, res) => {
     try {
@@ -1212,10 +1583,19 @@ const AdminController = {
       const user = rows[0];
       user.initials = Helpers.generateInitials(user);
 
+      const [activityRows] = await pool.execute(`
+        SELECT action, table_name, record_id, details, created_at
+        FROM audit_logs
+        WHERE user_id = ?
+        ORDER BY created_at DESC
+        LIMIT 8
+      `, [adminId]);
+
       res.render('admin/profile/view', {
         title: 'My Profile - EduLMS Admin',
         user,
-        currentPage: 'profile'
+        currentPage: 'profile',
+        recentActivity: activityRows || []
       });
     } catch (error) {
       console.error('Error viewing admin profile:', error);

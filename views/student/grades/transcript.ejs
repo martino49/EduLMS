@@ -1,0 +1,120 @@
+<%
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function pct(points, max) {
+    if (points == null || !max) return null;
+    return Math.round((Number(points) / Number(max)) * 100);
+  }
+  const list = grades || [];
+  const avg = summary && summary.average_percent != null ? Number(summary.average_percent) : null;
+%>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Academic Transcript</h4>
+        <p class="text-muted mb-0">Every graded assignment across your courses</p>
+    </div>
+    <a href="/student/grades" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Back to Grades
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body text-center py-4">
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Graded Assignments</div>
+                <div class="fs-3 fw-bold mt-1"><%= (summary && summary.graded_count) || 0 %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body text-center py-4">
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Average Score</div>
+                <div class="fs-3 fw-bold mt-1" style="color:<%= avg != null && avg >= 60 ? '#35A321' : '#0177B4' %>">
+                    <%= avg != null ? Math.round(avg) + '%' : '—' %>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body text-center py-4">
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Courses with Grades</div>
+                <div class="fs-3 fw-bold mt-1"><%= new Set(list.map(g => g.course_code)).size %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body text-center py-4">
+                <a href="/student/profile/academic-record" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-id-card me-1"></i>Full Academic Record
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Course</th>
+                        <th>Assignment</th>
+                        <th class="text-end">Points</th>
+                        <th class="text-end">Score</th>
+                        <th>Grade</th>
+                        <th>Graded</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (list.length > 0) { %>
+                        <% list.forEach(g => { const p = pct(g.points_earned, g.max_points); %>
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="fw-bold"><%= g.course_title %></div>
+                                    <div class="text-muted small"><%= g.course_code %></div>
+                                </td>
+                                <td>
+                                    <div><%= g.assignment_title %></div>
+                                    <% if (g.feedback) { %>
+                                        <div class="text-muted small" style="max-width: 320px;"
+                                            title="<%= String(g.feedback).slice(0, 200) %>">
+                                            <%= String(g.feedback).slice(0, 60) %><%= String(g.feedback).length > 60 ? '…' : '' %>
+                                        </div>
+                                    <% } %>
+                                </td>
+                                <td class="text-end fw-bold" style="color:#083358">
+                                    <%= g.points_earned != null ? g.points_earned + ' / ' + g.max_points : '—' %>
+                                </td>
+                                <td class="text-end"><%= p != null ? p + '%' : '—' %></td>
+                                <td>
+                                    <% if (g.grade) { %>
+                                        <span class="badge bg-<%= (p != null && p >= 60) ? 'success' : 'warning text-dark' %>"><%= g.grade %></span>
+                                    <% } else { %>
+                                        <span class="text-muted">—</span>
+                                    <% } %>
+                                </td>
+                                <td class="small text-muted"><%= fmtDate(g.graded_at) %></td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <i class="fas fa-graduation-cap fa-3x mb-3 d-block"></i>
+                                <h5 class="text-muted">No grades yet</h5>
+                                <p class="text-muted mb-0">Once your instructors grade submissions, your transcript builds here automatically.</p>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

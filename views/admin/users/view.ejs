@@ -444,9 +444,9 @@
 <script>
 function activateUser(userId) {
     if (confirm('Are you sure you want to activate this user?')) {
-        // Implement activation logic here
-        console.log('Activating user:', userId);
-        alert('User activation feature coming soon!');
+        fetch('/admin/users/' + userId + '/status', { method: 'POST' })
+            .then(function () { window.location.reload(); })
+            .catch(function () { alert('Could not update status. Please try again.'); });
     }
 }
 </script>

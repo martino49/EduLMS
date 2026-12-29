@@ -61,17 +61,17 @@ const authController = {
 
   // Handle user login (Passport handles the password comparison)
   login: (req, res, next) => {
-    console.log('🔐 Login attempt for:', req.body.email);
+    console.log('Login attempt for:', req.body.email);
 
     passport.authenticate('local', (err, user, info) => {
       if (err) {
-        console.error('❌ Passport authentication error:', err);
+        console.error('Passport authentication error:', err);
         req.flash('error_msg', 'Authentication error. Please try again.');
         return res.redirect('/auth/login');
       }
 
       if (!user) {
-        console.log('❌ Authentication failed - no user returned');
+        console.log('Authentication failed - no user returned');
         const errorMessage = req.flash('error_msg')[0] || 'Invalid email or password';
         req.flash('error_msg', errorMessage);
         req.flash('oldInput', { email: req.body.email });
@@ -83,19 +83,19 @@ const authController = {
       // req.logIn would wipe the passport data).
       req.session.regenerate((regenerateErr) => {
         if (regenerateErr) {
-          console.error('❌ Session regeneration error:', regenerateErr);
+          console.error('Session regeneration error:', regenerateErr);
           req.flash('error_msg', 'Login failed. Please try again.');
           return res.redirect('/auth/login');
         }
 
         req.logIn(user, (loginErr) => {
           if (loginErr) {
-            console.error('❌ Login session error:', loginErr);
+            console.error('Login session error:', loginErr);
             req.flash('error_msg', 'Login failed. Please try again.');
             return res.redirect('/auth/login');
           }
 
-          console.log('✅ User logged in successfully:', user.email);
+          console.log('User logged in successfully:', user.email);
 
           // Redirect based on role
           const redirectPath = getRedirectPath(user.role_id);
@@ -150,7 +150,7 @@ const authController = {
       console.log('Resend verification requested for:', email);
 
       // Simulate email sending
-      console.log('📧 Verification email would be sent to:', email);
+      console.log('Verification email would be sent to:', email);
 
       req.flash('success_msg', 'Verification email sent! Please check your inbox.');
       res.redirect('/auth/login');

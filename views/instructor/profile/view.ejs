@@ -26,13 +26,13 @@
                 </div>
                 <hr>
                 <div class="text-start small">
-                    <div class="mb-2"><i class="fas fa-envelope text-muted me-2"></i>
+                    <div class="mb-2"><i class="fas fa-envelope me-2"></i>
                         <%= profile.email %>
                     </div>
-                    <div class="mb-2"><i class="fas fa-phone text-muted me-2"></i>
+                    <div class="mb-2"><i class="fas fa-phone me-2"></i>
                         <%= profile.phone || 'N/A' %>
                     </div>
-                    <div><i class="fas fa-calendar text-muted me-2"></i>Joined <%= new
+                    <div><i class="fas fa-calendar me-2"></i>Joined <%= new
                             Date(profile.created_at).toLocaleDateString() %>
                     </div>
                 </div>

@@ -555,7 +555,7 @@ class PDFService {
       { label: 'Title', value: assignment.title },
       { label: 'Course', value: `${assignment.course_code} - ${assignment.course_title}` },
       { label: 'Due Date', value: Helpers.formatDateTime(assignment.due_date) },
-      { label: 'Total Points', value: assignment.total_points.toString() },
+      { label: 'Total Points', value: String(assignment.max_points ?? 0) },
       { label: 'Status', value: Formatters.formatAssignmentStatus(assignment.status) }
     ];
     
@@ -617,11 +617,11 @@ class PDFService {
       }
       
       doc.font(this.fonts.normal).fillColor('#2c3e50');
-      doc.text(Formatters.formatName(submission.first_name, submission.last_name), 55, doc.y + 5);
-      doc.text(submission.student_id, 200, doc.y + 5);
+      doc.text(submission.student_name || '-', 55, doc.y + 5);
+      doc.text(submission.student_id || '-', 200, doc.y + 5);
       doc.text(submission.submitted_at ? Helpers.formatDateTime(submission.submitted_at) : 'Not submitted', 300, doc.y + 5);
-      doc.text(Formatters.formatSubmissionStatus(submission.status), 380, doc.y + 5);
-      doc.text(submission.score !== null ? submission.score.toString() : '-', 450, doc.y + 5);
+      doc.text(submission.status ? Formatters.formatSubmissionStatus(submission.status) : 'Not submitted', 380, doc.y + 5);
+      doc.text(submission.points_earned !== null && submission.points_earned !== undefined ? String(submission.points_earned) : '-', 450, doc.y + 5);
       
       doc.y += 20;
       

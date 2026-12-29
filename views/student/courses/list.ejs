@@ -7,7 +7,7 @@
             </div>
             <div class="d-flex gap-2">
                 <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0"><i class="fas fa-search text-muted"></i></span>
+                    <span class="input-group-text bg-white border-end-0"><i class="fas fa-search"></i></span>
                     <input type="text" class="form-control border-start-0 ps-0" placeholder="Search courses...">
                 </div>
             </div>
@@ -31,9 +31,8 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-3">
                                     <li><a class="dropdown-item" href="/student/courses/<%= course.id %>"><i
-                                                class="fas fa-eye me-2 text-primary"></i>View Course</a></li>
-                                    <li><a class="dropdown-item" href="/student/courses/<%= course.id %>/materials"><i
-                                                class="fas fa-file-alt me-2 text-info"></i>Materials</a></li>
+                                                class="fas fa-eye me-2"></i>View Course</a></li>
+
                                 </ul>
                             </div>
                         </div>
@@ -52,7 +51,7 @@
                         <div class="d-flex align-items-center mb-3">
                             <div class="avatar-xs bg-light rounded-circle d-flex align-items-center justify-content-center me-2"
                                 style="width: 32px; height: 32px;">
-                                <i class="fas fa-chalkboard-teacher text-muted"></i>
+                                <i class="fas fa-chalkboard-teacher"></i>
                             </div>
                             <div>
                                 <div class="small fw-bold">
@@ -94,7 +93,7 @@
                             </div>
                             <h3>No Courses Found</h3>
                             <p class="text-muted">You are not enrolled in any courses yet.</p>
-                            <a href="#" class="btn btn-primary px-4 rounded-pill">Browse Courses</a>
+                            <a href="/student/courses/enroll" class="btn btn-primary px-4 rounded-pill">Browse Courses</a>
                         </div>
                     </div>
                     <% } %>

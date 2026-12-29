@@ -97,7 +97,7 @@ class NotificationService {
           await this.deliverNotification(notification, userId, channels);
 
         } catch (error) {
-          console.error(`❌ Failed to create notification for user ${userId}:`, error);
+          console.error(`Failed to create notification for user ${userId}:`, error);
           results.push({
             userId,
             success: false,
@@ -115,7 +115,7 @@ class NotificationService {
       };
 
     } catch (error) {
-      console.error('❌ Notification creation failed:', error);
+      console.error('Notification creation failed:', error);
       return {
         success: false,
         error: error.message
@@ -184,7 +184,7 @@ class NotificationService {
         });
 
       } catch (error) {
-        console.error(`❌ Delivery failed for channel ${channel}:`, error);
+        console.error(`Delivery failed for channel ${channel}:`, error);
         deliveryResults.push({
           channel,
           success: false,
@@ -269,7 +269,7 @@ class NotificationService {
   async deliverPushNotification(notification, userId) {
     // This would integrate with a push notification service like Firebase
     // For now, we'll log it and return success
-    console.log(`📱 Push notification would be sent to user ${userId}: ${notification.title}`);
+    console.log(`Push notification would be sent to user ${userId}: ${notification.title}`);
     
     return { success: true };
   }
@@ -534,7 +534,7 @@ class NotificationService {
    */
   async createGradeNotification(grade, student, assignment, course) {
     const title = 'Grade Posted';
-    const message = `Your assignment "${assignment.title}" has been graded. Score: ${grade.score}/${assignment.total_points}`;
+    const message = `Your assignment "${assignment.title}" has been graded. Score: ${grade.score}/${assignment.max_points}`;
 
     return this.createNotification({
       title,
@@ -556,7 +556,7 @@ class NotificationService {
       'DELETE FROM notifications WHERE expires_at < NOW()'
     );
 
-    console.log(`🧹 Cleaned up ${result.affectedRows} expired notifications`);
+    console.log(`Cleaned up ${result.affectedRows} expired notifications`);
     return result.affectedRows;
   }
 

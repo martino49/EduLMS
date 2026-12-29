@@ -23,8 +23,8 @@ const gradeValidators = {
       .isFloat({ min: 0 }).withMessage('Score must be a positive number')
       .custom(async (value, { req }) => {
         const assignment = await Assignment.findById(req.body.assignment_id);
-        if (value > assignment.total_points) {
-          throw new Error(`Score cannot exceed assignment maximum points (${assignment.total_points})`);
+        if (value > assignment.max_points) {
+          throw new Error(`Score cannot exceed assignment maximum points (${assignment.max_points})`);
         }
         return true;
       }),
@@ -105,7 +105,7 @@ const gradeValidators = {
         }
         
         for (const grade of grades) {
-          if (grade.score > assignment.total_points) {
+          if (grade.score > assignment.max_points) {
             throw new Error(`Score for student ${grade.student_id} exceeds assignment maximum points`);
           }
         }

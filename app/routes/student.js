@@ -4,6 +4,7 @@ const db = require('../../config/database');
 
 const { isAuthenticated, hasRole } = require('../middleware/auth');
 const studentController = require('../controllers/users/studentController');
+const timetableController = require('../controllers/academic/timetableController');
 
 // Apply student auth middleware to all routes
 router.use(isAuthenticated);
@@ -51,6 +52,21 @@ router.post('/profile/edit', studentController.updateProfile);
 
 // Notification routes
 router.get('/notifications', studentController.getNotifications);
+router.get('/notifications/:notificationId', studentController.viewNotification);
 router.post('/notifications/:notificationId/read', studentController.markNotificationAsRead);
+
+// Academic records, progress and financial documents
+router.get('/grades/transcript', studentController.getTranscript);
+router.get('/grades/progress', studentController.getProgress);
+router.get('/grades/course-grades', studentController.getCourseGrades);
+router.get('/payments/outstanding', studentController.getOutstanding);
+router.get('/payments/fee-statement', studentController.getFeeStatement);
+router.get('/payments/invoice/:paymentId', studentController.getInvoice);
+router.get('/payments/success', studentController.getPaymentSuccess);
+router.get('/profile/academic-record', studentController.getAcademicRecord);
+
+// Timetable & Calendar
+router.get('/timetable', timetableController.studentTimetable);
+router.get('/calendar', timetableController.studentCalendar);
 
 module.exports = router;

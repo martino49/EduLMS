@@ -1,0 +1,115 @@
+/* ==================================
+   EduLMS Finance Portal — shared styles
+   Brand: navy #004289 · sky #019ce2 · green #35A321
+   ================================== */
+
+.fin-heading {
+    color: #004289;
+}
+
+.fin-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 66, 137, 0.06);
+}
+
+.fin-card .card-header {
+    background: #fff;
+    border-bottom: 1px solid #f1f5f9;
+    font-weight: 600;
+    padding: 1rem 1.5rem;
+}
+
+.fin-card .card-body {
+    padding: 1.5rem;
+}
+
+.btn-brand {
+    background: #004289;
+    border-color: #004289;
+    color: #fff;
+}
+
+.btn-brand:hover,
+.btn-brand:focus {
+    background: #002E5E;
+    border-color: #002E5E;
+    color: #fff;
+}
+
+.btn-brand-outline {
+    border: 1px solid #004289;
+    color: #004289;
+    background: transparent;
+}
+
+.btn-brand-outline:hover {
+    background: rgba(0, 66, 137, 0.06);
+    color: #002E5E;
+}
+
+.stat-card {
+    background: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 2px 10px rgba(0, 66, 137, 0.06);
+    height: 100%;
+}
+
+.stat-card .stat-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 0.35rem;
+}
+
+.stat-card .stat-value {
+    font-size: 1.6rem;
+    font-weight: 800;
+    font-family: 'Outfit', sans-serif;
+    color: #002852;
+    line-height: 1.1;
+}
+
+.stat-card .stat-value.positive {
+    color: #35A321;
+}
+
+.stat-card .stat-value.negative {
+    color: #dc3545;
+}
+
+.stat-card .stat-value.sky {
+    color: #0177B4;
+}
+
+.table thead th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.amount-cell {
+    font-weight: 700;
+    color: #002852;
+    white-space: nowrap;
+}
+
+.fee-type-badge {
+    background: rgba(1, 156, 226, 0.12);
+    color: #0177B4;
+    font-weight: 600;
+    font-size: 0.7rem;
+    text-transform: capitalize;
+}
+
+.form-label {
+    font-weight: 500;
+    font-size: 0.9rem;
+    color: #334155;
+}

@@ -11,6 +11,7 @@ const FOLDERS = {
   submissions: path.join(UPLOAD_ROOT, 'submissions'),
   assignments: path.join(UPLOAD_ROOT, 'assignments'),
   materials: path.join(UPLOAD_ROOT, 'course-materials'),
+  courses: path.join(UPLOAD_ROOT, 'courses'),
   profiles: path.join(UPLOAD_ROOT, 'profiles'),
   documents: path.join(UPLOAD_ROOT, 'documents')
 };

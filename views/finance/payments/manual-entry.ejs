@@ -18,7 +18,7 @@
                     </div>
                     <% } %>
 
-                        <form action="/finance/payments/manual/process" method="POST" class="needs-validation"
+                        <form action="/finance/payments/manual-entry" method="POST" class="needs-validation"
                             novalidate>
                             <div class="row g-3">
                                 <!-- Student Selection -->
@@ -108,7 +108,7 @@
                                 </div>
 
                                 <div class="col-12 mt-4 text-end">
-                                    <a href="/finance/payments" class="btn btn-light me-2">Cancel</a>
+                                    <a href="/finance/payments/records" class="btn btn-light me-2">Cancel</a>
                                     <button type="submit" class="btn btn-primary px-4">
                                         <i class="fas fa-save me-2"></i>Record Payment
                                     </button>
@@ -146,7 +146,7 @@
             }
 
             // In a real implementation:
-            fetch(`/api/students/search?q=${query}`)
+            fetch(`/finance/students/search?q=${encodeURIComponent(query)}`)
                 .then(response => response.json())
                 .then(data => {
                     // Render results
@@ -162,9 +162,10 @@
                         });
                         searchResults.appendChild(item);
                     });
+                })
+                .catch(() => {
+                    searchResults.innerHTML = '<div class="list-group-item text-muted small">Search failed — please try again</div>';
                 });
-            // Fallback for this demo since API doesn't exist
-            alert('Search functionality requires backend API implementation. Please enter student ID manually if needed.');
         });
     }
 </script>

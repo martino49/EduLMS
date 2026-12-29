@@ -1,0 +1,130 @@
+<%
+  const f = filters || {};
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+%>
+
+<div class="row">
+  <div class="col-12 mb-4">
+    <div class="card fin-card">
+      <div class="card-header">
+        <h5 class="card-title mb-0 fin-heading"><i class="fas fa-filter me-2"></i>Filter by Verification Date</h5>
+      </div>
+      <div class="card-body">
+        <form method="GET" action="/finance/payments/verified" class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label for="start_date" class="form-label">From</label>
+            <input type="date" class="form-control" id="start_date" name="start_date" value="<%= f.start_date || '' %>">
+          </div>
+          <div class="col-md-4">
+            <label for="end_date" class="form-label">To</label>
+            <input type="date" class="form-control" id="end_date" name="end_date" value="<%= f.end_date || '' %>">
+          </div>
+          <div class="col-md-4">
+            <button type="submit" class="btn btn-brand"><i class="fas fa-search me-2"></i>Filter</button>
+            <a href="/finance/payments/verified" class="btn btn-outline-secondary ms-2">
+              <i class="fas fa-times me-2"></i>Clear
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card fin-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fin-heading">
+          <i class="fas fa-check-circle me-2"></i>Verified Payments
+          <span class="badge bg-success ms-2"><%= pagination ? pagination.total : 0 %> records</span>
+        </h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Student</th>
+                <th>Fee</th>
+                <th class="text-end">Amount</th>
+                <th>Method</th>
+                <th>Receipt / Reference</th>
+                <th>Verified By</th>
+                <th>Time to Verify</th>
+                <th>Verified At</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (payments && payments.length > 0) { %>
+                <% payments.forEach((payment, index) => { %>
+                  <tr>
+                    <td><%= (((pagination && pagination.current) || 1) - 1) * 20 + index + 1 %></td>
+                    <td>
+                      <div class="fw-bold"><%= payment.student_name %></div>
+                      <div class="text-muted small"><%= payment.student_id %></div>
+                    </td>
+                    <td>
+                      <div><%= payment.fee_name || '—' %></div>
+                      <% if (payment.fee_type) { %><span class="badge fee-type-badge"><%= payment.fee_type %></span><% } %>
+                    </td>
+                    <td class="text-end amount-cell"><%= kes(payment.amount) %></td>
+                    <td class="small text-uppercase">
+                      <i class="fas fa-<%= payment.payment_method === 'mpesa' ? 'mobile-alt' : payment.payment_method === 'card' ? 'credit-card' : 'university' %> me-1"></i>
+                      <%= payment.payment_method %>
+                    </td>
+                    <td class="small">
+                      <% const ref = payment.mpesa_receipt || payment.transaction_reference; %>
+                      <% if (ref) { %><code><%= ref %></code><% } else { %><span class="text-muted">—</span><% } %>
+                    </td>
+                    <td class="small"><%= payment.verified_by_name || 'System' %></td>
+                    <td class="small">
+                      <% if (payment.verification_time_hours != null) { %>
+                        <span class="badge bg-<%= payment.verification_time_hours >= 24 ? 'warning' : 'secondary' %>"><%= payment.verification_time_hours %>h</span>
+                      <% } else { %>—<% } %>
+                    </td>
+                    <td class="small"><%= fmtDateTime(payment.verified_at) %></td>
+                  </tr>
+                <% }); %>
+              <% } else { %>
+                <tr>
+                  <td colspan="9" class="text-center py-5">
+                    <i class="fas fa-check-circle fa-3x mb-3 d-block"></i>
+                    <h5 class="text-muted">No verified payments found</h5>
+                    <p class="text-muted mb-0">Try adjusting the date filter.</p>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+        <% if (pagination && pagination.pages > 1) { %>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+            <div class="text-muted small">
+              Page <%= pagination.current %> of <%= pagination.pages %> · <%= pagination.total %> records
+            </div>
+            <%- include('../../partials/pagination', {
+              currentPage: pagination.current,
+              totalPages: pagination.pages,
+              buildPageUrl: function(page) {
+                const params = new URLSearchParams();
+                if (f.start_date) params.set('start_date', f.start_date);
+                if (f.end_date) params.set('end_date', f.end_date);
+                params.set('page', page);
+                return '/finance/payments/verified?' + params.toString();
+              }
+            }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

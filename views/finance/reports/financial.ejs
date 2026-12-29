@@ -1,13 +1,34 @@
+<%
+  function formatCell(column, value) {
+    if (value === null || value === undefined || value === '') return '-';
+    if (typeof value === 'object') return String(value);
+    var str = String(value);
+    var num = Number(str);
+    var isNum = str.trim() !== '' && isFinite(num);
+    if (!isNum) return str;
+    if (/phone/i.test(column) || /id$/i.test(column)) return str;
+    if (/\(KES\)|Average/i.test(column)) {
+      return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    return num.toLocaleString('en-US');
+  }
+%>
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
             <h4 class="fw-bold mb-1"><%= reportLabel || title %></h4>
             <p class="text-muted mb-0">
                 <%= filters.start_date ? formatDate(filters.start_date) : 'All time' %>
                 &rarr; <%= filters.end_date ? formatDate(filters.end_date) : 'today' %>
+                <% if (typeof recordCount !== 'undefined') { %>
+                <span class="ms-2">&middot; <%= recordCount %> record<%= recordCount === 1 ? '' : 's' %></span>
+                <% } %>
+                <% if (typeof generatedAt !== 'undefined' && generatedAt) { %>
+                <span class="ms-2">&middot; Generated <%= new Date(generatedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %></span>
+                <% } %>
             </p>
         </div>
-        <div>
+        <div class="no-print">
             <button class="btn btn-outline-primary me-2" onclick="window.print()">
                 <i class="fas fa-print me-2"></i>Print
             </button>
@@ -25,7 +46,7 @@
         <div class="col-md-3">
             <div class="card shadow-sm"><div class="card-body">
                 <div class="text-muted small text-uppercase"><%= key.replace(/_/g, ' ') %></div>
-                <h4 class="mb-0"><%= typeof value === 'number' ? value.toLocaleString() : (value || 0) %></h4>
+                <h4 class="mb-0"><%= formatCell(key, value) %></h4>
             </div></div>
         </div>
         <% }); %>
@@ -46,8 +67,8 @@
                 <tbody>
                     <% rows.forEach(row => { %>
                     <tr>
-                        <% Object.values(row).forEach(value => { %>
-                        <td><%= value === null || value === undefined ? '-' : value %></td>
+                        <% Object.entries(row).forEach(([column, value]) => { %>
+                        <td><%= formatCell(column, value) %></td>
                         <% }); %>
                     </tr>
                     <% }); %>
@@ -61,3 +82,28 @@
         </div>
     </div>
 </div>
+
+<style>
+    @media print {
+        .portal-sidebar,
+        .header,
+        .sb-mobile-toggle,
+        .no-print,
+        .flash-messages-container {
+            display: none !important;
+        }
+
+        .finance-main {
+            margin-left: 0 !important;
+        }
+
+        .finance-content {
+            padding: 0 !important;
+        }
+
+        .card {
+            border: none !important;
+            box-shadow: none !important;
+        }
+    }
+</style>

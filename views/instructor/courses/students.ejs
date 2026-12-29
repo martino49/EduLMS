@@ -18,7 +18,6 @@
                             <th>Email</th>
                             <th>Enrolled Date</th>
                             <th class="text-center">Performance</th>
-                            <th class="text-end pe-4">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -41,25 +40,20 @@
                                         <%= student.email %>
                                     </td>
                                     <td>
-                                        <%= new Date(student.enrolled_at).toLocaleDateString() %>
+                                        <%= student.enrolled_at ? new Date(student.enrolled_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—' %>
                                     </td>
                                     <td class="text-center">
                                         <% if (student.average_grade) { %>
                                             <div class="progress" style="height: 6px; width: 100px; margin: 0 auto;">
                                                 <div class="progress-bar bg-success" role="progressbar"
-                                                    style="width: <%= (student.average_grade / 4) * 100 %>%;"></div>
+                                                    style="width: <%= Math.min(100, (Number(student.average_grade) / 4) * 100) %>%;"></div>
                                             </div>
                                             <small class="text-muted">
-                                                <%= student.average_grade.toFixed(2) %> GPA
+                                                <%= Number(student.average_grade).toFixed(2) %> GPA
                                             </small>
                                             <% } else { %>
                                                 <small class="text-muted">No grades yet</small>
                                                 <% } %>
-                                    </td>
-                                    <td class="text-end pe-4">
-                                        <button class="btn btn-sm btn-light border" title="View Profile">
-                                            <i class="fas fa-user"></i>
-                                        </button>
                                     </td>
                                 </tr>
                                 <% }); %>

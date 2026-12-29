@@ -9,7 +9,7 @@ try {
     ensureAuthenticated = authMiddleware.isAuthenticated || ((req, res, next) => next());
     ensureGuest = authMiddleware.isNotAuthenticated || ((req, res, next) => next());
 } catch (error) {
-    console.error('❌ Error loading auth middleware:', error.message);
+    console.error('Error loading auth middleware:', error.message);
     ensureAuthenticated = (req, res, next) => next();
     ensureGuest = (req, res, next) => next();
 }
@@ -24,9 +24,9 @@ try {
         throw new Error('Auth controller methods are missing');
     }
 
-    console.log('✅ Auth controller loaded successfully');
+    console.log('Auth controller loaded successfully');
 } catch (error) {
-    console.error('❌ Error loading auth controller:', error.message);
+    console.error('Error loading auth controller:', error.message);
     authController = {
         register: (req, res) => {
             console.error('Auth controller not available - register');
@@ -55,9 +55,9 @@ try {
         throw new Error('Password controller methods are missing');
     }
 
-    console.log('✅ Password controller loaded successfully');
+    console.log('Password controller loaded successfully');
 } catch (error) {
-    console.error('❌ Error loading password controller:', error.message);
+    console.error('Error loading password controller:', error.message);
     passwordController = {
         forgotPassword: (req, res) => {
             console.error('Password controller not available - forgotPassword');
@@ -80,25 +80,25 @@ try {
     // Check if validators are arrays
     if (Array.isArray(validators.validateRegistration)) {
         validateRegistration = validators.validateRegistration;
-        console.log('✅ Registration validators loaded as array');
+        console.log('Registration validators loaded as array');
     } else {
         throw new Error('validateRegistration is not an array');
     }
 
     if (Array.isArray(validators.validateLogin)) {
         validateLogin = validators.validateLogin;
-        console.log('✅ Login validators loaded as array');
+        console.log('Login validators loaded as array');
     } else {
         throw new Error('validateLogin is not an array');
     }
 
 } catch (error) {
-    console.error('❌ Error loading validators:', error.message);
+    console.error('Error loading validators:', error.message);
 
     // SIMPLIFIED Fallback validators for basic registration
     validateRegistration = [
         (req, res, next) => {
-            console.log('⚠️  Using simplified registration validation');
+            console.log(' Using simplified registration validation');
             const { first_name, last_name, email, password, confirm_password } = req.body;
             const errors = [];
 
@@ -132,7 +132,7 @@ try {
 
     validateLogin = [
         (req, res, next) => {
-            console.log('⚠️  Using fallback login validation');
+            console.log(' Using fallback login validation');
             const { email, password } = req.body;
 
             if (!email?.trim() || !password) {
@@ -154,7 +154,7 @@ const safeHandler = (handler, routeName) => {
             }
             return handler(req, res, next);
         } catch (error) {
-            console.error(`❌ Route handler error for ${routeName}:`, error);
+            console.error(`Route handler error for ${routeName}:`, error);
             req.flash('error_msg', 'Something went wrong. Please try again.');
 
             // Redirect to appropriate page based on route
@@ -172,7 +172,7 @@ const safeHandler = (handler, routeName) => {
 // Helper to safely apply validator arrays
 const applyValidators = (validatorsArray, validatorName) => {
     if (!Array.isArray(validatorsArray)) {
-        console.error(`❌ ${validatorName} is not an array, using fallback`);
+        console.error(`${validatorName} is not an array, using fallback`);
         return [safeHandler((req, res, next) => next(), `${validatorName}_fallback`)];
     }
 
@@ -188,7 +188,9 @@ router.get('/login',
     safeHandler(ensureGuest, 'ensureGuest'),
     (req, res) => {
         res.render('auth/login', {
-            title: 'Login - EduLMS'
+            title: 'Login - EduLMS',
+            layout: 'layouts/auth-layout',
+            pageStyles: ['/css/auth.css']
         });
     }
 );
@@ -198,7 +200,9 @@ router.get('/register',
     safeHandler(ensureGuest, 'ensureGuest'),
     (req, res) => {
         res.render('auth/register', {
-            title: 'Register - EduLMS'
+            title: 'Register - EduLMS',
+            layout: 'layouts/auth-layout',
+            pageStyles: ['/css/auth.css']
         });
     }
 );
@@ -230,7 +234,8 @@ router.get('/forgot-password',
             title: 'Forgot Password - EduLMS',
             error_msg: req.flash('error_msg'),
             success_msg: req.flash('success_msg'),
-            layout: 'layouts/layout'
+            layout: 'layouts/auth-layout',
+            pageStyles: ['/css/auth.css']
         });
     }
 );
@@ -254,7 +259,8 @@ router.get('/reset-password',
             token: token,
             error_msg: req.flash('error_msg'),
             success_msg: req.flash('success_msg'),
-            layout: 'layouts/layout'
+            layout: 'layouts/auth-layout',
+            pageStyles: ['/css/auth.css']
         });
     }
 );
@@ -276,9 +282,15 @@ router.get('/verify-email',
             token: token || '',
             error_msg: req.flash('error_msg'),
             success_msg: req.flash('success_msg'),
-            layout: 'layouts/layout'
+            layout: 'layouts/auth-layout',
+            pageStyles: ['/css/auth.css']
         });
     }
+);
+
+// POST /auth/resend-verification
+router.post('/resend-verification',
+    safeHandler(authController.resendVerification, 'resendVerification')
 );
 
 // ==================== TEST ROUTES ====================
@@ -329,7 +341,7 @@ router.get('/health', (req, res) => {
 
 // Catch-all for undefined auth routes
 router.use('*', (req, res) => {
-    console.warn(`⚠️  Attempted to access undefined auth route: ${req.originalUrl}`);
+    console.warn(` Attempted to access undefined auth route: ${req.originalUrl}`);
     req.flash('error_msg', 'Page not found');
     res.redirect('/auth/login');
 });

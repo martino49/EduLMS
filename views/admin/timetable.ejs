@@ -1,0 +1,108 @@
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h1 class="page-title h3 mb-1">Class Timetable</h1>
+            <p class="text-muted mb-0 small">Weekly schedule across all courses. Entries are managed by instructors; you can add or remove any.</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-clock me-2"></i>Weekly Schedule</h5>
+                </div>
+                <div class="card-body p-0">
+                    <%- include('../partials/timetable-grid', { entries: entries, editable: true, deleteUrlBase: '/admin/timetable/delete/', days: days }) %>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Add Timetable Entry</h5>
+                </div>
+                <div class="card-body">
+                    <% if (courses && courses.length > 0) { %>
+                    <form method="POST" action="/admin/timetable/create" class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label" for="tt_course">Course *</label>
+                            <select class="form-select" id="tt_course" name="course_id" required>
+                                <option value="">Select course...</option>
+                                <% courses.forEach(function (c) { %>
+                                <option value="<%= c.id %>"><%= c.course_code %> - <%= c.title %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="tt_cohort">Group / Cohort</label>
+                            <select class="form-select" id="tt_cohort" name="cohort_id">
+                                <option value="">No specific group (whole course)</option>
+                            </select>
+                            <div class="form-text">Optional — attach this class slot to a cohort.</div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="tt_day">Day *</label>
+                            <select class="form-select" id="tt_day" name="day_of_week" required>
+                                <% for (let d = 1; d <= 7; d++) { %>
+                                <option value="<%= d %>"><%= days[d] %></option>
+                                <% } %>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="tt_start">Start *</label>
+                            <input type="time" class="form-control" id="tt_start" name="start_time" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="tt_end">End *</label>
+                            <input type="time" class="form-control" id="tt_end" name="end_time" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="tt_room">Room</label>
+                            <input type="text" class="form-control" id="tt_room" name="room" maxlength="50"
+                                placeholder="e.g. Lab 3 / Room 204">
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-save me-1"></i>Add to Timetable
+                            </button>
+                        </div>
+                    </form>
+                    <% } else { %>
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-book fa-2x mb-2 opacity-50"></i>
+                        <p class="mb-1">No active courses available.</p>
+                        <a href="/admin/courses/create" class="btn btn-sm btn-outline-primary mt-2">Create a Course</a>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var cohortsByCourse = <%- JSON.stringify(typeof cohortsByCourse !== 'undefined' && cohortsByCourse ? cohortsByCourse : {}) %>;
+    var courseSel = document.getElementById('tt_course');
+    var cohortSel = document.getElementById('tt_cohort');
+    if (!courseSel || !cohortSel) return;
+    function repopulate() {
+        var list = cohortsByCourse[courseSel.value] || [];
+        cohortSel.innerHTML = '';
+        var base = document.createElement('option');
+        base.value = '';
+        base.textContent = 'No specific group (whole course)';
+        cohortSel.appendChild(base);
+        list.forEach(function (co) {
+            var opt = document.createElement('option');
+            opt.value = co.id;
+            opt.textContent = co.name + (co.intake_period ? ' (' + co.intake_period + ')' : '');
+            cohortSel.appendChild(opt);
+        });
+    }
+    courseSel.addEventListener('change', repopulate);
+    repopulate();
+})();
+</script>

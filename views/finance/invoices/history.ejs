@@ -1,0 +1,72 @@
+<%
+  function invoiceStatusBadge(status) {
+    const colors = { 'draft': 'secondary', 'sent': 'info', 'paid': 'success', 'void': 'dark' };
+    return colors[status] || 'secondary';
+  }
+  function formatDate(d) {
+    if (!d) return '—';
+    const date = new Date(d);
+    if (isNaN(date)) return '—';
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="fas fa-file-invoice me-2"></i>All Invoices</h5>
+                <a href="/finance/invoices/generate" class="btn btn-sm btn-primary">
+                    <i class="fas fa-plus me-1"></i>Generate Invoice
+                </a>
+            </div>
+            <div class="card-body">
+                <% if (!invoices || invoices.length === 0) { %>
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-file-invoice fa-3x mb-3 opacity-50"></i>
+                    <p class="mb-1">No invoices yet</p>
+                    <a href="/finance/invoices/generate" class="btn btn-sm btn-outline-primary mt-2">
+                        <i class="fas fa-plus me-1"></i>Create the first invoice
+                    </a>
+                </div>
+                <% } else { %>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Invoice</th>
+                                <th>Student</th>
+                                <th>Fee</th>
+                                <th class="text-end">Amount</th>
+                                <th>Status</th>
+                                <th>Due Date</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% invoices.forEach(function (inv) { %>
+                            <tr>
+                                <td class="fw-bold"><%= inv.invoice_number || ('#' + inv.id) %></td>
+                                <td>
+                                    <%= inv.student_name || '—' %>
+                                    <% if (inv.student_id) { %><br><small class="text-muted"><%= inv.student_id %></small><% } %>
+                                </td>
+                                <td><%= inv.fee_name || '—' %></td>
+                                <td class="text-end fw-bold">KES <%= Number(inv.total_amount || 0).toLocaleString() %></td>
+                                <td><span class="badge bg-<%= invoiceStatusBadge(inv.status) %>"><%= (inv.status || 'draft').toUpperCase() %></span></td>
+                                <td><%= formatDate(inv.due_date) %></td>
+                                <td class="text-end">
+                                    <a href="/finance/invoices/<%= inv.id %>" class="btn btn-sm btn-outline-primary" title="View invoice">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</div>

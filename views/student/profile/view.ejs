@@ -1,0 +1,112 @@
+<%
+  const u = (typeof user !== 'undefined' && user) ? user : {};
+  const name = u.name || 'Student';
+  const initials = u.initials || name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  function roleLabel(r) {
+    if (!r) return 'Student';
+    return r.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+  function fmtDate(d) {
+    if (!d) return null;
+    const dt = new Date(d);
+    return isNaN(dt) ? null : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const admitted = fmtDate(u.admission_date);
+  const joined = fmtDate(u.created_at);
+%>
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <% if (u.profile_image) { %>
+                    <img src="<%= u.profile_image %>" alt="<%= name %>" class="rounded-circle mb-3"
+                        width="110" height="110" style="object-fit: cover;">
+                <% } else { %>
+                    <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                        style="width: 110px; height: 110px; background: #004289; color: #fff; font-size: 2rem; font-weight: 700;">
+                        <%= initials %>
+                    </div>
+                <% } %>
+                <h5 class="fw-bold mb-1" id="profile-name"><%= name %></h5>
+                <span class="badge bg-primary mb-3"><%= roleLabel(u.role_name) %></span>
+                <div class="d-grid gap-2 px-4">
+                    <a href="/student/profile/edit" class="btn btn-sm btn-outline-primary"
+                        data-form-modal="/student/profile/edit" data-form-title="Edit Profile">
+                        <i class="fas fa-edit me-1"></i>Edit Profile
+                    </a>
+                    <a href="/student/payments" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-receipt me-1"></i>Payment History
+                    </a>
+                    <a href="/student/profile/academic-record" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-id-card me-1"></i>Academic Record
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-id-card me-2"></i>Account Details</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Email</div>
+                        <div class="fw-bold"><%= u.email || '—' %></div>
+                    </div>
+                    <% if (u.student_id) { %>
+                        <div class="col-sm-6">
+                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Student Number</div>
+                            <div class="fw-bold"><%= u.student_id %></div>
+                        </div>
+                    <% } %>
+                    <div class="col-sm-6">
+                        <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Phone</div>
+                        <div class="fw-bold"><%= u.phone || 'Not set' %></div>
+                    </div>
+                    <% if (u.department) { %>
+                        <div class="col-sm-6">
+                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Department</div>
+                            <div class="fw-bold"><%= u.department %></div>
+                        </div>
+                    <% } %>
+                    <% if (admitted) { %>
+                        <div class="col-sm-6">
+                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Admitted</div>
+                            <div class="fw-bold"><%= admitted %></div>
+                        </div>
+                    <% } %>
+                    <% if (joined) { %>
+                        <div class="col-sm-6">
+                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Account Created</div>
+                            <div class="fw-bold"><%= joined %></div>
+                        </div>
+                    <% } %>
+                    <div class="col-sm-6">
+                        <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Status</div>
+                        <div>
+                            <span class="badge bg-<%= (u.is_active === 0 || u.status === 'inactive') ? 'danger' : 'success' %>">
+                                <%= (u.is_active === 0 || u.status === 'inactive') ? 'Inactive' : 'Active' %>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/student/notifications" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-bell me-1"></i>Notifications
+                    </a>
+                    <a href="/student/courses" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-book me-1"></i>My Courses
+                    </a>
+                    <a href="/student/grades" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-chart-line me-1"></i>My Grades
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

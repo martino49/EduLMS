@@ -33,8 +33,9 @@ const getNotifications = async (req, res) => {
         ]);
 
         const total = countResult[0].total;
-        res.render('admin/notifications/list', {
-            title: 'Notifications',
+    res.render('admin/notifications/list', {
+        title: 'Notifications',
+        pageTitle: 'Notifications',
             notifications,
             pagination: {
                 current: page,
@@ -57,15 +58,16 @@ const getCreateNotification = async (req, res) => {
         const recipients = await db.query(
             "SELECT id, name, email, role_id FROM users WHERE is_active = 1 ORDER BY name"
         );
-        res.render('admin/notifications/create', {
-            title: 'Create Notification',
+    res.render('admin/notifications/create', {
+        title: 'Create Notification',
+        pageTitle: 'Create Notification',
             recipients,
             students: recipients.filter((user) => user.role_id === 2),
             instructors: recipients.filter((user) => user.role_id === 3)
         });
     } catch (error) {
         console.error('Get create notification error:', error);
-        res.redirect('/admin/system/notifications');
+        res.redirect('/notifications/');
     }
 };
 
@@ -75,7 +77,7 @@ const createNotification = async (req, res) => {
 
         if (!title || !message) {
             req.flash('error_msg', 'Title and message are required');
-            return res.redirect('/admin/system/notifications/create');
+            return res.redirect('/notifications/create');
         }
 
         const notificationType = NOTIFICATION_TYPES.includes(type) ? type : 'info';
@@ -105,11 +107,11 @@ const createNotification = async (req, res) => {
         }
 
         req.flash('success_msg', `Notification sent to ${recipientIds.length} recipient(s)`);
-        res.redirect('/admin/system/notifications');
+        res.redirect('/notifications/');
     } catch (error) {
         console.error('Create notification error:', error);
         req.flash('error_msg', 'Failed to create notification');
-        res.redirect('/admin/system/notifications/create');
+        res.redirect('/notifications/create');
     }
 };
 
@@ -118,18 +120,19 @@ const getNotificationDetails = async (req, res) => {
         const rows = await db.query('SELECT * FROM notifications WHERE id = ?', [req.params.id]);
         if (rows.length === 0) {
             req.flash('error_msg', 'Notification not found');
-            return res.redirect('/admin/system/notifications');
+            return res.redirect('/notifications/');
         }
 
-        res.render('admin/notifications/view', {
-            title: 'Notification Details',
+    res.render('admin/notifications/view', {
+        title: 'Notification Details',
+        pageTitle: 'Notification Details',
             notification: rows[0],
             recipients: [],
             relatedNotifications: []
         });
     } catch (error) {
         console.error('Get notification details error:', error);
-        res.redirect('/admin/system/notifications');
+        res.redirect('/notifications/');
     }
 };
 
@@ -168,11 +171,25 @@ const bulkAction = async (req, res) => {
     }
 };
 
+const markRead = async (req, res) => {
+    try {
+        await db.query(
+            "UPDATE notifications SET status = 'read' WHERE id = ? AND user_id = ?",
+            [req.params.id, req.user.id]
+        );
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Mark read error:', error);
+        res.status(500).json({ success: false, message: 'Error updating notification' });
+    }
+};
+
 module.exports = {
     getNotifications,
     getCreateNotification,
     createNotification,
     getNotificationDetails,
     deleteNotification,
-    bulkAction
+    bulkAction,
+    markRead
 };

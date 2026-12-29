@@ -1,3 +1,35 @@
+<%
+  function getPaymentMethodIcon(method) {
+    const icons = { 'mpesa': 'mobile-alt', 'card': 'credit-card', 'bank': 'university', 'bank_transfer': 'university', 'cash': 'money-bill-wave' };
+    return icons[method] || 'money-bill';
+  }
+  function getPaymentStatusBadge(status) {
+    const statusColors = { 'completed': 'success', 'pending': 'warning', 'failed': 'danger', 'cancelled': 'secondary' };
+    return statusColors[status] || 'secondary';
+  }
+  function getPaymentStatusIcon(status) {
+    const icons = { 'completed': 'check-circle', 'pending': 'clock', 'failed': 'times-circle', 'cancelled': 'ban' };
+    return icons[status] || 'question-circle';
+  }
+  function formatDate(dateString) {
+    if (!dateString) return '—';
+    const date = new Date(dateString);
+    if (isNaN(date)) return '—';
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  function formatTime(dateString) {
+    if (!dateString) return '—';
+    const date = new Date(dateString);
+    if (isNaN(date)) return '—';
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  }
+%>
+
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Payment Records</h4>
+    <p class="text-muted mb-0">Search, filter and review every payment transaction.</p>
+</div>
+
 <div class="row">
     <!-- Search and Filters -->
     <div class="col-12 mb-4">
@@ -12,33 +44,34 @@
                     <div class="col-md-4">
                         <label for="search" class="form-label">Search</label>
                         <input type="text" class="form-control" id="search" name="search" 
-                               placeholder="Search by student name, ID, or reference..." value="<%= filters.search %>">
+                               placeholder="Search by student name, ID, or reference..." value="<%= filters && filters.search ? filters.search : '' %>">
                     </div>
                     <div class="col-md-2">
                         <label for="status" class="form-label">Status</label>
                         <select class="form-select" id="status" name="status">
                             <option value="">All Status</option>
-                            <option value="completed" <%= filters.status === 'completed' ? 'selected' : '' %>>Completed</option>
-                            <option value="pending" <%= filters.status === 'pending' ? 'selected' : '' %>>Pending</option>
-                            <option value="failed" <%= filters.status === 'failed' ? 'selected' : '' %>>Failed</option>
+                            <option value="completed" <%= filters && filters.status === 'completed' ? 'selected' : '' %>>Completed</option>
+                            <option value="pending" <%= filters && filters.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                            <option value="failed" <%= filters && filters.status === 'failed' ? 'selected' : '' %>>Failed</option>
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label for="paymentMethod" class="form-label">Method</label>
-                        <select class="form-select" id="paymentMethod" name="paymentMethod">
+                        <label for="payment_method" class="form-label">Method</label>
+                        <select class="form-select" id="payment_method" name="payment_method">
                             <option value="">All Methods</option>
-                            <option value="mpesa" <%= filters.paymentMethod === 'mpesa' ? 'selected' : '' %>>M-Pesa</option>
-                            <option value="card" <%= filters.paymentMethod === 'card' ? 'selected' : '' %>>Card</option>
-                            <option value="bank" <%= filters.paymentMethod === 'bank' ? 'selected' : '' %>>Bank Transfer</option>
+                            <option value="mpesa" <%= filters && filters.payment_method === 'mpesa' ? 'selected' : '' %>>M-Pesa</option>
+                            <option value="card" <%= filters && filters.payment_method === 'card' ? 'selected' : '' %>>Card</option>
+                            <option value="bank_transfer" <%= filters && filters.payment_method === 'bank_transfer' ? 'selected' : '' %>>Bank Transfer</option>
+                            <option value="cash" <%= filters && filters.payment_method === 'cash' ? 'selected' : '' %>>Cash</option>
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label for="minAmount" class="form-label">Min Amount</label>
-                        <input type="number" class="form-control" id="minAmount" name="minAmount" value="<%= filters.minAmount %>">
+                        <label for="start_date" class="form-label">From</label>
+                        <input type="date" class="form-control" id="start_date" name="start_date" value="<%= filters && filters.start_date ? filters.start_date : '' %>">
                     </div>
                     <div class="col-md-2">
-                        <label for="maxAmount" class="form-label">Max Amount</label>
-                        <input type="number" class="form-control" id="maxAmount" name="maxAmount" value="<%= filters.maxAmount %>">
+                        <label for="end_date" class="form-label">To</label>
+                        <input type="date" class="form-control" id="end_date" name="end_date" value="<%= filters && filters.end_date ? filters.end_date : '' %>">
                     </div>
                     <div class="col-12">
                         <button type="submit" class="btn btn-primary">
@@ -46,9 +79,6 @@
                         </button>
                         <a href="/finance/payments/records" class="btn btn-outline-secondary">
                             <i class="fas fa-times me-2"></i>Clear
-                        </a>
-                        <a href="/finance/payments/export?<%= new URLSearchParams(filters).toString() %>" class="btn btn-outline-success float-end">
-                            <i class="fas fa-download me-2"></i>Export to Excel
                         </a>
                     </div>
                 </form>
@@ -62,31 +92,11 @@
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="card-title mb-0">
                     <i class="fas fa-receipt me-2"></i>Payment Records
-                    <span class="badge bg-primary ms-2"><%= total %> records</span>
+                    <span class="badge bg-primary ms-2"><%= (typeof total !== 'undefined' && total) || 0 %> records</span>
                 </h5>
-                <div class="dropdown">
-                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                        <i class="fas fa-cog me-2"></i>Actions
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li>
-                            <a class="dropdown-item" href="/finance/payments/export?<%= new URLSearchParams(filters).toString() %>">
-                                <i class="fas fa-download me-2"></i>Export to Excel
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item" href="/finance/payments/export?format=pdf&<%= new URLSearchParams(filters).toString() %>">
-                                <i class="fas fa-file-pdf me-2"></i>Export to PDF
-                            </a>
-                        </li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li>
-                            <a class="dropdown-item" href="/finance/invoices/generate">
-                                <i class="fas fa-file-invoice me-2"></i>Generate Invoice
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                <a href="/finance/payments/manual-entry" class="btn btn-sm btn-brand-outline">
+                    <i class="fas fa-plus me-2"></i>Manual Entry
+                </a>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -106,7 +116,7 @@
                             <% if (payments && payments.length > 0) { %>
                                 <% payments.forEach((payment, index) => { %>
                                     <tr>
-                                        <td><%= ((pagination && pagination.current) || 1 - 1) * (limit || 20) + index + 1 %></td>
+                                        <td><%= (((pagination && pagination.current) || 1) - 1) * 20 + index + 1 %></td>
                                         <td>
                                             <div class="d-flex align-items-center">
                                                 <img src="<%= (payment.student && payment.student.user ? payment.student.user.avatar : null) || '/images/avatars/default.png' %>" 
@@ -115,8 +125,8 @@
                                                 <div>
                                                     <div class="fw-bold"><%= (payment.student && payment.student.user ? payment.student.user.firstName : '') %> <%= (payment.student && payment.student.user ? payment.student.user.lastName : '') %></div>
                                                     <div class="text-muted small">
-                                                        <div><%= payment.student.studentId %></div>
-                                                        <div><%= payment.student.program %></div>
+                                                        <div><%= payment.student_id %></div>
+                                                        <div><%= payment.fee_name || '' %></div>
                                                         <div><i class="fas fa-envelope me-1"></i><%= (payment.student && payment.student.user ? payment.student.user.email : '') %></div>
                                                     </div>
                                                 </div>
@@ -145,7 +155,7 @@
                                         </td>
                                         <td>
                                             <div class="text-end">
-                                                <div class="fw-bold h5 text-success">$<%= payment.amount %></div>
+                                                <div class="fw-bold h5 text-success">KES <%= payment.amount %></div>
                                                 <div class="text-muted small">Fee Payment</div>
                                             </div>
                                         </td>
@@ -166,26 +176,24 @@
                                             </div>
                                         </td>
                                         <td>
-                                            <div class="btn-group-vertical btn-group-sm">
-                                                <a href="/finance/payments/<%= payment._id %>" class="btn btn-outline-primary">
-                                                    <i class="fas fa-eye me-1"></i>View
-                                                </a>
-                                                <a href="/finance/payments/<%= payment._id %>/receipt" class="btn btn-outline-success">
-                                                    <i class="fas fa-receipt me-1"></i>Receipt
-                                                </a>
-                                                <% if (payment.status === 'pending') { %>
-                                                    <button class="btn btn-outline-warning verify-payment" data-payment-id="<%= payment._id %>">
+                                            <% if (payment.status === 'pending') { %>
+                                                <form method="POST" action="/finance/payments/verify/<%= payment.id %>" class="d-inline"
+                                                    onsubmit="return confirm('Verify this payment as completed?')">
+                                                    <input type="hidden" name="status" value="completed">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success">
                                                         <i class="fas fa-check me-1"></i>Verify
                                                     </button>
-                                                <% } %>
-                                            </div>
+                                                </form>
+                                            <% } else { %>
+                                                <span class="text-muted small">—</span>
+                                            <% } %>
                                         </td>
                                     </tr>
                                 <% }); %>
                             <% } else { %>
                                 <tr>
                                     <td colspan="7" class="text-center py-5">
-                                        <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+                                        <i class="fas fa-receipt fa-3x mb-3"></i>
                                         <h5 class="text-muted">No payment records found</h5>
                                         <p class="text-muted">Try adjusting your search criteria</p>
                                         <a href="/finance/payments/records" class="btn btn-primary">
@@ -199,16 +207,20 @@
                 </div>
 
                 <!-- Pagination -->
-                <% if ((pagination ? pagination.totalPages : 1) > 1) { %>
+                <% if (pagination && pagination.pages > 1) { %>
                     <div class="d-flex justify-content-between align-items-center mt-4">
                         <div class="text-muted">
-                            Showing <%= (((pagination && pagination.current) || 1) - 1) * (limit || 20) + 1 %> to <%= Math.min(((pagination && pagination.current) || 1) * (limit || 20), total) %> of <%= total %> entries
+                            Showing <%= (((pagination.current || 1) - 1) * 20) + 1 %> to <%= Math.min((pagination.current || 1) * 20, pagination.total) %> of <%= pagination.total %> entries
                         </div>
-<%- include('../../partials/pagination', {
-                currentPage: (pagination && pagination.current) || 1,
-                totalPages: (pagination && pagination.totalPages) || 1,
-                buildPageUrl: function(page) {
-                                const params = new URLSearchParams(filters);
+                        <%- include('../../partials/pagination', {
+                            currentPage: pagination.current || 1,
+                            totalPages: pagination.pages,
+                            buildPageUrl: function(page) {
+                                const params = new URLSearchParams();
+                                const f = filters || {};
+                                ['search', 'status', 'payment_method', 'fee_type', 'start_date', 'end_date'].forEach(function(k) {
+                                    if (f[k]) params.set(k, f[k]);
+                                });
                                 params.set('page', page);
                                 return '/finance/payments/records?' + params.toString();
                             }
@@ -234,50 +246,6 @@ $(document).ready(function() {
             info: "Showing _START_ to _END_ of _TOTAL_ entries",
             infoEmpty: "Showing 0 to 0 of 0 entries",
             infoFiltered: "(filtered from _MAX_ total entries)"
-        },
-        buttons: [
-            {
-                extend: 'excel',
-                text: '<i class="fas fa-file-excel me-2"></i>Excel',
-                className: 'btn btn-success'
-            },
-            {
-                extend: 'pdf',
-                text: '<i class="fas fa-file-pdf me-2"></i>PDF',
-                className: 'btn btn-danger'
-            },
-            {
-                extend: 'print',
-                text: '<i class="fas fa-print me-2"></i>Print',
-                className: 'btn btn-info'
-            }
-        ]
-    });
-});
-
-// Verify Payment
-document.querySelectorAll('.verify-payment').forEach(button => {
-    button.addEventListener('click', function() {
-        const paymentId = this.dataset.paymentId;
-        if (confirm('Are you sure you want to verify this payment?')) {
-            fetch(`/finance/payments/${paymentId}/verify`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Error verifying payment: ' + data.message);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Error verifying payment');
-            });
         }
     });
 });
@@ -286,7 +254,9 @@ function getPaymentMethodIcon(method) {
     const icons = {
         'mpesa': 'mobile-alt',
         'card': 'credit-card',
-        'bank': 'university'
+        'bank': 'university',
+        'bank_transfer': 'university',
+        'cash': 'money-bill-wave'
     };
     return icons[method] || 'money-bill';
 }
@@ -312,7 +282,9 @@ function getPaymentStatusIcon(status) {
 }
 
 function formatDate(dateString) {
+    if (!dateString) return '—';
     const date = new Date(dateString);
+    if (isNaN(date)) return '—';
     return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
@@ -331,7 +303,7 @@ function formatTime(dateString) {
 
 <style>
 #recordsTable tbody tr:hover {
-    background-color: rgba(0, 123, 255, 0.05);
+    background-color: rgba(0, 66, 137, 0.05);
 }
 
 .btn-group-vertical .btn {

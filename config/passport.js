@@ -11,7 +11,7 @@ module.exports = function(passport) {
       }, 
       async (req, email, password, done) => {
         try {
-          console.log(`🔐 Passport login attempt for: ${email}`);
+          console.log(`Passport login attempt for: ${email}`);
           
           // FIXED: Use pool.query() instead of db.query()
           const [users] = await pool.query(
@@ -23,23 +23,23 @@ module.exports = function(passport) {
           );
 
           if (users.length === 0) {
-            console.log('❌ No account found with email:', email);
+            console.log('No account found with email:', email);
             req.flash('error_msg', 'No account found with that email address');
             return done(null, false);
           }
 
           const user = users[0];
-          console.log(`✅ User found: ${user.name} (${user.role_name})`);
+          console.log(`User found: ${user.name} (${user.role_name})`);
 
           // Check password
           const isMatch = await bcrypt.compare(password, user.password);
           if (!isMatch) {
-            console.log('❌ Password incorrect for user:', email);
+            console.log('Password incorrect for user:', email);
             req.flash('error_msg', 'Password is incorrect');
             return done(null, false);
           }
 
-          console.log('✅ Password verified successfully');
+          console.log('Password verified successfully');
 
           // Update last login
           await pool.query(
@@ -54,15 +54,15 @@ module.exports = function(passport) {
                VALUES (?, 'login', 'users', ?, ?, ?)`,
               [user.id, user.id, req.ip, req.get('User-Agent') || 'Unknown']
             );
-            console.log('📝 Login activity logged');
+            console.log('Login activity logged');
           } catch (logError) {
-            console.warn('⚠️ Could not log login activity (table might not exist):', logError.message);
+            console.warn('Could not log login activity (table might not exist):', logError.message);
           }
 
-          console.log(`✅ Login successful for: ${user.name}`);
+          console.log(`Login successful for: ${user.name}`);
           return done(null, user);
         } catch (err) {
-          console.error('❌ Passport login error:', err);
+          console.error('Passport login error:', err);
           return done(err);
         }
       }
@@ -75,7 +75,7 @@ module.exports = function(passport) {
 
   passport.deserializeUser(async (id, done) => {
     try {
-      console.log(`🔍 Deserializing user ID: ${id}`);
+      console.log(`Deserializing user ID: ${id}`);
       
       // FIXED: Use pool.query() instead of db.query()
       const [users] = await pool.query(
@@ -87,7 +87,7 @@ module.exports = function(passport) {
       );
       
       if (users.length === 0) {
-        console.log('❌ User not found during deserialization:', id);
+        console.log('User not found during deserialization:', id);
         return done(null, false);
       }
       
@@ -95,10 +95,10 @@ module.exports = function(passport) {
       
       // Remove password from user object
       const { password, ...userWithoutPassword } = user;
-      console.log(`✅ User deserialized: ${userWithoutPassword.name} (${userWithoutPassword.role_name})`);
+      console.log(`User deserialized: ${userWithoutPassword.name} (${userWithoutPassword.role_name})`);
       done(null, userWithoutPassword);
     } catch (err) {
-      console.error('❌ Passport deserialize error:', err);
+      console.error('Passport deserialize error:', err);
       done(err);
     }
   });

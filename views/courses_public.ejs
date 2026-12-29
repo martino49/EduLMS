@@ -1,142 +1,168 @@
-<div class="row mb-5 text-center">
-    <div class="col-lg-8 mx-auto">
-        <h1 class="display-4 fw-bold mb-3">Explore Our Courses</h1>
-        <p class="lead text-muted">Discover a world of knowledge with our expertly curated courses.</p>
+<%
+  const courseList = (typeof courses !== 'undefined' && courses) ? courses : [];
+  const categories = [];
+  courseList.forEach(function (c) {
+    if (c.category && categories.indexOf(c.category) === -1) categories.push(c.category);
+  });
+  const totalEnrolled = courseList.reduce(function (s, c) { return s + Number(c.enrolled_count || 0); }, 0);
+  const instructorNames = courseList.reduce(function (acc, c) {
+    const n = String(c.instructor_name || '').trim();
+    if (n && acc.indexOf(n) === -1) acc.push(n);
+    return acc;
+  }, []);
+  function initials(name) {
+    return String(name || '?').trim().split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
+  }
+  const role = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.role_name : null;
+%>
 
-        <div class="d-flex justify-content-center gap-2 mt-4">
-            <button class="btn btn-dark rounded-pill px-4">All Courses</button>
-            <button class="btn btn-outline-dark rounded-pill px-4">Development</button>
-            <button class="btn btn-outline-dark rounded-pill px-4">Design</button>
-            <button class="btn btn-outline-dark rounded-pill px-4">Business</button>
+<div class="container py-5">
+    <!-- Hero -->
+    <div class="row mb-5">
+        <div class="col-lg-8 mx-auto text-center">
+            <h1 class="display-5 fw-bold mb-3" style="color: #004289;">Explore Our Courses</h1>
+            <p class="lead text-muted">Browse the full course catalog, check fees and enrollment, and start learning.</p>
+            <% if (courseList.length > 0) { %>
+            <div class="d-flex justify-content-center gap-5 mt-4 flex-wrap">
+                <div>
+                    <div class="h3 fw-bold mb-0" style="color: #0177B4;"><%= courseList.length %></div>
+                    <small class="text-muted">Courses</small>
+                </div>
+                <div>
+                    <div class="h3 fw-bold mb-0" style="color: #0177B4;"><%= totalEnrolled %></div>
+                    <small class="text-muted">Enrollments</small>
+                </div>
+                <div>
+                    <div class="h3 fw-bold mb-0" style="color: #0177B4;"><%= instructorNames.length %></div>
+                    <small class="text-muted">Instructors</small>
+                </div>
+            </div>
+            <% } %>
         </div>
+    </div>
+
+    <% if (courseList.length > 0) { %>
+    <!-- Search -->
+    <div class="row mb-4">
+        <div class="col-md-6 mx-auto">
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0"><i class="fas fa-search"></i></span>
+                <input type="text" id="courseSearch" class="form-control border-start-0"
+                    placeholder="Search by title, code, or instructor..."
+                    value="<%= typeof searchQuery !== 'undefined' && searchQuery ? searchQuery : '' %>">
+            </div>
+        </div>
+    </div>
+    <% if (categories.length > 0) { %>
+    <div class="d-flex justify-content-center gap-2 mb-4 flex-wrap" id="categoryChips">
+        <button class="btn btn-sm btn-primary rounded-pill px-3 category-chip" data-category="">All</button>
+        <% categories.forEach(function (cat) { %>
+        <button class="btn btn-sm btn-outline-primary rounded-pill px-3 category-chip" data-category="<%= cat %>"><%= cat %></button>
+        <% }); %>
+    </div>
+    <% } %>
+    <% } %>
+
+    <!-- Course grid -->
+    <div class="row g-4" id="courseGrid">
+        <% if (courseList.length === 0) { %>
+        <div class="col-12">
+            <div class="text-center text-muted py-5">
+                <i class="fas fa-book-open fa-3x mb-3 opacity-50"></i>
+                <p class="mb-1">No courses have been published yet.</p>
+                <% if (role === 'admin') { %>
+                <a href="/admin/courses/create" class="btn btn-sm btn-primary mt-2">
+                    <i class="fas fa-plus me-1"></i>Create the first course
+                </a>
+                <% } %>
+            </div>
+        </div>
+        <% } %>
+        <% courseList.forEach(function (course) { %>
+        <div class="col-md-6 col-lg-4 course-card"
+            data-category="<%= course.category || '' %>"
+            data-search="<%= String((course.title || '') + ' ' + (course.course_code || '') + ' ' + (course.instructor_name || '') + ' ' + (course.category || '')).toLowerCase() %>">
+            <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
+                <div class="position-relative" style="height: 160px; background: linear-gradient(120deg, #004289, #019ce2);">
+                    <img src="/<%= course.course_image ? String(course.course_image).replace(/^\/+/, '') : 'images/courses/default-course.jpg' %>"
+                        alt="<%= course.title %>"
+                        style="width: 100%; height: 100%; object-fit: cover;"
+                        onerror="this.style.display='none'">
+                    <div class="position-absolute top-0 start-0 w-100 h-100"
+                        style="background: linear-gradient(180deg, rgba(0,66,137,0.10), rgba(0,40,82,0.55)); pointer-events: none;"></div>
+                    <div class="position-absolute bottom-0 start-0 end-0 d-flex justify-content-between align-items-end p-3">
+                        <span class="text-white fw-bold" style="letter-spacing: 2px; text-shadow: 0 1px 3px rgba(0,0,0,0.45);"><%= course.course_code || 'COURSE' %></span>
+                        <span class="badge bg-white text-dark rounded-pill"><%= course.credits || 0 %> credits</span>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h5 class="card-title fw-bold mb-0"><%= course.title %></h5>
+                        <span class="badge rounded-pill ms-2 flex-shrink-0" style="background: #e8f7e6; color: #35A321;">Active</span>
+                    </div>
+                    <p class="card-text text-muted small mt-2 mb-0">
+                        <% if (course.description) { %><%= String(course.description).substring(0, 140) %><% if (String(course.description).length > 140) { %>...<% } %><% } else { %>Course description coming soon.<% } %>
+                    </p>
+                    <div class="d-flex align-items-center mt-3 pt-3 border-top">
+                        <span class="rounded-circle d-flex align-items-center justify-content-center me-2 text-white fw-bold flex-shrink-0"
+                            style="width: 34px; height: 34px; background: #0177B4; font-size: 0.75rem;"><%= initials(course.instructor_name) %></span>
+                        <small class="text-muted"><%= course.instructor_name || 'To be announced' %></small>
+                        <div class="ms-auto text-end">
+                            <div class="fw-bold" style="color: #004289;">KES <%= Number(course.fee_amount || 0).toLocaleString() %></div>
+                            <small class="text-muted"><%= Number(course.enrolled_count || 0) %> enrolled</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-white p-3 border-0 pt-0">
+                    <% if (role === 'admin') { %>
+                    <a href="/admin/courses/<%= course.id %>" class="btn btn-outline-primary w-100 rounded-pill">
+                        <i class="fas fa-cog me-1"></i>Manage Course
+                    </a>
+                    <% } else if (role === 'instructor' && currentUser && course.teacher_id === currentUser.id) { %>
+                    <a href="/instructor/courses/<%= course.id %>" class="btn btn-outline-primary w-100 rounded-pill">
+                        <i class="fas fa-cog me-1"></i>Manage Course
+                    </a>
+                    <% } else if (role === 'student') { %>
+                    <a href="/student/courses/enroll" class="btn btn-primary w-100 rounded-pill">
+                        <i class="fas fa-user-plus me-1"></i>Enroll Now
+                    </a>
+                    <% } else { %>
+                    <a href="/auth/register" class="btn btn-primary w-100 rounded-pill">
+                        <i class="fas fa-user-plus me-1"></i>Enroll Now
+                    </a>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+        <% }); %>
     </div>
 </div>
 
-<div class="row g-4 mb-5">
-    <!-- Course Card 1 -->
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden hover-lift">
-            <div class="position-relative">
-                <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80"
-                    class="card-img-top" alt="Web Development" style="height: 200px; object-fit: cover;">
-                <span
-                    class="badge bg-white text-dark position-absolute top-0 end-0 m-3 rounded-pill shadow-sm">Development</span>
-            </div>
-            <div class="card-body p-4">
-                <div class="d-flex align-items-center mb-2">
-                    <div class="text-warning small me-2">
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star-half-alt"></i>
-                    </div>
-                    <small class="text-muted">(4.8)</small>
-                </div>
-                <h5 class="card-title fw-bold mb-2">Full Stack Web Development Bootcamp</h5>
-                <p class="card-text text-muted small line-clamp-2">Learn MERN stack from scratch and build professional
-                    web applications.</p>
-
-                <div class="d-flex align-items-center mt-3 pt-3 border-top">
-                    <div
-                        class="avatar-sm bg-light rounded-circle d-flex align-items-center justify-content-center me-2">
-                        <i class="fas fa-user text-muted"></i>
-                    </div>
-                    <small class="text-muted">Dr. Angela Yu</small>
-                    <div class="ms-auto fw-bold text-primary">$89.99</div>
-                </div>
-            </div>
-            <div class="card-footer bg-white p-3 border-0">
-                <a href="/auth/register" class="btn btn-outline-primary w-100 rounded-pill">Enroll Now</a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Course Card 2 -->
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden hover-lift">
-            <div class="position-relative">
-                <img src="https://images.unsplash.com/photo-1561070791-2526d30994b5?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80"
-                    class="card-img-top" alt="Graphic Design" style="height: 200px; object-fit: cover;">
-                <span
-                    class="badge bg-white text-dark position-absolute top-0 end-0 m-3 rounded-pill shadow-sm">Design</span>
-            </div>
-            <div class="card-body p-4">
-                <div class="d-flex align-items-center mb-2">
-                    <div class="text-warning small me-2">
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                    </div>
-                    <small class="text-muted">(5.0)</small>
-                </div>
-                <h5 class="card-title fw-bold mb-2">Graphic Design Masterclass</h5>
-                <p class="card-text text-muted small line-clamp-2">Master Adobe Photoshop, Illustrator, and InDesign
-                    with real-world projects.</p>
-
-                <div class="d-flex align-items-center mt-3 pt-3 border-top">
-                    <div
-                        class="avatar-sm bg-light rounded-circle d-flex align-items-center justify-content-center me-2">
-                        <i class="fas fa-user text-muted"></i>
-                    </div>
-                    <small class="text-muted">Lindsay Marsh</small>
-                    <div class="ms-auto fw-bold text-primary">$49.99</div>
-                </div>
-            </div>
-            <div class="card-footer bg-white p-3 border-0">
-                <a href="/auth/register" class="btn btn-outline-primary w-100 rounded-pill">Enroll Now</a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Course Card 3 -->
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden hover-lift">
-            <div class="position-relative">
-                <img src="https://images.unsplash.com/photo-1556761175-5973dc0f32e7?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80"
-                    class="card-img-top" alt="Business" style="height: 200px; object-fit: cover;">
-                <span
-                    class="badge bg-white text-dark position-absolute top-0 end-0 m-3 rounded-pill shadow-sm">Business</span>
-            </div>
-            <div class="card-body p-4">
-                <div class="d-flex align-items-center mb-2">
-                    <div class="text-warning small me-2">
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="fas fa-star"></i>
-                        <i class="far fa-star"></i>
-                    </div>
-                    <small class="text-muted">(4.5)</small>
-                </div>
-                <h5 class="card-title fw-bold mb-2">Business Strategy & Leadership</h5>
-                <p class="card-text text-muted small line-clamp-2">Develop the skills to lead teams and make strategic
-                    business decisions.</p>
-
-                <div class="d-flex align-items-center mt-3 pt-3 border-top">
-                    <div
-                        class="avatar-sm bg-light rounded-circle d-flex align-items-center justify-content-center me-2">
-                        <i class="fas fa-user text-muted"></i>
-                    </div>
-                    <small class="text-muted">Chris Haroun</small>
-                    <div class="ms-auto fw-bold text-primary">$79.99</div>
-                </div>
-            </div>
-            <div class="card-footer bg-white p-3 border-0">
-                <a href="/auth/register" class="btn btn-outline-primary w-100 rounded-pill">Enroll Now</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="row align-items-center bg-light rounded-4 p-5 mb-5 mx-1">
-    <div class="col-lg-8">
-        <h3 class="fw-bold mb-2">Not sure where to start?</h3>
-        <p class="text-muted mb-0">Take our quick career assessment to find the perfect course for your goals.</p>
-    </div>
-    <div class="col-lg-4 text-center text-lg-end mt-4 mt-lg-0">
-        <a href="#" class="btn btn-dark rounded-pill px-4">Take Assessment</a>
-    </div>
-</div>
+<script>
+(function () {
+    var searchInput = document.getElementById('courseSearch');
+    var chips = document.querySelectorAll('.category-chip');
+    var activeCategory = '';
+    function applyFilters() {
+        var q = searchInput ? searchInput.value.toLowerCase().trim() : '';
+        document.querySelectorAll('.course-card').forEach(function (card) {
+            var matchQ = !q || (card.dataset.search || '').indexOf(q) !== -1;
+            var matchC = !activeCategory || (card.dataset.category || '') === activeCategory;
+            card.style.display = (matchQ && matchC) ? '' : 'none';
+        });
+    }
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+        if (searchInput.value.trim()) applyFilters();
+    }
+    chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+            activeCategory = chip.dataset.category || '';
+            chips.forEach(function (c) { c.classList.remove('btn-primary'); c.classList.add('btn-outline-primary'); });
+            chip.classList.remove('btn-outline-primary');
+            chip.classList.add('btn-primary');
+            applyFilters();
+        });
+    });
+})();
+</script>

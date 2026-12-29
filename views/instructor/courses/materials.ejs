@@ -1,3 +1,8 @@
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Course Materials</h4>
+    <p class="text-muted mb-0">Upload new materials and manage the course repository.</p>
+</div>
+
 <div class="row">
         <div class="col-md-4">
             <div class="card shadow-sm mb-4">
@@ -5,8 +10,12 @@
                     <h5 class="mb-0 text-primary fw-bold text-uppercase small">Upload Material</h5>
                 </div>
                 <div class="card-body">
+                    <button type="button" class="btn btn-primary w-100" data-form-modal="#materialUploadForm"
+                        data-form-title="Upload Material">
+                        <i class="fas fa-cloud-upload-alt me-2"></i>Upload Resource
+                    </button>
                     <form action="/instructor/courses/<%= course.id %>/materials" method="POST"
-                        enctype="multipart/form-data">
+                        enctype="multipart/form-data" id="materialUploadForm" class="d-none mt-3">
                         <div class="mb-3">
                             <label class="form-label small fw-bold">Title</label>
                             <input type="text" name="title" class="form-control"
@@ -53,7 +62,7 @@
                                         <tr>
                                             <td class="ps-4">
                                                 <div class="d-flex align-items-center">
-                                                    <i class="fas fa-file-pdf text-danger fa-lg me-3"></i>
+                                                    <i class="fas fa-file-pdf fa-lg me-3"></i>
                                                     <div>
                                                         <div class="fw-bold text-dark">
                                                             <%= material.title %>
@@ -76,9 +85,14 @@
                                                         class="btn btn-sm btn-light border" target="_blank">
                                                         <i class="fas fa-download"></i>
                                                     </a>
-                                                    <button class="btn btn-sm btn-light border text-danger">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
+                                                    <form method="POST"
+                                                        action="/instructor/courses/<%= course.id %>/materials/<%= material.id %>/delete"
+                                                        class="d-inline" onsubmit="return confirm('Delete this material?');">
+                                                        <button type="submit" class="btn btn-sm btn-light border text-danger"
+                                                            title="Delete material">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    </form>
                                                 </div>
                                             </td>
                                         </tr>

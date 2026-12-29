@@ -21,14 +21,14 @@ const isProduction = process.env.NODE_ENV === 'production';
 const isDevelopment = process.env.NODE_ENV === 'development';
 
 // Log environment status safely
-console.log(`🌐 Application Mode: ${process.env.NODE_ENV || 'undefined'}`);
+console.log(`Application Mode: ${process.env.NODE_ENV || 'undefined'}`);
 if (isProduction) {
   const essentialEnvs = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'SESSION_SECRET'];
   const missing = essentialEnvs.filter(env => !process.env[env] && !process.env.DATABASE_URL);
   if (missing.length > 0) {
-    console.warn(`⚠️  Missing essential production environment variables: ${missing.join(', ')}`);
+    console.warn(` Missing essential production environment variables: ${missing.join(', ')}`);
   } else {
-    console.log('✅ All essential environment variables are present');
+    console.log('All essential environment variables are present');
   }
 }
 
@@ -54,11 +54,12 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://checkout.chapa.co"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com", "https://cdn.datatables.net"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://checkout.chapa.co", "https://code.jquery.com", "https://cdn.datatables.net"],
+      scriptSrcAttr: ["'unsafe-inline'"],
       fontSrc: ["'self'", "https://cdnjs.cloudflare.com", "https://fonts.gstatic.com"],
       imgSrc: ["'self'", "data:", "https:", "blob:"],
-      connectSrc: ["'self'", "https://api.chapa.co", "https://checkout.chapa.co"],
+      connectSrc: ["'self'", "https://api.chapa.co", "https://checkout.chapa.co", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"],
       frameSrc: ["'self'", "https://checkout.chapa.co"]
     }
   },
@@ -77,8 +78,35 @@ const limiter = rateLimit({
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // limit each IP to 10 auth requests per windowMs
-  message: 'Too many authentication attempts, please try again later.'
+  max: 10, // limit each IP to 10 auth SUBMISSIONS per windowMs
+  // Browsing auth pages (GET) must not consume the brute-force quota —
+  // only actual login/register/reset submissions are counted.
+  skip: (req) => req.method === 'GET',
+  handler: (req, res) => {
+    // Friendly, branded cooldown page instead of a raw 429 text response
+    res.status(429).send(
+      '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+      '<title>Just a moment — EduLMS</title></head>' +
+      '<body style="margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:#f6f9fc;color:#0f172a;' +
+      'display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;">' +
+      '<div style="background:#fff;border:1px solid #e4ebf3;border-radius:16px;' +
+      'box-shadow:0 20px 45px rgba(15,23,42,.10);max-width:460px;width:100%;padding:42px 38px;text-align:center;">' +
+      '<img src="/img/logo.png" alt="EduLMS" style="height:44px;margin-bottom:24px;">' +
+      '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#004289" stroke-width="1.6" ' +
+      'stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:16px;">' +
+      '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>' +
+      '<h1 style="font-size:1.35rem;font-weight:800;color:#004289;margin:0 0 10px;">Whoa there — too many attempts</h1>' +
+      '<p style="color:#475569;font-size:0.92rem;line-height:1.6;margin:0 0 26px;">' +
+      'For your security, signing in is on a short cooldown after several attempts from this device. ' +
+      'Please wait about <strong>15 minutes</strong>, then try again. Your account is fine.</p>' +
+      '<a href="/auth/login" style="display:inline-block;background:#004289;color:#fff;text-decoration:none;' +
+      'font-weight:600;font-size:0.9rem;padding:11px 22px;border-radius:10px;margin-right:8px;">Back to Sign In</a>' +
+      '<a href="/help" style="display:inline-block;background:#fff;color:#004289;border:1.5px solid rgba(0,66,137,.3);' +
+      'text-decoration:none;font-weight:600;font-size:0.9rem;padding:11px 22px;border-radius:10px;">Help Center</a>' +
+      '</div></body></html>'
+    );
+  }
 });
 
 app.use(limiter);
@@ -105,7 +133,7 @@ if (!isVercel) {
       { flags: 'a' }
     );
   } catch (error) {
-    console.warn('⚠️ Logging setup failed (likely read-only filesystem):', error.message);
+    console.warn('Logging setup failed (likely read-only filesystem):', error.message);
   }
 }
 
@@ -146,7 +174,7 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 // Session configuration
 const SESSION_FALLBACK_SECRET = 'edu-lms-session-secret-key-2024';
 if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
-  console.error('❌ SESSION_SECRET must be set in production (cookies are signed with it).');
+  console.error('SESSION_SECRET must be set in production (cookies are signed with it).');
   process.exit(1);
 }
 
@@ -205,14 +233,14 @@ const testDatabaseConnection = async () => {
 
     // Perform initial health check
     const health = await checkDatabaseHealth();
-    console.log('📊 Database health:', health.healthy ? 'Healthy' : 'Unhealthy');
+    console.log('Database health:', health.healthy ? 'Healthy' : 'Unhealthy');
 
   } catch (err) {
-    console.error('❌ Database connection failed: ' + err.message);
+    console.error('Database connection failed: ' + err.message);
     if (!isProduction) {
       process.exit(1);
     } else {
-      console.error('⚠️ Continuing in production mode despite DB failure. Requests will fail until DB is available.');
+      console.error('Continuing in production mode despite DB failure. Requests will fail until DB is available.');
     }
   }
 };
@@ -232,10 +260,10 @@ const safeRequireRoute = (routePath, routeName) => {
     if (typeof route !== 'function' && typeof route !== 'object') {
       throw new Error(`Route ${routeName} did not export a valid router`);
     }
-    // console.log(`✅ ${routeName} routes loaded`);
+    // console.log(`${routeName} routes loaded`);
     return route;
   } catch (error) {
-    console.error(`❌ ${routeName} routes failed:`, error.message);
+    console.error(`${routeName} routes failed:`, error.message);
 
     // Create a fallback router for missing routes
     const fallbackRouter = express.Router();
@@ -288,24 +316,24 @@ app.use(errorHandler);
 
 // Graceful shutdown handling - Use the imported gracefulShutdown
 process.on('SIGINT', () => {
-  console.log('\n🛑 Received SIGINT. Shutting down gracefully...');
+  console.log('\nReceived SIGINT. Shutting down gracefully...');
   gracefulShutdown();
 });
 
 process.on('SIGTERM', () => {
-  console.log('\n🛑 Received SIGTERM. Shutting down gracefully...');
+  console.log('\nReceived SIGTERM. Shutting down gracefully...');
   gracefulShutdown();
 });
 
 // Unhandled promise rejection handler
 process.on('unhandledRejection', (err) => {
-  console.log('❌ Unhandled Promise Rejection:', err);
+  console.log('Unhandled Promise Rejection:', err);
   gracefulShutdown();
 });
 
 // Uncaught exception handler
 process.on('uncaughtException', (err) => {
-  console.log('❌ Uncaught Exception:', err);
+  console.log('Uncaught Exception:', err);
   gracefulShutdown();
 });
 
@@ -318,14 +346,14 @@ const startServer = async (port) => {
 
     const server = app.listen(port, () => {
       //       console.log(`
-      // 🚀 EduLMS Server Started Successfully!
+      //EduLMS Server Started Successfully!
       // ----------------------------------------
-      // 🌍 Environment: ${process.env.NODE_ENV || 'development'}
-      // 📚 Application: ${process.env.SITE_NAME || 'EduLMS'}
-      // 🔗 URL: http://localhost:${port}
-      // 📊 Version: ${process.env.APP_VERSION || '1.0.0'}
+      //Environment: ${process.env.NODE_ENV || 'development'}
+      //Application: ${process.env.SITE_NAME || 'EduLMS'}
+      //URL: http://localhost:${port}
+      //Version: ${process.env.APP_VERSION || '1.0.0'}
       // ⏰ Started: ${new Date().toLocaleString()}
-      // 💾 Database: Connected
+      //Database: Connected
       // ----------------------------------------
       //       `);
       console.log(` Application: ${process.env.SITE_NAME || 'EduLMS'}
@@ -334,17 +362,17 @@ const startServer = async (port) => {
 
     server.on('error', (err) => {
       if (err.code === 'EADDRINUSE') {
-        console.log(`⚠️  Port ${port} is busy, trying port ${port + 1}...`);
+        console.log(` Port ${port} is busy, trying port ${port + 1}...`);
         startServer(port + 1);
       } else {
-        console.error('❌ Server error:', err);
+        console.error('Server error:', err);
         gracefulShutdown();
       }
     });
 
     return server;
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    console.error('Failed to start server:', error);
     process.exit(1);
   }
 };

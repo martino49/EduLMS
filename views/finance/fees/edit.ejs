@@ -1,0 +1,103 @@
+<%
+  function cap(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  }
+  function dateInputValue(d) {
+    if (!d) return '';
+    const dt = new Date(d);
+    return isNaN(dt) ? '' : dt.toISOString().slice(0, 10);
+  }
+%>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card fin-card">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0 fin-heading">
+          <i class="fas fa-edit me-2"></i>Edit Fee Structure
+          <span class="badge bg-primary ms-2">#<%= feeStructure.id %></span>
+        </h5>
+        <a href="/finance/fees" class="btn btn-sm btn-outline-secondary">
+          <i class="fas fa-arrow-left me-1"></i>Back to Billing Config
+        </a>
+      </div>
+      <div class="card-body">
+        <form method="POST" action="/finance/fees/edit/<%= feeStructure.id %>">
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="name" class="form-label">Fee Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="name" name="name" required value="<%= feeStructure.name || '' %>">
+            </div>
+
+            <div class="col-12">
+              <label for="description" class="form-label">Description</label>
+              <textarea class="form-control" id="description" name="description" rows="3"><%= feeStructure.description || '' %></textarea>
+            </div>
+
+            <div class="col-md-6">
+              <label for="amount" class="form-label">Amount (KES) <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" id="amount" name="amount" step="0.01" min="1" required
+                value="<%= feeStructure.amount != null ? feeStructure.amount : '' %>">
+            </div>
+
+            <div class="col-md-6">
+              <label for="fee_type" class="form-label">Fee Type <span class="text-danger">*</span></label>
+              <select class="form-select" id="fee_type" name="fee_type" required>
+                <option value="">Select type...</option>
+                <% (feeTypes || []).forEach(function(ft) { %>
+                  <option value="<%= ft %>" <%= feeStructure.fee_type === ft ? 'selected' : '' %>><%= cap(ft) %></option>
+                <% }); %>
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label for="academic_year" class="form-label">Academic Year</label>
+              <input type="number" class="form-control" id="academic_year" name="academic_year" min="2000" max="2100"
+                value="<%= feeStructure.academic_year != null ? feeStructure.academic_year : '' %>">
+            </div>
+
+            <div class="col-md-4">
+              <label for="semester" class="form-label">Semester</label>
+              <select class="form-select" id="semester" name="semester">
+                <option value="">Not set</option>
+                <% (semesters || []).forEach(function(sm) { %>
+                  <option value="<%= sm %>" <%= feeStructure.semester === sm ? 'selected' : '' %>><%= cap(sm) %></option>
+                <% }); %>
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label for="due_date" class="form-label">Due Date</label>
+              <input type="date" class="form-control" id="due_date" name="due_date" value="<%= dateInputValue(feeStructure.due_date) %>">
+            </div>
+
+            <div class="col-md-4">
+              <label for="is_active" class="form-label">Status</label>
+              <select class="form-select" id="is_active" name="is_active">
+                <option value="1" <%= feeStructure.is_active ? 'selected' : '' %>>Active</option>
+                <option value="0" <%= !feeStructure.is_active ? 'selected' : '' %>>Inactive</option>
+              </select>
+            </div>
+
+            <div class="col-12 d-flex gap-2 mt-4 flex-wrap">
+              <button type="submit" class="btn btn-brand">
+                <i class="fas fa-save me-2"></i>Save Changes
+              </button>
+              <a href="/finance/fees" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+          </div>
+        </form>
+
+        <hr class="my-4">
+
+        <form method="POST" action="/finance/fees/delete/<%= feeStructure.id %>"
+          onsubmit="return confirm('Delete fee structure &quot;<%= feeStructure.name %>&quot;? This cannot be undone.')">
+          <button type="submit" class="btn btn-outline-danger btn-sm">
+            <i class="fas fa-trash me-2"></i>Delete This Fee Structure
+          </button>
+          <span class="text-muted small ms-2">Deleting is only possible when no payments are linked to this fee.</span>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

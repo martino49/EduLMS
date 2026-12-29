@@ -399,6 +399,7 @@ const assignmentController = {
         submission_type: req.body.submission_type || req.body.submissionType,
         max_file_size: req.body.max_file_size || req.body.maxFileSize,
         allowed_extensions: req.body.allowed_extensions,
+        cohort_id: req.body.cohort_id || null,
         status: req.body.status
       };
 

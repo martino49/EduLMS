@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const upload = require('../middleware/upload');
 
 // Safe middleware imports
 let isAdmin, isAuthenticated;
@@ -8,7 +9,7 @@ try {
     isAdmin = authMiddleware.isAdmin || ((req, res, next) => next());
     isAuthenticated = authMiddleware.isAuthenticated || ((req, res, next) => next());
 } catch (error) {
-    console.error('❌ Error loading auth middleware:', error.message);
+    console.error('Error loading auth middleware:', error.message);
     isAdmin = (req, res, next) => next();
     isAuthenticated = (req, res, next) => next();
 }
@@ -17,9 +18,9 @@ try {
 let adminController;
 try {
     adminController = require('../controllers/users/adminController');
-    console.log('✅ Admin controller loaded successfully');
+    console.log('Admin controller loaded successfully');
 } catch (error) {
-    console.error('❌ Error loading admin controller:', error.message);
+    console.error('Error loading admin controller:', error.message);
     adminController = {};
 }
 
@@ -29,7 +30,7 @@ try {
     const adminMiddleware = require('../middleware/adminMiddleware');
     setAdminLayoutData = adminMiddleware.setAdminLayoutData || ((req, res, next) => next());
 } catch (error) {
-    console.error('❌ Error loading admin middleware:', error.message);
+    console.error('Error loading admin middleware:', error.message);
     setAdminLayoutData = (req, res, next) => {
         // Basic fallback middleware
         res.locals.pageTitle = res.locals.pageTitle || 'Admin Dashboard';
@@ -49,13 +50,13 @@ const safeHandler = (handler, routeName) => {
     return (req, res, next) => {
         try {
             if (typeof handler !== 'function') {
-                console.error(`❌ Handler for ${routeName} is not a function`);
+                console.error(`Handler for ${routeName} is not a function`);
                 req.flash('error', 'This feature is not available yet.');
                 return res.redirect('/admin/dashboard');
             }
             return handler(req, res, next);
         } catch (error) {
-            console.error(`❌ Route handler error for ${routeName}:`, error);
+            console.error(`Route handler error for ${routeName}:`, error);
             req.flash('error', 'Something went wrong. Please try again.');
             res.redirect('/admin/dashboard');
         }
@@ -90,19 +91,19 @@ router.get('/settings', (req, res) => {
 
 // User Management
 router.get('/users', (req, res) => {
-    res.locals.pageTitle = 'Manage Users';
+    res.locals.pageTitle = 'User Management';
     safeHandler(adminController.listUsers, 'listUsers')(req, res);
 });
 
 // Student Management - FIXED PATH
 router.get('/users/students', (req, res) => {
-    res.locals.pageTitle = 'Manage Students';
+    res.locals.pageTitle = 'Student Management';
     safeHandler(adminController.listStudents, 'listStudents')(req, res);
 });
 
 // Instructor Management - FIXED PATH  
 router.get('/users/instructors', (req, res) => {
-    res.locals.pageTitle = 'Manage Instructors';
+    res.locals.pageTitle = 'Instructor Management';
     safeHandler(adminController.listInstructors, 'listInstructors')(req, res);
 });
 
@@ -113,7 +114,7 @@ router.get('/users/finance-officers', (req, res) => {
 });
 
 router.get('/users/create', (req, res) => {
-    res.locals.pageTitle = 'Create User';
+    res.locals.pageTitle = 'Create New User';
     safeHandler(adminController.showCreateUser, 'showCreateUser')(req, res);
 });
 
@@ -143,8 +144,14 @@ router.post('/users/:id/delete', (req, res) => {
 
 // Course Management
 router.get('/courses', (req, res) => {
-    res.locals.pageTitle = 'Manage Courses';
+    res.locals.pageTitle = 'Course Management';
     safeHandler(adminController.listCourses, 'listCourses')(req, res);
+});
+
+// Show create course form
+router.get('/courses/create', (req, res) => {
+    res.locals.pageTitle = 'Create New Course';
+    safeHandler(adminController.showCreateCourse, 'showCreateCourse')(req, res);
 });
 
 // View single course details
@@ -153,14 +160,8 @@ router.get('/courses/:id', (req, res) => {
     safeHandler(adminController.viewCourse, 'viewCourse')(req, res);
 });
 
-// Show create course form
-router.get('/courses/create', (req, res) => {
-    res.locals.pageTitle = 'Create Course';
-    safeHandler(adminController.showCreateCourse, 'showCreateCourse')(req, res);
-});
-
-// Create new course
-router.post('/courses/create', (req, res) => {
+// Create new course (optional course image upload)
+router.post('/courses/create', upload.handleUploadErrors(upload.uploadDisk({ folder: 'courses', field: 'course_image', maxSize: 5 * 1024 * 1024, extensions: ['.png', '.jpg', '.jpeg'] }).single('course_image')), (req, res) => {
     safeHandler(adminController.createCourse, 'createCourse')(req, res);
 });
 
@@ -170,8 +171,8 @@ router.get('/courses/:id/edit', (req, res) => {
     safeHandler(adminController.editCourseForm, 'editCourseForm')(req, res);
 });
 
-// Update course
-router.post('/courses/:id/edit', (req, res) => {
+// Update course (optional course image upload)
+router.post('/courses/:id/edit', upload.handleUploadErrors(upload.uploadDisk({ folder: 'courses', field: 'course_image', maxSize: 5 * 1024 * 1024, extensions: ['.png', '.jpg', '.jpeg'] }).single('course_image')), (req, res) => {
     safeHandler(adminController.updateCourse, 'updateCourse')(req, res);
 });
 
@@ -180,9 +181,14 @@ router.post('/courses/:id/delete', (req, res) => {
     safeHandler(adminController.deleteCourse, 'deleteCourse')(req, res);
 });
 
+// Activate/deactivate course
+router.post('/courses/:id/status', (req, res) => {
+    safeHandler(adminController.toggleCourseStatus, 'toggleCourseStatus')(req, res);
+});
+
 // Course management (enrollments, etc.)
 router.get('/courses/:id/manage', (req, res) => {
-    res.locals.pageTitle = 'Manage Course';
+    res.locals.pageTitle = 'Course Management';
     safeHandler(adminController.manageCourse, 'manageCourse')(req, res);
 });
 
@@ -202,7 +208,7 @@ router.get('/assignments', (req, res) => {
 
 // Grade management
 router.get('/grades', (req, res) => {
-    res.locals.pageTitle = 'Grade Management';
+    res.locals.pageTitle = 'Assignment Grades';
     safeHandler(adminController.listGrades, 'listGrades')(req, res);
 });
 
@@ -228,9 +234,45 @@ router.get('/finance/payments', (req, res) => {
 
 // Fee Structure Management
 router.get('/finance/fee-structure', (req, res) => {
-    res.locals.pageTitle = 'Fee Structure';
+    res.locals.pageTitle = 'Fee Structure Management';
     safeHandler(adminController.listFeeStructures, 'listFeeStructures')(req, res);
 });
+
+router.post('/finance/fee-structure/create', (req, res) => {
+    res.locals.pageTitle = 'Fee Structure Management';
+    safeHandler(adminController.createFeeStructure, 'createFeeStructure')(req, res);
+});
+
+router.post('/finance/fee-structure/edit/:id', (req, res) => {
+    res.locals.pageTitle = 'Fee Structure Management';
+    safeHandler(adminController.updateFeeStructure, 'updateFeeStructure')(req, res);
+});
+
+router.post('/finance/fee-structure/delete/:id', (req, res) => {
+    res.locals.pageTitle = 'Fee Structure Management';
+    safeHandler(adminController.deleteFeeStructure, 'deleteFeeStructure')(req, res);
+});
+
+// Timetable Management
+const timetableController = require('../controllers/academic/timetableController');
+
+router.get('/timetable', (req, res, next) => {
+    res.locals.pageTitle = 'Class Timetable';
+    next();
+}, timetableController.adminTimetable);
+router.post('/timetable/create', timetableController.adminCreateEntry);
+router.post('/timetable/delete/:id', timetableController.adminDeleteEntry);
+
+// Cohorts & Groups (course sections / intake periods)
+const cohortController = require('../controllers/academic/cohortController');
+
+router.get('/cohorts', (req, res, next) => {
+    res.locals.pageTitle = 'Cohorts & Groups';
+    next();
+}, cohortController.adminCohorts);
+router.post('/cohorts/create', cohortController.createCohort);
+router.post('/cohorts/:id/edit', cohortController.updateCohort);
+router.post('/cohorts/:id/delete', cohortController.deleteCohort);
 
 // Revenue Reports
 router.get('/finance/revenue-reports', (req, res) => {
@@ -250,11 +292,8 @@ router.post('/system/settings', (req, res) => {
     safeHandler(adminController.updateSystemSettings, 'updateSystemSettings')(req, res);
 });
 
-// Notification Center
-router.get('/system/notifications', (req, res) => {
-    res.locals.pageTitle = 'Notification Center';
-    safeHandler(adminController.listNotifications, 'listNotifications')(req, res);
-});
+// Notification Center (canonical home is /notifications/ — legacy path redirects)
+router.get('/system/notifications', (req, res) => res.redirect('/notifications/'));
 
 // System Health
 router.get('/system/system-health', (req, res) => {
@@ -264,7 +303,7 @@ router.get('/system/system-health', (req, res) => {
 
 // Audit Logs
 router.get('/system/audit-logs', (req, res) => {
-    res.locals.pageTitle = 'Audit Logs';
+    res.locals.pageTitle = 'System Audit Logs';
     safeHandler(adminController.listAuditLogs, 'listAuditLogs')(req, res);
 });
 
@@ -300,56 +339,32 @@ router.get('/reports/academic-reports', (req, res) => {
     safeHandler(adminController.academicReports, 'academicReports')(req, res);
 });
 
-// ==================== PLACEHOLDER ROUTES (For features not yet implemented) ====================
+// ==================== LEGACY ACADEMIC URLS ====================
 
-// Academic placeholder routes (fallbacks for missing controller methods)
-router.get('/academic/assignments', (req, res) => {
-    res.locals.pageTitle = 'Assignment Management';
-    res.render('admin/placeholder', {
-        title: 'Assignment Management - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: req.user,
-        currentPage: 'academic',
-        featureName: 'Assignment Management',
-        description: 'Create and manage course assignments and grading criteria.'
-    });
-});
+// These features now have real pages; old /admin/academic/* links redirect
+router.get('/academic/assignments', (req, res) => res.redirect('/admin/assignments'));
 
-router.get('/academic/enrollments', (req, res) => {
-    res.locals.pageTitle = 'Enrollment Management';
-    res.render('admin/placeholder', {
-        title: 'Enrollment Management - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: req.user,
-        currentPage: 'academic',
-        featureName: 'Enrollment Management',
-        description: 'Manage student course enrollments and registration processes.'
-    });
-});
+router.get('/academic/enrollments', (req, res) => res.redirect('/admin/enrollments'));
 
-router.get('/academic/submissions', (req, res) => {
-    res.locals.pageTitle = 'Submission Management';
-    res.render('admin/placeholder', {
-        title: 'Submission Management - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: req.user,
-        currentPage: 'academic',
-        featureName: 'Submission Management',
-        description: 'View and manage student assignment submissions and grading status.'
-    });
-});
+router.get('/academic/submissions', (req, res) => res.redirect('/admin/submissions'));
 
-router.get('/academic/grades-overview', (req, res) => {
-    res.locals.pageTitle = 'Grades Overview';
-    res.render('admin/placeholder', {
-        title: 'Grades Overview - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: req.user,
-        currentPage: 'academic',
-        featureName: 'Grades Overview',
-        description: 'Monitor and manage student grades across all courses and assignments.'
-    });
-});
+router.get('/academic/grades-overview', (req, res) => res.redirect('/admin/grades'));
+
+// Grade editing from the admin grades page
+router.post('/academic/grades/update/:gradeId', adminController.updateGrade);
+
+// User password reset
+router.get('/users/:id/change-password', (req, res, next) => {
+    res.locals.pageTitle = 'Reset Password';
+    next();
+}, adminController.showChangePassword);
+router.post('/users/:id/change-password', adminController.changePassword);
+
+// User active/inactive toggle (JSON, used by admin-scripts)
+router.post('/users/:id/status', adminController.toggleUserStatus);
+
+// Lightweight system health probe (JSON)
+router.get('/system/health-check', adminController.healthCheck);
 
 // Redirect root to dashboard
 router.get('/', (req, res) => {

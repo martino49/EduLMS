@@ -11,7 +11,8 @@
                             <div class="col-md-8">
                                 <div class="mb-3">
                                     <label class="form-label fw-bold">Course Title</label>
-                                    <input type="text" name="title" class="form-control form-control-lg"
+                                    <input type="hidden" name="instructor_id" value="<%= typeof currentUser !== 'undefined' && currentUser ? currentUser.id : '' %>">
+                    <input type="text" name="title" class="form-control form-control-lg"
                                         placeholder="e.g. Advanced Quantum Computing" required minlength="5"
                                         maxlength="200">
                                     <div class="form-text">Professional title as it appears to students.</div>
@@ -35,11 +36,11 @@
                                     <label class="form-label fw-bold">Department</label>
                                     <select name="department" class="form-select" required>
                                         <option value="">Select Department</option>
-                                        <option value="Computer Science">Computer Science</option>
-                                        <option value="Mathematics">Mathematics</option>
-                                        <option value="Physics">Physics</option>
-                                        <option value="Engineering">Engineering</option>
-                                        <option value="Business">Business</option>
+                                        <% (departments || []).forEach(dep => { %>
+                                        <option value="<%= dep %>">
+                                            <%= dep.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) %>
+                                        </option>
+                                        <% }); %>
                                     </select>
                                 </div>
                                 <div class="row g-2">
@@ -91,7 +92,7 @@
                             <div class="col-md-6">
                                 <h6 class="fw-bold mb-3 text-uppercase small text-muted">Additional Metadata</h6>
                                 <div class="mb-3">
-                                    <label class="form-label fw-bold">Fee Amount (KSh)</label>
+                                    <label class="form-label fw-bold">Fee Amount (KES)</label>
                                     <input type="number" name="fee_amount" class="form-control" value="0.00" step="0.01"
                                         min="0" required>
                                 </div>

@@ -1,7 +1,29 @@
+<%
+  const eventList = (typeof deadlines !== 'undefined' && deadlines) ? deadlines : [];
+  const dateList = (typeof courseDates !== 'undefined' && courseDates) ? courseDates : [];
+  const now = new Date();
+  function dayBadge(d) {
+    const dt = new Date(d);
+    if (isNaN(dt)) return { day: '--', mon: '' };
+    return { day: String(dt.getDate()).padStart(2, '0'), mon: dt.toLocaleString('en-GB', { month: 'short' }) };
+  }
+  function dueTone(d) {
+    const dt = new Date(d);
+    if (isNaN(dt)) return 'primary';
+    if (dt < now) return 'danger';
+    const weekOut = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    return dt <= weekOut ? 'warning' : 'primary';
+  }
+  function fmtFull(d) {
+    const dt = new Date(d);
+    return isNaN(dt) ? 'No date' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+
 <div class="row mb-5 text-center">
     <div class="col-lg-8 mx-auto">
-        <h1 class="display-4 fw-bold mb-3">Academic Calendar</h1>
-        <p class="lead text-muted">Important dates, deadlines, and holidays for the academic year.</p>
+        <h1 class="display-4 fw-bold mb-3" style="color: #004289;">Academic Calendar</h1>
+        <p class="lead text-muted">Assignment deadlines and course dates at a glance.</p>
     </div>
 </div>
 
@@ -9,120 +31,80 @@
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm rounded-4">
             <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
-                <h5 class="mb-0 fw-bold">Upcoming Events</h5>
-                <div>
-                    <button class="btn btn-outline-secondary btn-sm rounded-pill me-1"><i
-                            class="fas fa-chevron-left"></i></button>
-                    <span class="fw-bold mx-2"><%= new Date().toLocaleString("en-US", { month: "long", year: "numeric" }) %></span>
-                    <button class="btn btn-outline-secondary btn-sm rounded-pill"><i
-                            class="fas fa-chevron-right"></i></button>
-                </div>
+                <h5 class="mb-0 fw-bold">Upcoming Deadlines</h5>
+                <span class="badge rounded-pill" style="background: #0177B4;"><%= eventList.length %></span>
             </div>
             <div class="card-body p-0">
-                <div class="list-group list-group-flush rounded-bottom-4">
-                    <div class="list-group-item p-4 border-0 border-bottom">
-                        <div class="row align-items-center">
-                            <div class="col-auto text-center pe-4 border-end">
-                                <h3 class="fw-bold text-primary mb-0">15</h3>
-                                <span class="text-uppercase small fw-bold text-muted">Oct</span>
-                            </div>
-                            <div class="col ps-4">
-                                <h6 class="fw-bold mb-1">Fall Semester Mid-Terms Begin</h6>
-                                <p class="text-muted small mb-0">All Undergraduate Programs</p>
-                            </div>
-                            <div class="col-auto">
-                                <span class="badge bg-primary-subtle text-primary rounded-pill px-3">Academic</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="list-group-item p-4 border-0 border-bottom">
-                        <div class="row align-items-center">
-                            <div class="col-auto text-center pe-4 border-end">
-                                <h3 class="fw-bold text-danger mb-0">28</h3>
-                                <span class="text-uppercase small fw-bold text-muted">Oct</span>
-                            </div>
-                            <div class="col ps-4">
-                                <h6 class="fw-bold mb-1">Course Withdrawal Deadline</h6>
-                                <p class="text-muted small mb-0">Last day to withdraw without academic penalty</p>
-                            </div>
-                            <div class="col-auto">
-                                <span class="badge bg-danger-subtle text-danger rounded-pill px-3">Deadline</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="list-group-item p-4 border-0 border-bottom">
-                        <div class="row align-items-center">
-                            <div class="col-auto text-center pe-4 border-end">
-                                <h3 class="fw-bold text-success mb-0">05</h3>
-                                <span class="text-uppercase small fw-bold text-muted">Nov</span>
-                            </div>
-                            <div class="col ps-4">
-                                <h6 class="fw-bold mb-1">Registration Opens for Spring 2025</h6>
-                                <p class="text-muted small mb-0">Returning students priority registration</p>
-                            </div>
-                            <div class="col-auto">
-                                <span
-                                    class="badge bg-success-subtle text-success rounded-pill px-3">Administrative</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="list-group-item p-4 border-0">
-                        <div class="row align-items-center">
-                            <div class="col-auto text-center pe-4 border-end">
-                                <h3 class="fw-bold text-info mb-0">20</h3>
-                                <span class="text-uppercase small fw-bold text-muted">Nov</span>
-                            </div>
-                            <div class="col ps-4">
-                                <h6 class="fw-bold mb-1">Campus Career Fair</h6>
-                                <p class="text-muted small mb-0">Student Union Hall</p>
-                            </div>
-                            <div class="col-auto">
-                                <span class="badge bg-info-subtle text-info rounded-pill px-3">Event</span>
-                            </div>
-                        </div>
-                    </div>
+                <% if (eventList.length === 0) { %>
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-calendar-check fa-3x mb-3 opacity-50"></i>
+                    <p class="mb-0">No published assignment deadlines yet.</p>
                 </div>
+                <% } else { %>
+                <div class="list-group list-group-flush rounded-bottom-4">
+                    <% eventList.forEach(function (ev) { const b = dayBadge(ev.due_date); const tone = dueTone(ev.due_date); %>
+                    <div class="list-group-item p-4 border-0 border-bottom">
+                        <div class="row align-items-center">
+                            <div class="col-auto text-center pe-4 border-end">
+                                <h3 class="fw-bold mb-0 text-<%= tone %>"><%= b.day %></h3>
+                                <span class="text-uppercase small fw-bold text-muted"><%= b.mon %></span>
+                            </div>
+                            <div class="col ps-4">
+                                <h6 class="fw-bold mb-1"><%= ev.title %></h6>
+                                <p class="text-muted small mb-0"><%= ev.course_code %> &mdash; <%= ev.course_title %></p>
+                            </div>
+                            <div class="col-auto">
+                                <span class="badge rounded-pill px-3 <%= tone === 'danger' ? 'bg-danger' : tone === 'warning' ? 'bg-warning text-dark' : 'bg-primary' %>">
+                                    <%= tone === 'danger' ? 'Overdue' : tone === 'warning' ? 'Due Soon' : 'Assignment' %>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <% }); %>
+                </div>
+                <% } %>
             </div>
         </div>
     </div>
 
     <div class="col-lg-4">
-        <div class="card border-0 shadow-sm rounded-4 mb-4 bg-primary text-white">
-            <div class="card-body p-4">
-                <i class="fas fa-file-download fa-3x mb-3 text-white-50"></i>
-                <h5 class="fw-bold">Download Calendar</h5>
-                <p class="small text-white-50 mb-4">Get the full academic year calendar in PDF format for offline
-                    viewing.</p>
-                <button class="btn btn-light rounded-pill w-100 fw-bold text-primary">Download PDF</button>
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+                <h5 class="mb-0 fw-bold">Course Dates</h5>
+            </div>
+            <div class="card-body p-0">
+                <% if (dateList.length === 0) { %>
+                <div class="text-center text-muted py-4 px-3">
+                    <i class="fas fa-calendar fa-2x mb-2 opacity-50"></i>
+                    <p class="small mb-0">No course start/end dates have been set yet.</p>
+                </div>
+                <% } else { %>
+                <table class="table table-hover mb-0">
+                    <tbody>
+                        <% dateList.forEach(function (cd) { %>
+                        <tr>
+                            <td class="ps-4 py-3">
+                                <div class="fw-bold small"><%= cd.course_code %></div>
+                                <div class="text-muted small"><%= cd.title %></div>
+                            </td>
+                            <td class="pe-4 py-3 text-end fw-bold small">
+                                <%= cd.start_date || cd.end_date ? fmtFull(cd.start_date) + ' → ' + fmtFull(cd.end_date) : 'Not set' %>
+                            </td>
+                        </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+                <% } %>
             </div>
         </div>
 
-        <h5 class="fw-bold mb-3">Key Dates</h5>
         <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-0">
-                <table class="table table-hover mb-0">
-                    <tbody>
-                        <tr>
-                            <td class="ps-4 py-3 text-muted">Semester Start</td>
-                            <td class="pe-4 py-3 text-end fw-bold">Sep 01, 2024</td>
-                        </tr>
-                        <tr>
-                            <td class="ps-4 py-3 text-muted">Winter Break</td>
-                            <td class="pe-4 py-3 text-end fw-bold">Dec 20 - Jan 05</td>
-                        </tr>
-                        <tr>
-                            <td class="ps-4 py-3 text-muted">Spring Start</td>
-                            <td class="pe-4 py-3 text-end fw-bold">Jan 15, 2025</td>
-                        </tr>
-                        <tr>
-                            <td class="ps-4 py-3 text-muted">Graduation</td>
-                            <td class="pe-4 py-3 text-end fw-bold">May 30, 2025</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="card-body p-4">
+                <h6 class="fw-bold mb-2"><i class="fas fa-info-circle me-2"></i>About this calendar</h6>
+                <p class="text-muted small mb-2">Deadlines come from published assignments across all courses. Red items are past due; amber items are due within 7 days.</p>
+                <a href="/courses" class="btn btn-sm btn-outline-primary rounded-pill">
+                    <i class="fas fa-book me-1"></i>Browse Course Catalog
+                </a>
             </div>
         </div>
     </div>

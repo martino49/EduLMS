@@ -1,0 +1,471 @@
+// Timetable controller — weekly class schedule entries per course
+const { pool: db } = require('../../../config/database');
+
+const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function parseEntryBody(body) {
+  const errors = [];
+  const courseId = parseInt(body.course_id, 10);
+  const day = parseInt(body.day_of_week, 10);
+  const start = String(body.start_time || '').slice(0, 5);
+  const end = String(body.end_time || '').slice(0, 5);
+  const room = String(body.room || '').trim().slice(0, 50) || null;
+
+  if (!courseId || courseId <= 0) errors.push('Course is required');
+  if (!day || day < 1 || day > 7) errors.push('Day must be between Monday (1) and Sunday (7)');
+  if (!/^\d{2}:\d{2}$/.test(start)) errors.push('Start time is required (HH:MM)');
+  if (!/^\d{2}:\d{2}$/.test(end)) errors.push('End time is required (HH:MM)');
+  if (!errors.length && start >= end) errors.push('End time must be after start time');
+  return { errors, courseId, day, start, end, room };
+}
+
+const ENTRY_SELECT = `
+  SELECT t.*, c.title as course_title, c.course_code, u.name as teacher_name,
+         co.name as cohort_name, co.intake_period
+  FROM timetable_entries t
+  JOIN courses c ON t.course_id = c.id
+  LEFT JOIN users u ON t.teacher_id = u.id
+  LEFT JOIN cohorts co ON t.cohort_id = co.id
+`;
+
+const COHORT_FORM_QUERY = `
+  SELECT co.id, co.course_id, co.name, co.intake_period
+  FROM cohorts co
+  JOIN courses c ON co.course_id = c.id
+  WHERE co.status IN ('open', 'active')
+`;
+
+function groupCohortsByCourse(cohorts) {
+  const byCourse = {};
+  (cohorts || []).forEach(co => {
+    const key = String(co.course_id);
+    (byCourse[key] = byCourse[key] || []).push({ id: co.id, name: co.name, intake_period: co.intake_period });
+  });
+  return byCourse;
+}
+
+async function validateCohortForCourse(cohortId, courseId) {
+  if (!cohortId) return { ok: true };
+  const [rows] = await db.query('SELECT id FROM cohorts WHERE id = ? AND course_id = ?', [cohortId, courseId]);
+  return rows.length ? { ok: true } : { ok: false, message: 'Selected group does not belong to this course' };
+}
+
+function localDateStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function dateOnly(v) {
+  if (!v) return '';
+  if (v instanceof Date) return isNaN(v) ? '' : localDateStr(v);
+  return String(v).slice(0, 10);
+}
+
+// Materialize this week's (Mon-Sun) class occurrences from weekly entries
+function weekClassEvents(entries, urlBase) {
+  const events = [];
+  const now = new Date();
+  const offsetToMonday = (now.getDay() + 6) % 7;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - offsetToMonday);
+  monday.setHours(0, 0, 0, 0);
+  (entries || []).forEach(e => {
+    const d = Number(e.day_of_week);
+    if (d < 1 || d > 7) return;
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + (d - 1));
+    events.push({
+      date: localDateStr(date),
+      type: 'class',
+      title: e.course_title,
+      subtitle: String(e.start_time).slice(0, 5) + ' - ' + String(e.end_time).slice(0, 5) +
+        (e.room ? ' · ' + e.room : '') + (e.cohort_name ? ' · ' + e.cohort_name : ''),
+      url: urlBase ? urlBase + e.course_id : null,
+      courseId: e.course_id
+    });
+  });
+  return events;
+}
+
+const timetableController = {
+  // GET /instructor/timetable
+  instructorTimetable: async (req, res) => {
+    try {
+      const [entries] = await db.query(
+        ENTRY_SELECT + ' WHERE c.teacher_id = ? ORDER BY t.day_of_week, t.start_time',
+        [req.user.id]
+      );
+      const [courses] = await db.query(
+        "SELECT id, title, course_code FROM courses WHERE teacher_id = ? AND status = 'active' ORDER BY title",
+        [req.user.id]
+      );
+      const [cohortRows] = await db.query(
+        COHORT_FORM_QUERY + ' AND c.teacher_id = ? ORDER BY c.title, co.name',
+        [req.user.id]
+      );
+      res.render('instructor/timetable', {
+        title: 'My Timetable - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'timetable',
+        entries,
+        courses,
+        cohortsByCourse: groupCohortsByCourse(cohortRows),
+        days: DAY_NAMES
+      });
+    } catch (error) {
+      console.error('Instructor timetable error:', error);
+      req.flash('error_msg', 'Error loading timetable');
+      res.redirect('/instructor/dashboard');
+    }
+  },
+
+  // POST /instructor/timetable/create
+  createEntry: async (req, res) => {
+    try {
+      const { errors, courseId, day, start, end, room } = parseEntryBody(req.body);
+      if (errors.length) {
+        req.flash('error_msg', errors.join('. '));
+        return res.redirect('/instructor/timetable');
+      }
+      const [courses] = await db.query(
+        'SELECT id, teacher_id FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, req.user.id]
+      );
+      if (!courses.length) {
+        req.flash('error_msg', 'Course not found or you do not teach it');
+        return res.redirect('/instructor/timetable');
+      }
+      const cohortId = parseInt(req.body.cohort_id, 10) || null;
+      const cohortCheck = await validateCohortForCourse(cohortId, courseId);
+      if (!cohortCheck.ok) {
+        req.flash('error_msg', cohortCheck.message);
+        return res.redirect('/instructor/timetable');
+      }
+      await db.query(
+        'INSERT INTO timetable_entries (course_id, teacher_id, day_of_week, start_time, end_time, room, cohort_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [courseId, courses[0].teacher_id, day, start, end, room, cohortId]
+      );
+      req.flash('success_msg', 'Timetable entry added');
+      res.redirect('/instructor/timetable');
+    } catch (error) {
+      console.error('Create timetable entry error:', error);
+      req.flash('error_msg', 'Error adding timetable entry');
+      res.redirect('/instructor/timetable');
+    }
+  },
+
+  // POST /instructor/timetable/delete/:id
+  deleteEntry: async (req, res) => {
+    try {
+      const [rows] = await db.query(
+        `SELECT t.id FROM timetable_entries t
+         JOIN courses c ON t.course_id = c.id
+         WHERE t.id = ? AND c.teacher_id = ?`,
+        [req.params.id, req.user.id]
+      );
+      if (!rows.length) {
+        req.flash('error_msg', 'Entry not found or you do not own it');
+        return res.redirect('/instructor/timetable');
+      }
+      await db.query('DELETE FROM timetable_entries WHERE id = ?', [req.params.id]);
+      req.flash('success_msg', 'Timetable entry removed');
+      res.redirect('/instructor/timetable');
+    } catch (error) {
+      console.error('Delete timetable entry error:', error);
+      req.flash('error_msg', 'Error removing timetable entry');
+      res.redirect('/instructor/timetable');
+    }
+  },
+
+  // GET /admin/timetable
+  adminTimetable: async (req, res) => {
+    try {
+      const [entries] = await db.query(ENTRY_SELECT + ' ORDER BY t.day_of_week, t.start_time');
+      const [courses] = await db.query(
+        "SELECT id, title, course_code FROM courses WHERE status = 'active' ORDER BY title"
+      );
+      const [cohortRows] = await db.query(COHORT_FORM_QUERY + " AND c.status = 'active' ORDER BY c.title, co.name");
+      res.render('admin/timetable', {
+        title: 'Timetable - EduLMS',
+        layout: 'layouts/admin-layout',
+        currentUser: req.user,
+        currentPage: 'timetable',
+        entries,
+        courses,
+        cohortsByCourse: groupCohortsByCourse(cohortRows),
+        days: DAY_NAMES
+      });
+    } catch (error) {
+      console.error('Admin timetable error:', error);
+      req.flash('error', 'Error loading timetable');
+      res.redirect('/admin/dashboard');
+    }
+  },
+
+  // POST /admin/timetable/create
+  adminCreateEntry: async (req, res) => {
+    try {
+      const { errors, courseId, day, start, end, room } = parseEntryBody(req.body);
+      if (errors.length) {
+        req.flash('error', errors.join('. '));
+        return res.redirect('/admin/timetable');
+      }
+      const [courses] = await db.query(
+        "SELECT id, teacher_id FROM courses WHERE id = ? AND status = 'active'",
+        [courseId]
+      );
+      if (!courses.length) {
+        req.flash('error', 'Course not found or not active');
+        return res.redirect('/admin/timetable');
+      }
+      const cohortId = parseInt(req.body.cohort_id, 10) || null;
+      const cohortCheck = await validateCohortForCourse(cohortId, courseId);
+      if (!cohortCheck.ok) {
+        req.flash('error', cohortCheck.message);
+        return res.redirect('/admin/timetable');
+      }
+      await db.query(
+        'INSERT INTO timetable_entries (course_id, teacher_id, day_of_week, start_time, end_time, room, cohort_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [courseId, courses[0].teacher_id, day, start, end, room, cohortId]
+      );
+      req.flash('success', 'Timetable entry added');
+      res.redirect('/admin/timetable');
+    } catch (error) {
+      console.error('Admin create timetable entry error:', error);
+      req.flash('error', 'Error adding timetable entry');
+      res.redirect('/admin/timetable');
+    }
+  },
+
+  // POST /admin/timetable/delete/:id
+  adminDeleteEntry: async (req, res) => {
+    try {
+      await db.query('DELETE FROM timetable_entries WHERE id = ?', [req.params.id]);
+      req.flash('success', 'Timetable entry removed');
+    } catch (error) {
+      console.error('Admin delete timetable entry error:', error);
+      req.flash('error', 'Error removing timetable entry');
+    }
+    res.redirect('/admin/timetable');
+  },
+
+  // GET /student/timetable
+  studentTimetable: async (req, res) => {
+    try {
+      const [entries] = await db.query(
+        ENTRY_SELECT +
+        ` JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = ? AND e.status = 'active'
+         WHERE t.cohort_id IS NULL OR e.cohort_id IS NULL OR e.cohort_id = t.cohort_id
+         ORDER BY t.day_of_week, t.start_time`,
+        [req.user.id]
+      );
+      res.render('student/timetable', {
+        title: 'My Timetable - EduLMS',
+        layout: 'layouts/student-layout',
+        currentUser: req.user,
+        currentPage: 'timetable',
+        entries,
+        days: DAY_NAMES
+      });
+    } catch (error) {
+      console.error('Student timetable error:', error);
+      req.flash('error_msg', 'Error loading timetable');
+      res.redirect('/student/dashboard');
+    }
+  },
+
+  // GET /student/calendar
+  studentCalendar: async (req, res) => {
+    try {
+      const [entries] = await db.query(
+        ENTRY_SELECT +
+        ` JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = ? AND e.status = 'active'
+         WHERE t.cohort_id IS NULL OR e.cohort_id IS NULL OR e.cohort_id = t.cohort_id
+         ORDER BY t.day_of_week, t.start_time`,
+        [req.user.id]
+      );
+      const [deadlines] = await db.query(`
+        SELECT a.id, a.title, a.due_date, c.title as course_title, c.course_code, c.id as course_id
+        FROM assignments a
+        JOIN courses c ON a.course_id = c.id
+        JOIN enrollments e ON e.course_id = c.id AND e.student_id = ? AND e.status = 'active'
+        WHERE a.status = 'published' AND a.due_date IS NOT NULL
+          AND a.due_date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+          AND (a.cohort_id IS NULL OR e.cohort_id IS NULL OR e.cohort_id = a.cohort_id)
+        ORDER BY a.due_date ASC
+        LIMIT 60
+      `, [req.user.id]);
+      const [cohorts] = await db.query(`
+        SELECT co.id, co.name, co.intake_period, co.start_date, co.end_date, co.status,
+               c.title as course_title, c.course_code
+        FROM enrollments e
+        JOIN cohorts co ON e.cohort_id = co.id
+        JOIN courses c ON co.course_id = c.id
+        WHERE e.student_id = ? AND e.status = 'active'
+        ORDER BY c.title, co.name
+      `, [req.user.id]);
+
+      const events = weekClassEvents(entries, '/student/courses/');
+      deadlines.forEach(a => {
+        events.push({
+          date: dateOnly(a.due_date),
+          type: 'deadline',
+          title: a.title,
+          subtitle: a.course_code + ' — ' + a.course_title,
+          url: '/student/assignments/' + a.id,
+          courseId: a.course_id
+        });
+      });
+      cohorts.forEach(co => {
+        if (co.start_date) {
+          events.push({ date: dateOnly(co.start_date), type: 'period', title: co.course_title + ' — ' + co.name + ' starts', subtitle: co.intake_period || '', url: null });
+        }
+        if (co.end_date) {
+          events.push({ date: dateOnly(co.end_date), type: 'period', title: co.course_title + ' — ' + co.name + ' ends', subtitle: co.intake_period || '', url: null });
+        }
+      });
+      events.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+
+      res.render('student/calendar', {
+        title: 'My Calendar - EduLMS',
+        layout: 'layouts/student-layout',
+        currentUser: req.user,
+        currentPage: 'calendar',
+        events,
+        entries,
+        cohorts,
+        days: DAY_NAMES
+      });
+    } catch (error) {
+      console.error('Student calendar error:', error);
+      req.flash('error_msg', 'Error loading calendar');
+      res.redirect('/student/dashboard');
+    }
+  },
+
+  // GET /instructor/calendar — full month grid (?year=&month=)
+  instructorCalendar: async (req, res) => {
+    try {
+      const now = new Date();
+      let year = parseInt(req.query.year, 10);
+      let month = parseInt(req.query.month, 10);
+      if (!year || year < 2000 || year > 2100) year = now.getFullYear();
+      if (!month || month < 1 || month > 12) month = now.getMonth() + 1;
+
+      const pad = (n) => String(n).padStart(2, '0');
+      const monthStart = `${year}-${pad(month)}-01`;
+      const lastDay = new Date(year, month, 0).getDate();
+      const monthEnd = `${year}-${pad(month)}-${pad(lastDay)}`;
+
+      const [entries] = await db.query(
+        ENTRY_SELECT + ' WHERE c.teacher_id = ? ORDER BY t.day_of_week, t.start_time',
+        [req.user.id]
+      );
+      const [deadlines] = await db.query(`
+        SELECT a.id, a.title, a.status,
+               DATE_FORMAT(a.due_date, '%Y-%m-%d') as due_str,
+               DATE_FORMAT(a.due_date, '%H:%i') as due_time,
+               c.title as course_title, c.course_code, c.id as course_id
+        FROM assignments a
+        JOIN courses c ON a.course_id = c.id
+        WHERE a.teacher_id = ? AND a.due_date IS NOT NULL
+          AND DATE(a.due_date) BETWEEN ? AND ?
+        ORDER BY a.due_date ASC
+      `, [req.user.id, monthStart, monthEnd]);
+      const [cohorts] = await db.query(`
+        SELECT co.id, co.name, co.intake_period, co.start_date, co.end_date, co.status,
+               DATE_FORMAT(co.start_date, '%Y-%m-%d') as start_str,
+               DATE_FORMAT(co.end_date, '%Y-%m-%d') as end_str,
+               c.title as course_title, c.course_code,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.cohort_id = co.id) as enrollment_count
+        FROM cohorts co
+        JOIN courses c ON co.course_id = c.id
+        WHERE c.teacher_id = ?
+        ORDER BY c.title, co.name
+      `, [req.user.id]);
+
+      const eventsByDate = {};
+      const pushEvent = (date, ev) => {
+        if (!date) return;
+        (eventsByDate[date] = eventsByDate[date] || []).push(ev);
+      };
+      const inMonth = (dateStr) => dateStr >= monthStart && dateStr <= monthEnd;
+
+      for (let day = 1; day <= lastDay; day++) {
+        const d = new Date(year, month - 1, day);
+        const dow = d.getDay() === 0 ? 7 : d.getDay();
+        const dateStr = localDateStr(d);
+        entries.forEach(e => {
+          if (Number(e.day_of_week) !== dow) return;
+          pushEvent(dateStr, {
+            type: 'class',
+            title: e.course_title,
+            time: String(e.start_time).slice(0, 5) + ' - ' + String(e.end_time).slice(0, 5),
+            detail: [e.room, e.cohort_name].filter(Boolean).join(' · '),
+            url: '/instructor/courses/' + e.course_id
+          });
+        });
+      }
+      deadlines.forEach(a => {
+        pushEvent(a.due_str, {
+          type: 'deadline',
+          title: a.title,
+          time: a.due_time,
+          detail: a.course_code + (a.status === 'published' ? '' : ' · ' + a.status),
+          url: '/instructor/assignments/' + a.id
+        });
+      });
+      cohorts.forEach(co => {
+        const startStr = co.start_str;
+        const endStr = co.end_str;
+        if (startStr && inMonth(startStr)) {
+          pushEvent(startStr, { type: 'period', title: co.course_title + ' — ' + co.name + ' starts', time: '', detail: co.intake_period || '', url: null });
+        }
+        if (endStr && inMonth(endStr)) {
+          pushEvent(endStr, { type: 'period', title: co.course_title + ' — ' + co.name + ' ends', time: '', detail: co.intake_period || '', url: null });
+        }
+      });
+
+      const typeOrder = { class: 0, deadline: 1, period: 2 };
+      Object.values(eventsByDate).forEach(list => {
+        list.sort((a, b) => (typeOrder[a.type] - typeOrder[b.type]) || String(a.time).localeCompare(String(b.time)));
+      });
+
+      const firstDow = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+      const todayStr = localDateStr(now);
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push(null);
+      for (let day = 1; day <= lastDay; day++) {
+        const dateStr = `${year}-${pad(month)}-${pad(day)}`;
+        cells.push({ day, dateStr, isToday: dateStr === todayStr, events: eventsByDate[dateStr] || [] });
+      }
+      while (cells.length % 7 !== 0) cells.push(null);
+
+      const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const prev = month === 1 ? { y: year - 1, m: 12 } : { y: year, m: month - 1 };
+      const next = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
+
+      res.render('instructor/calendar', {
+        title: 'My Calendar - EduLMS',
+        layout: 'layouts/instructor-layout',
+        currentUser: req.user,
+        currentPage: 'calendar',
+        year,
+        month,
+        monthLabel: MONTH_NAMES[month - 1] + ' ' + year,
+        cells,
+        prevUrl: '/instructor/calendar?year=' + prev.y + '&month=' + prev.m,
+        nextUrl: '/instructor/calendar?year=' + next.y + '&month=' + next.m,
+        isCurrentMonth: year === now.getFullYear() && month === now.getMonth() + 1,
+        cohorts,
+        eventCount: Object.values(eventsByDate).reduce((sum, list) => sum + list.length, 0)
+      });
+    } catch (error) {
+      console.error('Instructor calendar error:', error);
+      req.flash('error_msg', 'Error loading calendar');
+      res.redirect('/instructor/dashboard');
+    }
+  }
+};
+
+module.exports = timetableController;

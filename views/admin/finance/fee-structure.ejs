@@ -1,92 +1,213 @@
+<%
+  function dateInput(d) {
+    if (!d) return '';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '';
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
+    return dt.getFullYear() + '-' + m + '-' + day;
+  }
+%>
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0">Fee Structure Management</h1>
-        <button class="btn btn-primary">
+        <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#createFeeForm"
+            aria-expanded="false" aria-controls="createFeeForm">
             <i class="fas fa-plus me-2"></i>Add Fee Structure
         </button>
     </div>
 
-    <% if (feeStructures && feeStructures.length> 0) { %>
-        <div class="card">
+    <div class="collapse mb-4" id="createFeeForm">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>New Fee Structure</h5>
+            </div>
             <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Type</th>
-                                <th>Amount</th>
-                                <th>Academic Year</th>
-                                <th>Semester</th>
-                                <th>Due Date</th>
-                                <th>Status</th>
-                                <th>Created By</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <% feeStructures.forEach(fee=> { %>
-                                <tr>
-                                    <td>
-                                        <div class="fw-semibold">
-                                            <%= fee.name %>
-                                        </div>
-                                        <small class="text-muted">
-                                            <%= fee.description %>
-                                        </small>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-info text-capitalize">
-                                            <%= fee.fee_type || 'General' %>
-                                        </span>
-                                    </td>
-                                    <td class="fw-bold text-success">
-                                        KES <%= parseFloat(fee.amount || 0).toLocaleString() %>
-                                    </td>
-                                    <td>
-                                        <%= fee.academic_year || 'N/A' %>
-                                    </td>
-                                    <td class="text-capitalize">
-                                        <%= fee.semester || 'N/A' %>
-                                    </td>
-                                    <td>
-                                        <%= fee.due_date ? new Date(fee.due_date).toLocaleDateString() : 'N/A' %>
-                                    </td>
-                                    <td>
-                                        <span class="badge <%= fee.is_active ? 'bg-success' : 'bg-secondary' %>">
-                                            <%= fee.is_active ? 'Active' : 'Inactive' %>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <%= fee.created_by_name || 'System' %>
-                                    </td>
-                                    <td>
-                                        <div class="btn-group">
-                                            <button class="btn btn-sm btn-outline-primary">
-                                                <i class="fas fa-edit"></i>
-                                            </button>
-                                            <button class="btn btn-sm btn-outline-danger">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <% }) %>
-                        </tbody>
-                    </table>
-                </div>
+                <form method="POST" action="/admin/finance/fee-structure/create" class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="fee_name">Name *</label>
+                        <input type="text" class="form-control" id="fee_name" name="name" required maxlength="255"
+                            placeholder="e.g. Tuition Fee 2026">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="fee_amount">Amount (KES) *</label>
+                        <input type="number" class="form-control" id="fee_amount" name="amount" min="1" step="0.01"
+                            required placeholder="0.00">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="fee_type">Fee Type</label>
+                        <select class="form-select" id="fee_type" name="fee_type">
+                            <option value="">Select type...</option>
+                            <option value="tuition">Tuition</option>
+                            <option value="registration">Registration</option>
+                            <option value="library">Library</option>
+                            <option value="laboratory">Laboratory</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="fee_academic_year">Academic Year</label>
+                        <input type="text" class="form-control" id="fee_academic_year" name="academic_year"
+                            maxlength="20" placeholder="e.g. 2025/2026">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="fee_semester">Semester</label>
+                        <input type="text" class="form-control" id="fee_semester" name="semester" maxlength="20"
+                            placeholder="e.g. Semester 1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="fee_due_date">Due Date</label>
+                        <input type="date" class="form-control" id="fee_due_date" name="due_date">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="fee_description">Description</label>
+                        <textarea class="form-control" id="fee_description" name="description" rows="2"
+                            maxlength="1000" placeholder="Optional details about this fee"></textarea>
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Save Fee
+                            Structure</button>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse"
+                            data-bs-target="#createFeeForm">Cancel</button>
+                    </div>
+                </form>
             </div>
         </div>
-        <% } else { %>
-            <div class="card">
-                <div class="card-body text-center py-5">
-                    <i class="fas fa-file-invoice-dollar fa-3x text-muted mb-3"></i>
-                    <h5 class="text-muted">No Fee Structures</h5>
-                    <p class="text-muted">No fee structures have been created yet.</p>
-                    <button class="btn btn-primary">
-                        <i class="fas fa-plus me-2"></i>Create First Fee Structure
-                    </button>
-                </div>
+    </div>
+
+    <% if (feeStructures && feeStructures.length > 0) { %>
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Academic Year</th>
+                            <th>Semester</th>
+                            <th>Due Date</th>
+                            <th>Status</th>
+                            <th>Created By</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% feeStructures.forEach(fee => { %>
+                        <tr id="fee-<%= fee.id %>">
+                            <td>
+                                <div class="fw-semibold"><%= fee.name %></div>
+                                <% if (fee.description) { %><small class="text-muted"><%= fee.description %></small><% } %>
+                            </td>
+                            <td>
+                                <span class="badge bg-info text-capitalize"><%= fee.fee_type || 'General' %></span>
+                            </td>
+                            <td class="fw-bold text-success">KES <%= parseFloat(fee.amount || 0).toLocaleString() %></td>
+                            <td><%= fee.academic_year || 'N/A' %></td>
+                            <td class="text-capitalize"><%= fee.semester || 'N/A' %></td>
+                            <td><%= fee.due_date ? new Date(fee.due_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A' %></td>
+                            <td>
+                                <span class="badge <%= fee.is_active ? 'bg-success' : 'bg-secondary' %>">
+                                    <%= fee.is_active ? 'Active' : 'Inactive' %>
+                                </span>
+                            </td>
+                            <td><%= fee.created_by_name || 'System' %></td>
+                            <td class="text-end">
+                                <div class="btn-group">
+                                    <button class="btn btn-sm btn-outline-primary" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#editFee<%= fee.id %>"
+                                        aria-controls="editFee<%= fee.id %>" title="Edit">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <form method="POST" action="/admin/finance/fee-structure/delete/<%= fee.id %>"
+                                        class="d-inline ms-1"
+                                        onsubmit="return confirm('Delete this fee structure? This cannot be undone.');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="9" class="border-0 p-0">
+                                <div class="collapse" id="editFee<%= fee.id %>">
+                                    <div class="card card-body bg-light border-0 rounded-0 p-3">
+                                        <form method="POST" action="/admin/finance/fee-structure/edit/<%= fee.id %>"
+                                            class="row g-2 align-items-end">
+                                            <div class="col-md-4">
+                                                <label class="form-label small" for="edit_name_<%= fee.id %>">Name *</label>
+                                                <input type="text" class="form-control form-control-sm" id="edit_name_<%= fee.id %>"
+                                                    name="name" required maxlength="255" value="<%= fee.name %>">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small" for="edit_amount_<%= fee.id %>">Amount (KES) *</label>
+                                                <input type="number" class="form-control form-control-sm" id="edit_amount_<%= fee.id %>"
+                                                    name="amount" min="1" step="0.01" required value="<%= fee.amount %>">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small" for="edit_type_<%= fee.id %>">Fee Type</label>
+                                                <select class="form-select form-select-sm" id="edit_type_<%= fee.id %>" name="fee_type">
+                                                    <option value="">None</option>
+                                                    <% ['tuition', 'registration', 'library', 'laboratory', 'other'].forEach(function (t) { %>
+                                                    <option value="<%= t %>" <%= fee.fee_type === t ? 'selected' : '' %>><%= t %></option>
+                                                    <% }); %>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small" for="edit_year_<%= fee.id %>">Academic Year</label>
+                                                <input type="text" class="form-control form-control-sm" id="edit_year_<%= fee.id %>"
+                                                    name="academic_year" maxlength="20" value="<%= fee.academic_year || '' %>">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small" for="edit_sem_<%= fee.id %>">Semester</label>
+                                                <input type="text" class="form-control form-control-sm" id="edit_sem_<%= fee.id %>"
+                                                    name="semester" maxlength="20" value="<%= fee.semester || '' %>">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label small" for="edit_due_<%= fee.id %>">Due Date</label>
+                                                <input type="date" class="form-control form-control-sm" id="edit_due_<%= fee.id %>"
+                                                    name="due_date" value="<%= dateInput(fee.due_date) %>">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label small" for="edit_desc_<%= fee.id %>">Description</label>
+                                                <input type="text" class="form-control form-control-sm" id="edit_desc_<%= fee.id %>"
+                                                    name="description" maxlength="1000" value="<%= fee.description || '' %>">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-check mt-4">
+                                                    <input class="form-check-input" type="checkbox" name="is_active"
+                                                        id="edit_active_<%= fee.id %>" <%= fee.is_active ? 'checked' : '' %>>
+                                                    <label class="form-check-label" for="edit_active_<%= fee.id %>">Active</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <button type="submit" class="btn btn-sm btn-primary w-100 mt-4">
+                                                    <i class="fas fa-save me-1"></i>Update
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
             </div>
-            <% } %>
+        </div>
+    </div>
+    <% } else { %>
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-file-invoice-dollar fa-3x mb-3"></i>
+            <h5 class="text-muted">No Fee Structures</h5>
+            <p class="text-muted">No fee structures have been created yet.</p>
+            <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#createFeeForm">
+                <i class="fas fa-plus me-2"></i>Create First Fee Structure
+            </button>
+        </div>
+    </div>
+    <% } %>
 </div>

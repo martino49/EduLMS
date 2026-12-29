@@ -13,6 +13,41 @@ const REPORT_TYPES = [
   { value: 'payment_methods', label: 'Payment Methods' }
 ];
 
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const renderReportsForm = async (req, res, oldFilters = {}) => {
+  let departments = [];
+  let academicYears = [];
+  let semesters = [];
+  try {
+    const [deptRows, yearRows, semRows] = await Promise.all([
+      db.query(`SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> '' ORDER BY department`).then(([r]) => r),
+      db.query(`SELECT DISTINCT academic_year FROM fee_structures WHERE academic_year IS NOT NULL ORDER BY academic_year DESC`).then(([r]) => r),
+      db.query(`SELECT DISTINCT semester FROM fee_structures WHERE semester IS NOT NULL ORDER BY semester`).then(([r]) => r)
+    ]);
+    departments = deptRows.map(row => row.department);
+    academicYears = yearRows.map(row => row.academic_year);
+    semesters = semRows.map(row => row.semester);
+  } catch (error) {
+    console.error('Report filter options error:', error.message);
+  }
+  res.render('finance/reports/export', {
+    title: 'Generate Reports - EduLMS',
+    layout: 'layouts/finance-layout',
+    reportTypes: REPORT_TYPES,
+    feeTypes: Object.values(FEE_TYPES),
+    departments,
+    academicYears,
+    semesters,
+    today: localToday(),
+    oldFilters,
+    currentPage: 'reports'
+  });
+};
+
 // The finance templates render payments as payment.student.user.* and use
 // camelCase field names (the older mongoose-shaped data). Flat SQL rows get
 // that shape here so the views don't need rewriting.
@@ -60,7 +95,7 @@ const financeController = {
           LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
           ORDER BY p.created_at DESC
           LIMIT 10
-        `),
+        `).then(([r]) => r),
         FinanceOfficer.getFeeStructures({ is_active: 1 }, 1, 5),
         db.query(`
           SELECT
@@ -74,7 +109,7 @@ const financeController = {
           WHERE u.role_id = (SELECT id FROM roles WHERE name = 'student')
             AND u.is_active = 1
             AND fs.is_active = 1
-        `)
+        `).then(([r]) => r)
       ]);
 
       // The dashboard template expects revenue buckets and chart series
@@ -206,7 +241,7 @@ const financeController = {
         LEFT JOIN users verifier ON p.verified_by = verifier.id
       `;
 
-      let countQuery = `SELECT COUNT(*) as total FROM payments p JOIN users u ON p.student_id = u.id`;
+      let countQuery = `SELECT COUNT(*) as total FROM payments p JOIN users u ON p.student_id = u.id LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id`;
       const params = [];
       const whereConditions = [];
 
@@ -252,19 +287,22 @@ const financeController = {
       params.push(limit, (page - 1) * limit);
 
       const [payments, countResult] = await Promise.all([
-        db.query(query, params),
-        db.query(countQuery, params.slice(0, -2))
+        db.query(query, params).then(([r]) => r),
+        db.query(countQuery, params.slice(0, -2)).then(([r]) => r)
       ]);
 
-      // Get payment summary
+      // Get payment summary (mirrors the main query's joins so filter conditions resolve)
       const [summary] = await db.query(`
         SELECT 
-          status,
+          p.status,
           COUNT(*) as count,
-          SUM(amount) as total_amount
-        FROM payments
+          SUM(p.amount) as total_amount
+        FROM payments p
+        JOIN users u ON p.student_id = u.id
+        LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
+        LEFT JOIN users verifier ON p.verified_by = verifier.id
         ${whereConditions.length > 0 ? 'WHERE ' + whereConditions.join(' AND ') : ''}
-        GROUP BY status
+        GROUP BY p.status
       `, params.slice(0, -2));
 
       res.render('finance/payments/records', {
@@ -319,9 +357,9 @@ const financeController = {
           WHERE p.status = 'pending'
           ORDER BY p.created_at ASC
           LIMIT ? OFFSET ?
-        `, [limit, (page - 1) * limit]),
+        `, [limit, (page - 1) * limit]).then(([r]) => r),
 
-        db.query(`SELECT COUNT(*) as total FROM payments WHERE status = 'pending'`)
+        db.query(`SELECT COUNT(*) as total FROM payments WHERE status = 'pending'`).then(([r]) => r)
       ]);
 
       res.render('finance/payments/pending', {
@@ -396,8 +434,8 @@ const financeController = {
       params.push(limit, (page - 1) * limit);
 
       const [payments, countResult] = await Promise.all([
-        db.query(query, params),
-        db.query(countQuery, params.slice(0, -2))
+        db.query(query, params).then(([r]) => r),
+        db.query(countQuery, params.slice(0, -2)).then(([r]) => r)
       ]);
 
       res.render('finance/payments/verified', {
@@ -506,8 +544,8 @@ const financeController = {
 
       // Get unique academic years and semesters for filters
       const [academicYears, semesters] = await Promise.all([
-        db.query(`SELECT DISTINCT academic_year FROM fee_structures WHERE academic_year IS NOT NULL ORDER BY academic_year DESC`),
-        db.query(`SELECT DISTINCT semester FROM fee_structures WHERE semester IS NOT NULL ORDER BY semester`)
+        db.query(`SELECT DISTINCT academic_year FROM fee_structures WHERE academic_year IS NOT NULL ORDER BY academic_year DESC`).then(([r]) => r),
+        db.query(`SELECT DISTINCT semester FROM fee_structures WHERE semester IS NOT NULL ORDER BY semester`).then(([r]) => r)
       ]);
 
       res.render('finance/fees/structure', {
@@ -743,6 +781,36 @@ const financeController = {
   },
 
   // View student payment history
+  // Students grouped with their transaction summaries
+  groupedStudents: async (req, res) => {
+    try {
+      const [students] = await db.query(`
+        SELECT u.id, u.name, u.student_id, u.email, u.phone, u.profile_image,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.student_id = u.id AND e.status = 'active') as active_enrollments,
+               (SELECT COUNT(*) FROM payments p WHERE p.student_id = u.id) as payment_count,
+               (SELECT COUNT(*) FROM payments p WHERE p.student_id = u.id AND p.status = 'completed') as completed_count,
+               (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.student_id = u.id AND p.status = 'completed') as total_paid,
+               (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.student_id = u.id AND p.status = 'pending') as total_pending,
+               (SELECT MAX(p.created_at) FROM payments p WHERE p.student_id = u.id) as last_payment
+        FROM users u
+        WHERE u.role_id = 2 AND u.is_active = 1
+        ORDER BY u.name
+      `);
+      res.render('finance/students/list', {
+        title: 'Students - EduLMS',
+        layout: 'layouts/finance-layout',
+        students: students || [],
+        currentPage: 'students',
+        pageTitle: 'Students',
+        breadcrumbs: [{ title: 'Students', url: '/finance/students', active: true }]
+      });
+    } catch (error) {
+      console.error('Grouped students error:', error);
+      req.flash('error_msg', 'Error loading students');
+      res.redirect('/finance/dashboard');
+    }
+  },
+
   viewStudentPayments: async (req, res) => {
     try {
       const studentId = req.params.id;
@@ -814,12 +882,7 @@ const financeController = {
       const { report_type, format, start_date, end_date, fee_type, department, academic_year, semester } = req.query;
 
       if (!report_type) {
-        return res.render('finance/reports/export', {
-          title: 'Generate Reports - EduLMS',
-          layout: 'layouts/finance-layout',
-          reportTypes: REPORT_TYPES,
-          currentPage: 'reports'
-        });
+        return renderReportsForm(req, res, req.query);
       }
 
       const filters = {};
@@ -872,6 +935,8 @@ const financeController = {
         reportType: report_type,
         reportLabel: REPORT_TYPES.find((type) => type.value === report_type)?.label || report_type,
         filters,
+        recordCount: rows.length,
+        generatedAt: reportData.generated_at || new Date(),
         currentPage: 'reports'
       });
 
@@ -883,19 +948,70 @@ const financeController = {
   },
 
   // Show report generation form
-  showReports: (req, res) => {
-    res.render('finance/reports/export', {
-      title: 'Generate Reports - EduLMS',
-      layout: 'layouts/finance-layout',
-      reportTypes: [
-        { value: 'revenue_summary', label: 'Revenue Summary' },
-        { value: 'fee_collection', label: 'Fee Collection' },
-        { value: 'outstanding_fees', label: 'Outstanding Fees' },
-        { value: 'payment_methods', label: 'Payment Methods' }
-      ],
-      feeTypes: Object.values(FEE_TYPES),
-      currentPage: 'reports'
-    });
+  showReports: async (req, res) => {
+    await renderReportsForm(req, res, {});
+  },
+
+  // Notifications (finance officer's own)
+  listNotifications: async (req, res) => {
+    try {
+      const [notifications] = await db.query(
+        'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC',
+        [req.user.id]
+      );
+      res.render('finance/notifications/list', {
+        title: 'Notifications - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'notifications',
+        notifications
+      });
+    } catch (error) {
+      console.error('Finance notifications error:', error);
+      req.flash('error_msg', 'Error loading notifications');
+      res.redirect('/finance/dashboard');
+    }
+  },
+
+  viewNotification: async (req, res) => {
+    try {
+      const [rows] = await db.query(
+        'SELECT * FROM notifications WHERE id = ? AND user_id = ?',
+        [req.params.notificationId, req.user.id]
+      );
+      if (!rows.length) {
+        req.flash('error_msg', 'Notification not found');
+        return res.redirect('/finance/notifications');
+      }
+      if ((rows[0].status || 'unread') === 'unread') {
+        await db.query('UPDATE notifications SET status = ? WHERE id = ?', ['read', rows[0].id]);
+        rows[0].status = 'read';
+      }
+      res.render('finance/notifications/view', {
+        title: rows[0].title,
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'notifications',
+        notification: rows[0]
+      });
+    } catch (error) {
+      console.error('Finance view notification error:', error);
+      req.flash('error_msg', 'Error loading notification');
+      res.redirect('/finance/notifications');
+    }
+  },
+
+  markReadNotification: async (req, res) => {
+    try {
+      await db.query(
+        'UPDATE notifications SET status = ? WHERE id = ? AND user_id = ?',
+        ['read', req.params.notificationId, req.user.id]
+      );
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Finance mark notification read error:', error);
+      res.status(500).json({ success: false, message: 'Error updating notification' });
+    }
   },
 
   // Payment reconciliation
@@ -922,7 +1038,7 @@ const financeController = {
             AND p.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
           ORDER BY p.created_at DESC
           LIMIT ? OFFSET ?
-        `, [limit, (page - 1) * limit]),
+        `, [limit, (page - 1) * limit]).then(([r]) => r),
 
         db.query(`
           SELECT COUNT(*) as total 
@@ -931,7 +1047,7 @@ const financeController = {
             AND status = 'pending'
             AND mpesa_receipt IS NULL
             AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
-        `)
+        `).then(([r]) => r)
       ]);
 
       res.render('finance/payments/reconciliation', {
@@ -959,13 +1075,81 @@ const financeController = {
   },
 
   // Manual payment entry
+  // Student search (JSON) for the manual payment entry autocomplete
+  searchStudents: async (req, res) => {
+    try {
+      const q = String(req.query.q || '').trim();
+      if (q.length < 2) return res.json([]);
+
+      const like = `%${q}%`;
+      const [rows] = await db.query(`
+        SELECT u.id, u.name, u.student_id, u.email
+        FROM users u
+        WHERE u.role_id = (SELECT id FROM roles WHERE name = 'student')
+          AND u.is_active = 1
+          AND (u.name LIKE ? OR u.student_id LIKE ? OR u.email LIKE ?)
+        ORDER BY u.name
+        LIMIT 10
+      `, [like, like, like]);
+
+      res.json(rows);
+    } catch (error) {
+      console.error('Student search error:', error);
+      res.status(500).json([]);
+    }
+  },
+
+  // Payments overview page (summary + recent payments)
+  paymentsOverview: async (req, res) => {
+    try {
+      const [payments] = await db.query(`
+        SELECT p.*, u.name as student_name, u.student_id, u.email as student_email,
+               fs.name as fee_name
+        FROM payments p
+        LEFT JOIN users u ON p.student_id = u.id
+        LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
+        ORDER BY p.created_at DESC
+        LIMIT 100
+      `);
+
+      const shaped = payments.map(shapePayment);
+      const completed = shaped.filter(p => p.status === 'completed');
+      const totalAmount = completed.reduce((s, p) => s + Number(p.amount || 0), 0);
+
+      const summary = {
+        totalAmount,
+        totalPayments: shaped.length,
+        pendingPayments: shaped.filter(p => p.status === 'pending').length,
+        averagePayment: completed.length ? totalAmount / completed.length : 0
+      };
+
+      res.render('finance/payments/overview', {
+        title: 'Payments Overview - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'payments',
+        payments: shaped,
+        summary,
+        filters: {},
+        pageTitle: 'Payments Overview',
+        breadcrumbs: [
+          { title: 'Payment Ledger', url: '/finance/payments/records' },
+          { title: 'Overview', url: '/finance/payments/overview', active: true }]
+      });
+    } catch (error) {
+      console.error('Payments overview error:', error);
+      req.flash('error_msg', 'Error loading payments overview');
+      res.redirect('/finance/payments/records');
+    }
+  },
+
   showManualPayment: async (req, res) => {
     try {
       const studentId = req.query.student_id || '';
 
       const [feeStructures, students] = await Promise.all([
-        db.query('SELECT * FROM fee_structures WHERE is_active = 1 ORDER BY fee_type, name'),
-        studentId ? db.query('SELECT id, name, student_id FROM users WHERE id = ? AND role_id = (SELECT id FROM roles WHERE name = "student")', [studentId]) : []
+        db.query('SELECT * FROM fee_structures WHERE is_active = 1 ORDER BY fee_type, name').then(([r]) => r),
+        studentId ? db.query('SELECT id, name, student_id FROM users WHERE id = ? AND role_id = (SELECT id FROM roles WHERE name = "student")', [studentId]).then(([r]) => r) : []
       ]);
 
       res.render('finance/payments/manual-entry', {
@@ -979,7 +1163,7 @@ const financeController = {
     } catch (error) {
       console.error('Show manual payment error:', error);
       req.flash('error_msg', 'Error loading manual payment form');
-      res.redirect('/finance/payments');
+      res.redirect('/finance/payments/records');
     }
   },
 
@@ -1014,11 +1198,12 @@ const financeController = {
         });
       }
 
-      // Create payment record
+      // Create payment record (keep the receipt number in the description trail)
+      const descParts = [notes, receipt_number ? `Receipt: ${receipt_number}` : ''].filter(Boolean);
       const [paymentResult] = await db.query(`
         INSERT INTO payments (student_id, fee_structure_id, amount, payment_method, status, description, verified_by, verified_at, payment_date)
         VALUES (?, ?, ?, ?, 'completed', ?, ?, NOW(), NOW())
-      `, [student_id, fee_structure_id, amount, payment_method, notes || 'Manual entry', financeOfficerId]);
+      `, [student_id, fee_structure_id, amount, payment_method, descParts.join(' | ') || 'Manual entry', financeOfficerId]);
 
       // Log the manual payment
       await db.query(`

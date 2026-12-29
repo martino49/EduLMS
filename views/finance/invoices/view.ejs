@@ -1,0 +1,130 @@
+<%
+  let invoiceItems = [];
+  try {
+    invoiceItems = typeof invoice.items === 'string' ? JSON.parse(invoice.items || '[]') : (invoice.items || []);
+    if (!Array.isArray(invoiceItems)) invoiceItems = [];
+  } catch (e) { invoiceItems = []; }
+  function invoiceStatusBadge(status) {
+    const colors = { 'draft': 'secondary', 'sent': 'info', 'paid': 'success', 'void': 'dark' };
+    return colors[status] || 'secondary';
+  }
+  function formatDate(d) {
+    if (!d) return '—';
+    const date = new Date(d);
+    if (isNaN(date)) return '—';
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+
+<style>
+    @media print {
+        .invoice-actions, .breadcrumb, nav, aside, .sidebar, footer, .btn { display: none !important; }
+        .invoice-doc { box-shadow: none !important; border: 1px solid #dee2e6 !important; }
+    }
+</style>
+
+<div class="row">
+    <div class="col-lg-8 mb-4">
+        <div class="card invoice-doc">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-4">
+                    <div>
+                        <h4 class="fw-bold mb-1" style="color: #004289;">
+                            <i class="fas fa-file-invoice me-2"></i><%= invoice.invoice_number || ('#' + invoice.id) %>
+                        </h4>
+                        <div class="text-muted small">Issued: <%= formatDate(invoice.issue_date) %></div>
+                    </div>
+                    <span class="badge bg-<%= invoiceStatusBadge(invoice.status) %> fs-6"><%= (invoice.status || 'draft').toUpperCase() %></span>
+                </div>
+
+                <div class="row mb-4">
+                    <div class="col-sm-6">
+                        <h6 class="text-uppercase text-muted small">Billed To</h6>
+                        <div class="fw-bold"><%= invoice.student_name || '—' %></div>
+                        <% if (invoice.student_id) { %><div class="text-muted small">Student ID: <%= invoice.student_id %></div><% } %>
+                        <% if (invoice.student_email) { %><div class="text-muted small"><%= invoice.student_email %></div><% } %>
+                        <% if (invoice.phone) { %><div class="text-muted small"><%= invoice.phone %></div><% } %>
+                    </div>
+                    <div class="col-sm-6 text-sm-end">
+                        <h6 class="text-uppercase text-muted small">Details</h6>
+                        <div class="text-muted small">Due Date: <span class="fw-bold text-dark"><%= formatDate(invoice.due_date) %></span></div>
+                        <% if (invoice.fee_name) { %><div class="text-muted small">Fee: <%= invoice.fee_name %></div><% } %>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Description</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (invoiceItems.length === 0) { %>
+                            <tr><td colspan="4" class="text-center text-muted py-3">No line items</td></tr>
+                            <% } %>
+                            <% invoiceItems.forEach(function (item) { %>
+                            <tr>
+                                <td><%= item.description || 'Invoice item' %></td>
+                                <td class="text-center"><%= item.quantity || 1 %></td>
+                                <td class="text-end">KES <%= Number(item.amount || 0).toLocaleString() %></td>
+                                <td class="text-end">KES <%= Number((item.amount || 0) * (item.quantity || 1)).toLocaleString() %></td>
+                            </tr>
+                            <% }); %>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-end">Subtotal</td>
+                                <td class="text-end">KES <%= Number(invoice.subtotal || 0).toLocaleString() %></td>
+                            </tr>
+                            <% if (Number(invoice.additional_charges || 0) > 0) { %>
+                            <tr>
+                                <td colspan="3" class="text-end">Additional Charges</td>
+                                <td class="text-end">KES <%= Number(invoice.additional_charges).toLocaleString() %></td>
+                            </tr>
+                            <% } %>
+                            <tr class="table-light">
+                                <td colspan="3" class="text-end fw-bold">Total Due</td>
+                                <td class="text-end fw-bold" style="color: #004289;">KES <%= Number(invoice.total_amount || 0).toLocaleString() %></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <% if (invoice.notes) { %>
+                <div class="mt-4">
+                    <h6 class="text-uppercase text-muted small">Notes</h6>
+                    <div class="small"><%= invoice.notes %></div>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4 mb-4 invoice-actions">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-cogs me-2"></i>Actions</h5>
+            </div>
+            <div class="card-body d-grid gap-2">
+                <% if (invoice.status === 'draft') { %>
+                <form method="POST" action="/finance/invoices/<%= invoice.id %>/send"
+                    onsubmit="return confirm('Send this invoice to the student?')">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-paper-plane me-1"></i>Send Invoice
+                    </button>
+                </form>
+                <% } %>
+                <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
+                    <i class="fas fa-print me-1"></i>Print
+                </button>
+                <a href="/finance/invoices" class="btn btn-outline-primary">
+                    <i class="fas fa-arrow-left me-1"></i>Back to Invoices
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

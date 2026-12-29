@@ -1,0 +1,115 @@
+<div class="modal fade form-modal" id="formModal" tabindex="-1" aria-labelledby="formModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="formModalTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-3" id="formModalBody"></div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .modal-backdrop.show {
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        background-color: rgba(15, 23, 42, 0.45);
+    }
+
+    .form-modal .modal-content {
+        border-top: 3px solid #35A321;
+    }
+
+    .form-modal .modal-body form>*:last-child {
+        margin-bottom: 0;
+    }
+
+    .fm-loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3rem 0;
+    }
+</style>
+
+<script>
+    (function () {
+        function getModal() {
+            var el = document.getElementById('formModal');
+            if (!el || !window.bootstrap) return null;
+            return window.bootstrap.Modal.getOrCreateInstance(el);
+        }
+        document.addEventListener('click', function (e) {
+            var trigger = e.target.closest('[data-form-modal]');
+            if (!trigger) return;
+            e.preventDefault();
+            var modal = getModal();
+            if (!modal) return;
+            var ref = trigger.getAttribute('data-form-modal');
+            var title = trigger.getAttribute('data-form-title') || 'Form';
+            var select = trigger.getAttribute('data-form-select') || '';
+            var body = document.getElementById('formModalBody');
+            var titleEl = document.getElementById('formModalTitle');
+            titleEl.textContent = title;
+            body.innerHTML = '<div class="fm-loading"><div class="spinner-border text-success" role="status"><span class="visually-hidden">Loading</span></div></div>';
+            modal.show();
+            if (ref.charAt(0) === '#') {
+                var original = document.querySelector(ref);
+                if (!original) {
+                    body.innerHTML = '<p class="text-muted mb-0">Form not found.</p>';
+                    return;
+                }
+                body.innerHTML = '';
+                var clone = original.cloneNode(true);
+                clone.removeAttribute('id');
+                clone.classList.remove('d-none');
+                body.appendChild(clone);
+                var cloneCourse = clone.querySelector('select[name="course_id"]');
+                if (cloneCourse) cloneCourse.dispatchEvent(new Event('change', { bubbles: true }));
+                return;
+            }
+            fetch(ref, { headers: { Accept: 'text/html' } })
+                .then(function (res) { return res.text(); })
+                .then(function (html) {
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var form = select ? doc.querySelector(select) : doc.querySelector('form');
+                    if (!form) {
+                        body.innerHTML = '<p class="text-muted mb-0">Could not load the form.</p>';
+                        return;
+                    }
+                    body.innerHTML = '';
+                    form.removeAttribute('id');
+                    body.appendChild(form);
+                    var fetchedCourse = form.querySelector('select[name="course_id"]');
+                    if (fetchedCourse) fetchedCourse.dispatchEvent(new Event('change', { bubbles: true }));
+                })
+                .catch(function () {
+                    body.innerHTML = '<p class="text-danger mb-0">Could not load the form. Please try again.</p>';
+                });
+        });
+    })();
+
+    (function () {
+        function filterCohorts(form) {
+            var courseSel = form.querySelector('select[name="course_id"]');
+            var cohortSel = form.querySelector('select[name="cohort_id"]');
+            if (!courseSel || !cohortSel) return;
+            var cid = courseSel.value;
+            Array.prototype.forEach.call(cohortSel.options, function (opt) {
+                if (!opt.value) return;
+                var match = !cid || opt.getAttribute('data-course') === cid;
+                opt.hidden = !match;
+                if (!match && opt.selected) cohortSel.value = '';
+            });
+        }
+        document.addEventListener('change', function (e) {
+            if (e.target && e.target.name === 'course_id' && e.target.form) filterCohorts(e.target.form);
+        });
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('form').forEach(function (f) {
+                if (f.querySelector('select[name="course_id"]') && f.querySelector('select[name="cohort_id"]')) filterCohorts(f);
+            });
+        });
+    })();
+</script>

@@ -1,22 +1,15 @@
+<%
+  const appName = (typeof app_name !== 'undefined' && app_name) ? app_name : 'EduLMS';
+%>
+
 <style>
+    /* ===== Hero — Direction B "Light & Airy" ===== */
     .hero-section {
-        background: linear-gradient(135deg, hsl(220, 85%, 55%) 0%, hsl(220, 85%, 45%) 100%);
-        color: white;
-        padding: 6rem 0;
-        margin-bottom: 4rem;
+        background: #f6f9fc; /* stained white, matches portal sidebar */
+        color: #0f172a;
+        padding: 6rem 0 7rem;
         position: relative;
         overflow: hidden;
-    }
-
-    .hero-section::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: url('data:image/svg+xml,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="2" fill="white" opacity="0.1"/></svg>');
-        opacity: 0.3;
     }
 
     .hero-content {
@@ -24,309 +17,858 @@
         z-index: 1;
     }
 
-    .feature-card {
-        transition: all 0.3s var(--ease-squish);
+    .hero-title {
+        font-weight: 800;
+        line-height: 1.15;
+        color: #004289;
+    }
+
+    .hero-title .accent {
+        color: #2c8f16;
+    }
+
+    .hero-lead {
+        color: #475569;
+        max-width: 34rem;
+    }
+
+    .btn-hero-primary {
+        background: #004289;
+        border: 1.5px solid #004289;
+        color: #fff;
+        font-weight: 600;
+    }
+
+    .btn-hero-primary:hover {
+        background: #002E5E;
+        border-color: #002E5E;
+        color: #fff;
+    }
+
+    .btn-hero-outline {
+        background: #fff;
+        border: 1.5px solid rgba(0, 66, 137, 0.3);
+        color: #004289;
+        font-weight: 600;
+    }
+
+    .btn-hero-outline:hover {
+        background: rgba(0, 66, 137, 0.05);
+        border-color: #004289;
+        color: #004289;
+    }
+
+    .hero-trust {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+        margin-top: 1.75rem;
+    }
+
+    .hero-trust span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.85rem;
+        color: #475569;
+    }
+
+    .hero-trust i {
+        color: #2c8f16;
+    }
+
+    .hero-photo-card {
+        position: relative;
+        margin-top: 1.4rem;
+    }
+
+    .hero-photo-frame {
+        position: relative;
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        aspect-ratio: 4 / 3;
+        border: 1px solid rgba(228, 235, 243, 0.9);
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.14);
+    }
+
+    .hero-photo {
+        width: 100%;
         height: 100%;
+        object-fit: cover;
+        filter: blur(2px) saturate(1.03) brightness(1.02);
+        transform: scale(1.08);
     }
 
-    .feature-card:hover {
-        transform: translateY(-8px);
+    .hero-photo-tint {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 40, 82, 0.14);
+        pointer-events: none;
     }
 
-    .feature-icon {
-        width: 80px;
-        height: 80px;
+    .hero-logo-chip {
+        position: absolute;
+        top: -1.3rem;
+        right: 1.4rem;
+        z-index: 2;
+        background: #fff;
+        border-radius: 14px;
+        padding: 0.65rem 1rem;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    .hero-logo-chip img {
+        display: block;
+        height: 34px;
+        width: auto;
+    }
+
+    .mpesa-pop {
+        position: absolute;
+        bottom: -1.4rem;
+        left: 1.4rem;
+        z-index: 2;
+        background: #fff;
         border-radius: var(--radius-md);
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+        padding: 0.75rem 1.1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        white-space: nowrap;
+        color: #1e293b;
+    }
+
+    .mpesa-pop .pop-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: rgba(62, 205, 39, 0.14);
+        color: #35A321;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 2rem;
-        margin: 0 auto 1.5rem;
+        font-size: 1.1rem;
     }
 
-    .stats-section {
-        background: var(--surface-2);
-        padding: 3rem 0;
-        margin: 4rem 0;
+    .mpesa-pop .pop-title {
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #35A321;
     }
 
-    .stat-item {
+    .mpesa-pop .pop-text {
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    @media (max-width: 991.98px) {
+        .hero-photo-frame {
+            aspect-ratio: auto;
+            height: 280px;
+        }
+
+        .hero-logo-chip {
+            top: -1rem;
+            right: 1rem;
+        }
+
+        .hero-logo-chip img {
+            height: 28px;
+        }
+
+        .mpesa-pop {
+            bottom: -1.2rem;
+            left: 1rem;
+            padding: 0.6rem 0.9rem;
+        }
+    }
+
+    /* ===== Trust strip ===== */
+    .trust-strip {
+        background: #fff;
+        border: 1px solid #e4ebf3;
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-lg);
+        margin-top: -3.5rem;
+        position: relative;
+        z-index: 2;
+        padding: 1.75rem 1rem;
+    }
+
+    .trust-item {
+        text-align: center;
+        padding: 0.5rem 1rem;
+    }
+
+    .trust-item .trust-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        margin-bottom: 0.6rem;
+    }
+
+    .trust-item .trust-value {
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 1.3rem;
+        color: var(--primary-dark);
+        line-height: 1.1;
+    }
+
+    .trust-item .trust-label {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+    }
+
+    .tint-navy {
+        background: rgba(0, 66, 137, 0.1);
+        color: #004289;
+    }
+
+    .tint-sky {
+        background: rgba(1, 156, 226, 0.12);
+        color: #0177B4;
+    }
+
+    .tint-green {
+        background: rgba(62, 205, 39, 0.12);
+        color: #35A321;
+    }
+
+    /* ===== Section headings ===== */
+    .section-title {
+        font-weight: 800;
+        color: var(--text-main);
+    }
+
+    .section-kicker {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: 0.5rem;
+    }
+
+    /* ===== How it works ===== */
+    .step-card {
+        background: #fff;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        padding: 2rem 1.5rem;
+        height: 100%;
+        position: relative;
+    }
+
+    .step-number {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--primary-light);
+        color: var(--primary-dark);
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 1.2rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.25rem;
+    }
+
+    .step-card.sky .step-number {
+        background: rgba(1, 156, 226, 0.12);
+        color: #0177B4;
+    }
+
+    .step-card.green .step-number {
+        background: rgba(62, 205, 39, 0.12);
+        color: #35A321;
+    }
+
+    /* ===== Feature cards ===== */
+    .feature-card {
+        transition: all 0.3s var(--ease-squish);
+        height: 100%;
+        border: none;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+    }
+
+    .feature-card:hover {
+        transform: translateY(-6px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .feature-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .feature-link {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--primary);
+        text-decoration: none;
+    }
+
+    .feature-link:hover {
+        color: var(--primary-dark);
+        text-decoration: underline;
+    }
+
+    /* ===== Role cards ===== */
+    .role-card {
+        background: #fff;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        padding: 1.75rem 1.5rem;
+        height: 100%;
+        text-align: left;
+    }
+
+    .role-card .role-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+        margin-bottom: 1rem;
+    }
+
+    .role-card h5 {
+        font-weight: 700;
+        color: var(--text-main);
+    }
+
+    /* ===== M-Pesa band ===== */
+    .mpesa-band {
+        background-color: #f4fdf0;
+        border-radius: var(--radius-lg);
+        padding: 3rem 2rem;
+    }
+
+    .mpesa-step {
+        background: #fff;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        padding: 1.5rem 1.25rem;
+        height: 100%;
         text-align: center;
     }
 
-    .stat-number {
-        font-size: 3rem;
-        font-weight: 700;
-        color: var(--primary);
-        font-family: 'Outfit', sans-serif;
+    .mpesa-step .mp-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: rgba(62, 205, 39, 0.12);
+        color: #35A321;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+        margin: 0 auto 1rem;
     }
 
+    .mpesa-step h6 {
+        font-weight: 700;
+        color: var(--text-main);
+        margin-bottom: 0.4rem;
+    }
+
+    .mpesa-step p {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        margin-bottom: 0;
+    }
+
+    /* ===== FAQ ===== */
+    .accordion-item {
+        border: none;
+        border-radius: var(--radius-md) !important;
+        box-shadow: var(--shadow-sm);
+        margin-bottom: 0.75rem;
+        overflow: hidden;
+    }
+
+    .accordion-button {
+        font-weight: 600;
+        color: var(--text-main);
+        background: #fff;
+    }
+
+    .accordion-button:not(.collapsed) {
+        background: var(--primary-light);
+        color: var(--primary-dark);
+        box-shadow: none;
+    }
+
+    .accordion-button:focus {
+        box-shadow: 0 0 0 4px rgba(0, 66, 137, 0.08);
+        border-color: transparent;
+    }
+
+    .accordion-body {
+        color: var(--text-muted);
+        font-size: 0.95rem;
+    }
+
+    /* ===== Final CTA ===== */
     .cta-section {
-        background: linear-gradient(135deg, var(--primary-light) 0%, var(--secondary-light) 100%);
-        padding: 4rem 0;
-        margin: 4rem 0;
+        background: var(--primary);
         border-radius: var(--radius-lg);
+        padding: 4rem 2rem;
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .cta-section::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="2" fill="white" opacity="0.1"/></svg>');
+        opacity: 0.25;
+    }
+
+    .cta-section > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    .btn-cta-light {
+        background: #fff;
+        color: var(--primary-dark);
+        font-weight: 700;
+        border: none;
+    }
+
+    .btn-cta-light:hover {
+        background: #f1f5f9;
+        color: var(--primary-dark);
     }
 </style>
 
-<!-- Hero Section -->
+<!-- ============ HERO ============ -->
 <section class="hero-section">
     <div class="container hero-content">
         <div class="row align-items-center">
-            <div class="col-lg-6 mb-4 mb-lg-0 animate-fade-in">
-                <h1 class="display-3 fw-bold mb-4">Learn Without Limits</h1>
-                <p class="lead mb-4 opacity-90">
-                    Join thousands of students already transforming their future with <%= app_name %>.
-                        Quality education, accessible anywhere, anytime.
+            <div class="col-lg-6 mb-5 mb-lg-0 animate-fade-in">
+                <h1 class="display-4 hero-title mb-4">
+                    Learn anywhere.<br>Pay fees in <span class="accent">M-Pesa</span>.
+                </h1>
+                <p class="lead hero-lead mb-4">
+                    <%= appName %> brings your courses, assignments, grades and tuition payments into one
+                        place. Enroll, learn and pay fees through M-Pesa STK Push — from any device, anywhere.
                 </p>
-                <% if (!user) { %>
+
+                <% if (typeof user === 'undefined' || !user) { %>
                     <div class="d-flex gap-3 flex-wrap">
-                        <a href="/auth/register" class="btn btn-light btn-lg px-4 hover-lift">
-                            <i class="fas fa-rocket me-2"></i>Start Learning Free
+                        <a href="/auth/register" class="btn btn-hero-primary btn-lg px-4 hover-lift">
+                            <i class="fas fa-rocket me-2"></i>Create Free Account
                         </a>
-                        <a href="/auth/login" class="btn btn-outline-light btn-lg px-4">
-                            <i class="fas fa-sign-in-alt me-2"></i>Sign In
+                        <a href="/courses" class="btn btn-hero-outline btn-lg px-4 hover-lift">
+                            <i class="fas fa-book me-2"></i>Browse Courses
                         </a>
                     </div>
                     <% } else { %>
-                        <a href="/<%= user.role_name %>/<%= user.role_name === 'admin' ? 'dashboard' : 'dashboard' %>"
-                            class="btn btn-light btn-lg px-4 hover-lift">
-                            <i class="fas fa-tachometer-alt me-2"></i>Go to Dashboard
-                        </a>
+                        <div class="d-flex gap-3 flex-wrap">
+                            <a href="/dashboard" class="btn btn-hero-primary btn-lg px-4 hover-lift">
+                                <i class="fas fa-tachometer-alt me-2"></i>Go to Dashboard
+                            </a>
+                            <a href="/courses" class="btn btn-hero-outline btn-lg px-4 hover-lift">
+                                <i class="fas fa-book me-2"></i>Browse Courses
+                            </a>
+                        </div>
                         <% } %>
-            </div>
-            <div class="col-lg-6 text-center">
-                <img src="/img/logo.png" alt="<%= app_name %>"
-                    style="max-width: 300px; filter: drop-shadow(0 10px 30px rgba(0,0,0,0.2));">
-            </div>
-        </div>
-    </div>
-</section>
 
-<!-- Stats Section -->
-<section class="stats-section">
-    <div class="container">
-        <div class="row">
-            <div class="col-md-3 col-6 mb-4 mb-md-0">
-                <div class="stat-item">
-                    <div class="stat-number">4 Roles</div>
-                    <p class="text-muted mb-0">Admin · Instructor · Student · Finance</p>
-                </div>
+                            <div class="hero-trust">
+                                <span><i class="fas fa-check-circle"></i> Free to join</span>
+                                <span><i class="fas fa-check-circle"></i> M-Pesa Daraja integrated</span>
+                                <span><i class="fas fa-check-circle"></i> Works on any device</span>
+                            </div>
             </div>
-            <div class="col-md-3 col-6 mb-4 mb-md-0">
-                <div class="stat-item">
-                    <div class="stat-number">M-Pesa</div>
-                    <p class="text-muted mb-0">Daraja STK Push fee payments</p>
-                </div>
-            </div>
-            <div class="col-md-3 col-6">
-                <div class="stat-item">
-                    <div class="stat-number">helmet</div>
-                    <p class="text-muted mb-0">CSP and hardened headers</p>
-                </div>
-            </div>
-            <div class="col-md-3 col-6">
-                <div class="stat-item">
-                    <div class="stat-number">Rate Limits</div>
-                    <p class="text-muted mb-0">Auth guards and session protection</p>
+            <div class="col-lg-6">
+                <div class="hero-photo-card">
+                    <div class="hero-logo-chip">
+                        <img src="/img/logo.png" alt="<%= appName %>">
+                    </div>
+                    <div class="hero-photo-frame">
+                        <img src="/img/hero-photo.webp" alt="Learner working on a laptop — online learning with EduLMS" class="hero-photo">
+                        <div class="hero-photo-tint" aria-hidden="true"></div>
+                    </div>
+                    <div class="mpesa-pop">
+                        <div class="pop-icon"><i class="fas fa-mobile-alt"></i></div>
+                        <div class="text-start">
+                            <div class="pop-title">M-Pesa STK Push</div>
+                            <div class="pop-text">Fee paid &amp; confirmed</div>
+                        </div>
+                        <i class="fas fa-check-circle ms-1"></i>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- Features Section -->
-<section class="container my-5">
+<!-- ============ TRUST STRIP ============ -->
+<div class="container">
+    <div class="trust-strip">
+        <div class="row g-0">
+            <div class="col-6 col-md-3">
+                <div class="trust-item">
+                    <div class="trust-icon tint-navy"><i class="fas fa-users"></i></div>
+                    <div class="trust-value">4 Roles</div>
+                    <div class="trust-label">Student · Instructor · Finance · Admin</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="trust-item">
+                    <div class="trust-icon tint-green"><i class="fas fa-mobile-alt"></i></div>
+                    <div class="trust-value">M-Pesa</div>
+                    <div class="trust-label">STK Push fee payments</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="trust-item">
+                    <div class="trust-icon tint-sky"><i class="fas fa-clock"></i></div>
+                    <div class="trust-value">24/7</div>
+                    <div class="trust-label">Access from any device</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="trust-item">
+                    <div class="trust-icon tint-navy"><i class="fas fa-seedling"></i></div>
+                    <div class="trust-value">Free</div>
+                    <div class="trust-label">Create an account and start learning</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<section class="container my-5 py-4" id="how-it-works">
     <div class="text-center mb-5">
-        <h2 class="display-5 fw-bold mb-3">Why Choose <%= app_name %>?</h2>
-        <p class="lead text-muted">Everything you need to succeed in your learning journey</p>
+        <span class="section-kicker">How it works</span>
+        <h2 class="section-title display-6 mb-3">From sign-up to certified in three steps</h2>
+        <p class="text-muted">No paperwork, no queues — everything happens online.</p>
     </div>
-
     <div class="row g-4">
         <div class="col-md-4">
+            <div class="step-card hover-lift">
+                <div class="step-number">1</div>
+                <h5 class="fw-bold mb-2">Create your free account</h5>
+                <p class="text-muted mb-0">Sign up in minutes with your name and email. Choose your path and your
+                    portal is ready — no fees to join.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="step-card sky hover-lift">
+                <div class="step-number">2</div>
+                <h5 class="fw-bold mb-2">Enroll &amp; learn</h5>
+                <p class="text-muted mb-0">Browse the course catalog and academic programs, join classes, submit
+                    assignments and track your grades as you go.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="step-card green hover-lift">
+                <div class="step-number">3</div>
+                <h5 class="fw-bold mb-2">Pay fees via M-Pesa</h5>
+                <p class="text-muted mb-0">Get an STK Push on your phone, enter your PIN and your payment is confirmed
+                    instantly. Receipts live in your payment history.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section class="container my-5 py-4" id="features">
+    <div class="text-center mb-5">
+        <span class="section-kicker">Platform</span>
+        <h2 class="section-title display-6 mb-3">Everything a modern campus needs</h2>
+        <p class="text-muted">Real tools for learning and administration — not a patchwork of spreadsheets.</p>
+    </div>
+    <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
             <div class="card feature-card hover-lift">
-                <div class="card-body text-center p-4">
-                    <div class="feature-icon bg-primary-soft">
-                        <i class="fas fa-graduation-cap text-primary"></i>
-                    </div>
-                    <h5 class="card-title mb-3">Expert-Led Courses</h5>
-                    <p class="card-text text-muted">
-                        Learn from industry professionals and experienced educators who are passionate about teaching.
-                    </p>
+                <div class="card-body p-4">
+                    <div class="feature-icon tint-navy"><i class="fas fa-graduation-cap"></i></div>
+                    <h5 class="card-title fw-bold mb-2">Courses &amp; Programs</h5>
+                    <p class="card-text text-muted">Structured courses and academic programs with course materials,
+                        plus a public catalog you can explore before joining.</p>
+                    <a href="/courses" class="feature-link">Explore courses <i class="fas fa-arrow-right ms-1"></i></a>
                 </div>
             </div>
         </div>
-
-        <div class="col-md-4">
+        <div class="col-md-6 col-lg-4">
             <div class="card feature-card hover-lift">
-                <div class="card-body text-center p-4">
-                    <div class="feature-icon bg-success-soft">
-                        <i class="fas fa-clock text-success"></i>
-                    </div>
-                    <h5 class="card-title mb-3">Learn at Your Pace</h5>
-                    <p class="card-text text-muted">
-                        Study whenever and wherever you want. Our platform is available 24/7 on any device.
-                    </p>
+                <div class="card-body p-4">
+                    <div class="feature-icon tint-sky"><i class="fas fa-tasks"></i></div>
+                    <h5 class="card-title fw-bold mb-2">Assignments &amp; Grading</h5>
+                    <p class="card-text text-muted">Submit work, receive feedback and see your scores the moment
+                        instructors publish them.</p>
                 </div>
             </div>
         </div>
-
-        <div class="col-md-4">
+        <div class="col-md-6 col-lg-4">
             <div class="card feature-card hover-lift">
-                <div class="card-body text-center p-4">
-                    <div class="feature-icon bg-warning-soft">
-                        <i class="fas fa-certificate text-warning"></i>
-                    </div>
-                    <h5 class="card-title mb-3">Earn Certificates</h5>
-                    <p class="card-text text-muted">
-                        Get recognized for your achievements with certificates you can share with employers.
-                    </p>
+                <div class="card-body p-4">
+                    <div class="feature-icon tint-green"><i class="fas fa-chart-line"></i></div>
+                    <h5 class="card-title fw-bold mb-2">Grades &amp; Attendance</h5>
+                    <p class="card-text text-muted">Track your academic progress with real-time grades, attendance
+                        records and performance insights.</p>
                 </div>
             </div>
         </div>
-
-        <div class="col-md-4">
+        <div class="col-md-6 col-lg-4">
             <div class="card feature-card hover-lift">
-                <div class="card-body text-center p-4">
-                    <div class="feature-icon" style="background: #e3f2fd; color: #1976d2;">
-                        <i class="fas fa-users"></i>
-                    </div>
-                    <h5 class="card-title mb-3">Interactive Learning</h5>
-                    <p class="card-text text-muted">
-                        Engage with peers and instructors through discussions, assignments, and live sessions.
-                    </p>
+                <div class="card-body p-4">
+                    <div class="feature-icon tint-sky"><i class="fas fa-certificate"></i></div>
+                    <h5 class="card-title fw-bold mb-2">Certificates</h5>
+                    <p class="card-text text-muted">Earn certificates for completed programs — recognition you can
+                        share with employers.</p>
                 </div>
             </div>
         </div>
-
-        <div class="col-md-4">
+        <div class="col-md-6 col-lg-4">
             <div class="card feature-card hover-lift">
-                <div class="card-body text-center p-4">
-                    <div class="feature-icon" style="background: #f3e5f5; color: #7b1fa2;">
-                        <i class="fas fa-chart-line"></i>
-                    </div>
-                    <h5 class="card-title mb-3">Track Progress</h5>
-                    <p class="card-text text-muted">
-                        Monitor your learning journey with detailed analytics and personalized insights.
-                    </p>
+                <div class="card-body p-4">
+                    <div class="feature-icon tint-navy"><i class="fas fa-book-reader"></i></div>
+                    <h5 class="card-title fw-bold mb-2">Library &amp; Calendar</h5>
+                    <p class="card-text text-muted">Digital library resources and the academic calendar, so you always
+                        know what's due and when.</p>
+                    <a href="/library" class="feature-link">Visit the library <i class="fas fa-arrow-right ms-1"></i></a>
                 </div>
             </div>
         </div>
-
-        <div class="col-md-4">
+        <div class="col-md-6 col-lg-4">
             <div class="card feature-card hover-lift">
-                <div class="card-body text-center p-4">
-                    <div class="feature-icon" style="background: #e8f5e9; color: #388e3c;">
-                        <i class="fas fa-mobile-alt"></i>
-                    </div>
-                    <h5 class="card-title mb-3">Mobile Friendly</h5>
-                    <p class="card-text text-muted">
-                        Access your courses on any device - desktop, tablet, or smartphone.
-                    </p>
+                <div class="card-body p-4">
+                    <div class="feature-icon tint-green"><i class="fas fa-money-bill-wave"></i></div>
+                    <h5 class="card-title fw-bold mb-2">M-Pesa Fee Payments</h5>
+                    <p class="card-text text-muted">Pay tuition and fees through Daraja STK Push — fast, secure and
+                        confirmed in seconds, with receipts.</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- CTA Section -->
-<section class="cta-section">
-    <div class="container text-center">
-        <h2 class="display-5 fw-bold mb-3">Ready to Start Your Journey?</h2>
-        <p class="lead text-muted mb-4">
-            Join our community of learners today and unlock your potential
+<!-- ============ ROLES ============ -->
+<section class="py-5" style="background: var(--surface-2);">
+    <div class="container py-3">
+        <div class="text-center mb-5">
+            <span class="section-kicker">One platform, four portals</span>
+            <h2 class="section-title display-6 mb-3">Built for everyone on campus</h2>
+            <p class="text-muted">Each role gets a portal designed around its actual workflow.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-sm-6 col-lg-3">
+                <div class="role-card hover-lift">
+                    <div class="role-icon tint-navy"><i class="fas fa-user-graduate"></i></div>
+                    <h5>Students</h5>
+                    <p class="text-muted small mb-0">Enroll, attend classes, submit assignments, track grades and pay
+                        fees from your phone.</p>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="role-card hover-lift">
+                    <div class="role-icon tint-sky"><i class="fas fa-chalkboard-teacher"></i></div>
+                    <h5>Instructors</h5>
+                    <p class="text-muted small mb-0">Manage courses, grade submissions, take attendance and publish
+                        results.</p>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="role-card hover-lift">
+                    <div class="role-icon tint-green"><i class="fas fa-coins"></i></div>
+                    <h5>Finance Officers</h5>
+                    <p class="text-muted small mb-0">Verify M-Pesa payments, reconcile transactions, manage fee
+                        structures and reports.</p>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="role-card hover-lift">
+                    <div class="role-icon tint-navy"><i class="fas fa-user-shield"></i></div>
+                    <h5>Administrators</h5>
+                    <p class="text-muted small mb-0">Oversee users, academics and the whole platform with full
+                        reporting.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ M-PESA BAND ============ -->
+<section class="container my-5 py-4" id="mpesa">
+    <div class="mpesa-band">
+        <div class="row align-items-center">
+            <div class="col-lg-4 mb-4 mb-lg-0">
+                <span class="section-kicker" style="color: #35A321;">Tuition, simplified</span>
+                <h2 class="section-title display-6 mb-3">Fees that take seconds</h2>
+                <p class="text-muted mb-3">
+                    No bank queues, no slip photos. <%= appName %> talks directly to the Safaricom Daraja API —
+                        choose a fee, confirm on your phone, and you're done.
+                </p>
+                <a href="/help" class="feature-link">How payments work <i class="fas fa-arrow-right ms-1"></i></a>
+            </div>
+            <div class="col-lg-8">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="mpesa-step hover-lift">
+                            <div class="mp-icon"><i class="fas fa-file-invoice-dollar"></i></div>
+                            <h6>1. Pick your fee</h6>
+                            <p>Open your fee statement and choose what you're paying for.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mpesa-step hover-lift">
+                            <div class="mp-icon"><i class="fas fa-sms"></i></div>
+                            <h6>2. Get the STK Push</h6>
+                            <p>A payment prompt appears on your phone via M-Pesa.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mpesa-step hover-lift">
+                            <div class="mp-icon"><i class="fas fa-check-double"></i></div>
+                            <h6>3. Enter your PIN</h6>
+                            <p>Confirmed instantly — your receipt is saved in payment history.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="container my-5 py-4" id="faq">
+    <div class="text-center mb-5">
+        <span class="section-kicker">Questions</span>
+        <h2 class="section-title display-6 mb-3">Frequently asked questions</h2>
+    </div>
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="accordion" id="faqAccordion">
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="faqHead1">
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1"
+                            aria-expanded="true" aria-controls="faq1">
+                            Is <%= appName %> free to use?
+                        </button>
+                    </h2>
+                    <div id="faq1" class="accordion-collapse collapse show" aria-labelledby="faqHead1"
+                        data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Creating an account and accessing your courses is free. Any tuition or program fees follow
+                            your institution's fee structure and are payable through M-Pesa.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="faqHead2">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">
+                            How do I pay my fees?
+                        </button>
+                    </h2>
+                    <div id="faq2" class="accordion-collapse collapse" aria-labelledby="faqHead2"
+                        data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Open your fee statement, choose the fee and confirm. An M-Pesa STK Push is sent to your
+                            phone — enter your PIN and the payment is confirmed instantly. A receipt is saved in your
+                            payment history.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="faqHead3">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq3" aria-expanded="false" aria-controls="faq3">
+                            What devices does it work on?
+                        </button>
+                    </h2>
+                    <div id="faq3" class="accordion-collapse collapse" aria-labelledby="faqHead3"
+                        data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Any modern browser on phone, tablet or laptop. The M-Pesa prompt goes to the phone number
+                            linked to your account.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="faqHead4">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">
+                            How are payments verified?
+                        </button>
+                    </h2>
+                    <div id="faq4" class="accordion-collapse collapse" aria-labelledby="faqHead4"
+                        data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            M-Pesa confirmations are matched automatically and finance officers verify every transaction
+                            in the ledger. You can track the status of each payment in your history.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="faqHead5">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">
+                            Where can I get help?
+                        </button>
+                    </h2>
+                    <div id="faq5" class="accordion-collapse collapse" aria-labelledby="faqHead5"
+                        data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Visit the <a href="/help">Help Center</a> or <a href="/contact">contact us</a> — we're based
+                            in Nairobi, Kenya.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ FINAL CTA ============ -->
+<section class="container mb-5">
+    <div class="cta-section text-center">
+        <h2 class="display-6 fw-bold mb-3">Your campus is one sign-up away</h2>
+        <p class="mb-4 opacity-90 mx-auto" style="max-width: 36rem;">
+            Join <%= appName %> today — create a free account, explore the courses and pay your fees
+                from your phone.
         </p>
-        <% if (!user) { %>
-            <a href="/auth/register" class="btn btn-primary btn-lg px-5 hover-lift">
-                <i class="fas fa-user-plus me-2"></i>Create Free Account
-            </a>
+        <% if (typeof user === 'undefined' || !user) { %>
+            <div class="d-flex gap-3 justify-content-center flex-wrap">
+                <a href="/auth/register" class="btn btn-cta-light btn-lg px-5 hover-lift">
+                    <i class="fas fa-user-plus me-2"></i>Create Free Account
+                </a>
+                <a href="/auth/login" class="btn btn-outline-light btn-lg px-4 hover-lift">Sign In</a>
+            </div>
             <% } else { %>
-                <a href="/courses" class="btn btn-primary btn-lg px-5 hover-lift">
-                    <i class="fas fa-book me-2"></i>Browse Courses
+                <a href="/dashboard" class="btn btn-cta-light btn-lg px-5 hover-lift">
+                    <i class="fas fa-tachometer-alt me-2"></i>Go to Dashboard
                 </a>
                 <% } %>
     </div>
 </section>
-
-<!-- Quick Links Section -->
-<section class="container my-5">
-    <div class="row">
-        <div class="col-md-3 mb-4">
-            <h5 class="fw-bold mb-3">For Students</h5>
-            <ul class="list-unstyled">
-                <li class="mb-2"><a href="/courses" class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-book me-2"></i>Browse Courses</a></li>
-                <li class="mb-2"><a href="/programs"
-                        class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-graduation-cap me-2"></i>Programs</a></li>
-                <li class="mb-2"><a href="/library" class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-book-reader me-2"></i>Library</a></li>
-                <li class="mb-2"><a href="/calendar"
-                        class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-calendar me-2"></i>Calendar</a></li>
-            </ul>
-        </div>
-        <div class="col-md-3 mb-4">
-            <h5 class="fw-bold mb-3">Resources</h5>
-            <ul class="list-unstyled">
-                <li class="mb-2"><a href="/help" class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-question-circle me-2"></i>Help Center</a></li>
-                <li class="mb-2"><a href="/about" class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-info-circle me-2"></i>About Us</a></li>
-                <li class="mb-2"><a href="/contact" class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-envelope me-2"></i>Contact</a></li>
-                <li class="mb-2"><a href="/features"
-                        class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-star me-2"></i>Features</a></li>
-            </ul>
-        </div>
-        <div class="col-md-3 mb-4">
-            <h5 class="fw-bold mb-3">Legal</h5>
-            <ul class="list-unstyled">
-                <li class="mb-2"><a href="/privacy" class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-shield-alt me-2"></i>Privacy Policy</a></li>
-                <li class="mb-2"><a href="/terms" class="text-muted text-decoration-none hover-lift d-inline-block"><i
-                            class="fas fa-file-contract me-2"></i>Terms of Service</a></li>
-            </ul>
-        </div>
-        <div class="col-md-3 mb-4">
-            <h5 class="fw-bold mb-3">Connect</h5>
-            <div class="d-flex gap-3">
-                <a href="#" class="text-muted hover-lift"><i class="fab fa-facebook fa-2x"></i></a>
-                <a href="#" class="text-muted hover-lift"><i class="fab fa-twitter fa-2x"></i></a>
-                <a href="#" class="text-muted hover-lift"><i class="fab fa-linkedin fa-2x"></i></a>
-                <a href="#" class="text-muted hover-lift"><i class="fab fa-instagram fa-2x"></i></a>
-            </div>
-        </div>
-    </div>
-</section>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        // Animate stats on scroll
-        const observerOptions = {
-            threshold: 0.5
-        };
-
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const statNumbers = entry.target.querySelectorAll('.stat-number');
-                    statNumbers.forEach(stat => {
-                        const finalValue = stat.textContent;
-                        stat.style.opacity = '0';
-                        setTimeout(() => {
-                            stat.style.transition = 'opacity 0.5s ease';
-                            stat.style.opacity = '1';
-                        }, 100);
-                    });
-                }
-            });
-        }, observerOptions);
-
-        const statsSection = document.querySelector('.stats-section');
-        if (statsSection) {
-            observer.observe(statsSection);
-        }
-    });
-</script>

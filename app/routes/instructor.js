@@ -3,6 +3,7 @@ const router = express.Router();
 const { isInstructor, isAuthenticated, canManageCourse } = require('../middleware/auth');
 const { asyncHandler } = require('../middleware/errorHandler');
 const instructorController = require('../controllers/users/instructorController');
+const timetableController = require('../controllers/academic/timetableController');
 const { validateCourseCreation, validateCourseUpdate, validateCourseId } = require('../validators/courseValidators');
 const { validateAssignmentCreation, validateAssignmentUpdate, validateAssignmentId } = require('../validators/assignmentValidators');
 
@@ -25,7 +26,11 @@ router.post('/courses/:courseId/edit', validateCourseId, canManageCourse, valida
 router.post('/courses/:courseId/status', validateCourseId, canManageCourse, instructorController.updateCourseStatus);
 router.get('/courses/:courseId/students', validateCourseId, canManageCourse, instructorController.courseStudents);
 router.get('/courses/:courseId/materials', validateCourseId, canManageCourse, instructorController.courseMaterials);
-router.post('/courses/:courseId/materials', validateCourseId, canManageCourse, instructorController.uploadCourseMaterial);
+router.post('/courses/:courseId/materials/:materialId/delete', validateCourseId, canManageCourse, instructorController.deleteCourseMaterial);
+router.post('/courses/:courseId/materials', validateCourseId, canManageCourse, (req, res, next) => {
+    const upload = require('../middleware/upload');
+    upload.handleUploadErrors(upload.uploadSingle('materials', 'material_file', 25 * 1024 * 1024))(req, res, next);
+}, instructorController.uploadCourseMaterial);
 
 // Assignment Management
 router.get('/assignments', instructorController.listAssignments);
@@ -92,5 +97,13 @@ router.post('/upload/grades', instructorController.uploadGrades);
 // Communication
 router.get('/communication/students', instructorController.studentCommunication);
 router.post('/communication/send-message', instructorController.sendMessageToStudents);
+
+// Timetable Management
+router.get('/timetable', timetableController.instructorTimetable);
+router.post('/timetable/create', timetableController.createEntry);
+router.post('/timetable/delete/:id', timetableController.deleteEntry);
+
+// Calendar
+router.get('/calendar', timetableController.instructorCalendar);
 
 module.exports = router;

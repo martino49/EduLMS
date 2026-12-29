@@ -1,60 +1,164 @@
 <div class="container-fluid">
     <div class="mb-4">
-        <h4 class="mb-0">Generate Reports</h4>
+        <h4 class="fw-bold mb-1">Generate Reports</h4>
         <p class="text-muted small mb-0">Pick a report and a period, then view it in the browser or download it.</p>
     </div>
 
     <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="/finance/reports/generate" method="GET" class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Report type</label>
-                    <select name="report_type" class="form-select" required>
+        <div class="card-body p-4">
+            <form action="/finance/reports/generate" method="GET" id="reportForm" class="row g-3">
+                <div class="col-md-6">
+                    <label for="reportType" class="form-label fw-bold">Report type</label>
+                    <select name="report_type" id="reportType" class="form-select" required>
                         <% reportTypes.forEach(type => { %>
-                        <option value="<%= type.value %>"><%= type.label %></option>
+                        <option value="<%= type.value %>" <%= oldFilters.report_type === type.value ? 'selected' : ''
+                            %>><%= type.label %></option>
                         <% }); %>
                     </select>
+                    <small class="text-muted" id="reportHint"></small>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">From</label>
-                    <input type="date" name="start_date" class="form-control">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">To</label>
-                    <input type="date" name="end_date" class="form-control">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Fee type</label>
-                    <select name="fee_type" class="form-select">
-                        <option value="">All</option>
+                    <label for="feeType" class="form-label fw-bold">Fee type</label>
+                    <select name="fee_type" id="feeType" class="form-select">
+                        <option value="">All fee types</option>
                         <% (feeTypes || []).forEach(type => { %>
-                        <option value="<%= type %>"><%= type %></option>
+                        <option value="<%= type %>" <%= oldFilters.fee_type === type ? 'selected' : '' %>><%= type %>
+                        </option>
                         <% }); %>
                     </select>
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label">Department</label>
-                    <input type="text" name="department" class="form-control" placeholder="Optional">
+                <div class="col-md-3">
+                    <label for="department" class="form-label fw-bold">Department</label>
+                    <select name="department" id="department" class="form-select">
+                        <option value="">All departments</option>
+                        <% (departments || []).forEach(dep => { %>
+                        <option value="<%= dep %>" <%= oldFilters.department === dep ? 'selected' : '' %>><%= dep %>
+                        </option>
+                        <% }); %>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label for="start_date" class="form-label fw-bold">From</label>
+                    <input type="date" name="start_date" id="start_date" class="form-control"
+                        value="<%= oldFilters.start_date || '' %>" max="<%= today %>">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">Academic year</label>
-                    <input type="text" name="academic_year" class="form-control" placeholder="e.g. 2025/2026">
+                    <label for="end_date" class="form-label fw-bold">To</label>
+                    <input type="date" name="end_date" id="end_date" class="form-control"
+                        value="<%= oldFilters.end_date || today %>">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">Semester</label>
-                    <input type="text" name="semester" class="form-control" placeholder="Optional">
+                <div class="col-md-6 d-flex align-items-end">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Date presets">
+                        <button type="button" class="btn btn-outline-secondary" data-preset="this-month">This
+                            Month</button>
+                        <button type="button" class="btn btn-outline-secondary" data-preset="last-month">Last
+                            Month</button>
+                        <button type="button" class="btn btn-outline-secondary" data-preset="this-year">This
+                            Year</button>
+                        <button type="button" class="btn btn-outline-secondary" data-preset="all">All Time</button>
+                    </div>
                 </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">View report</button>
+
+                <div class="col-md-6">
+                    <label for="academic_year" class="form-label fw-bold">Academic year</label>
+                    <select name="academic_year" id="academic_year" class="form-select">
+                        <option value="">All years</option>
+                        <% (academicYears || []).forEach(year => { %>
+                        <option value="<%= year %>" <%= oldFilters.academic_year === year ? 'selected' : '' %>><%=
+                            year %></option>
+                        <% }); %>
+                    </select>
                 </div>
-                <div class="col-12">
-                    <div class="btn-group" role="group">
-                        <button type="submit" name="format" value="csv" class="btn btn-outline-secondary btn-sm">Download CSV</button>
-                        <button type="submit" name="format" value="excel" class="btn btn-outline-secondary btn-sm">Download Excel</button>
-                        <button type="submit" name="format" value="pdf" class="btn btn-outline-secondary btn-sm">Download PDF</button>
+                <div class="col-md-6">
+                    <label for="semester" class="form-label fw-bold">Semester</label>
+                    <select name="semester" id="semester" class="form-select">
+                        <option value="">All semesters</option>
+                        <% (semesters || []).forEach(sem => { %>
+                        <option value="<%= sem %>" <%= oldFilters.semester === sem ? 'selected' : '' %>><%= sem %>
+                        </option>
+                        <% }); %>
+                    </select>
+                </div>
+
+                <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2">
+                    <div class="text-danger small mb-0" id="dateWarning"></div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary">View report</button>
+                        <div class="btn-group" role="group" aria-label="Download formats">
+                            <button type="submit" name="format" value="csv"
+                                class="btn btn-outline-secondary btn-sm">CSV</button>
+                            <button type="submit" name="format" value="excel"
+                                class="btn btn-outline-secondary btn-sm">Excel</button>
+                            <button type="submit" name="format" value="pdf"
+                                class="btn btn-outline-secondary btn-sm">PDF</button>
+                        </div>
                     </div>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+    (function () {
+        var hints = {
+            revenue_summary: 'Daily revenue, transaction counts and average payment sizes for the selected period.',
+            fee_collection: 'Collected amounts and payment counts grouped by fee structure.',
+            outstanding_fees: 'Per-student balances: total due, total paid and what remains outstanding.',
+            payment_methods: 'Payment volume and totals broken down by method (M-Pesa, card, bank, cash).'
+        };
+        var typeSel = document.getElementById('reportType');
+        var hint = document.getElementById('reportHint');
+        function updateHint() { hint.textContent = hints[typeSel.value] || ''; }
+        typeSel.addEventListener('change', updateHint);
+        updateHint();
+
+        var startEl = document.getElementById('start_date');
+        var endEl = document.getElementById('end_date');
+        var today = startEl.getAttribute('max') || '';
+
+        function fmt(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        function syncBounds() {
+            endEl.min = startEl.value || '';
+            startEl.max = endEl.value || today;
+        }
+        function applyPreset(p) {
+            var now = new Date();
+            var y = now.getFullYear();
+            var m = now.getMonth();
+            if (p === 'this-month') {
+                startEl.value = fmt(new Date(y, m, 1));
+                endEl.value = fmt(new Date(y, m + 1, 0));
+            } else if (p === 'last-month') {
+                startEl.value = fmt(new Date(y, m - 1, 1));
+                endEl.value = fmt(new Date(y, m, 0));
+            } else if (p === 'this-year') {
+                startEl.value = fmt(new Date(y, 0, 1));
+                endEl.value = fmt(new Date(y, 11, 31));
+            } else {
+                startEl.value = '';
+                endEl.value = '';
+            }
+            syncBounds();
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (btn) {
+            btn.addEventListener('click', function () { applyPreset(btn.getAttribute('data-preset')); });
+        });
+        startEl.addEventListener('change', syncBounds);
+        endEl.addEventListener('change', syncBounds);
+        syncBounds();
+
+        var warning = document.getElementById('dateWarning');
+        document.getElementById('reportForm').addEventListener('submit', function (e) {
+            if (startEl.value && endEl.value && startEl.value > endEl.value) {
+                e.preventDefault();
+                warning.textContent = 'The "From" date is after the "To" date — fix the period before generating.';
+                return;
+            }
+            warning.textContent = '';
+        });
+    })();
+</script>

@@ -1,0 +1,84 @@
+<%
+  const rows = academicData || [];
+  const totalEnrollments = rows.reduce((s, r) => s + Number(r.enrollment_count || 0), 0);
+  const graded = rows.filter(r => r.average_grade != null);
+  const overallAvg = graded.length
+    ? graded.reduce((s, r) => s + Number(r.average_grade), 0) / graded.length
+    : null;
+%>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <i class="fas fa-book fa-2x mb-3"></i>
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Courses</div>
+                <div class="fs-4 fw-bold mt-1"><%= rows.length %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <i class="fas fa-user-graduate fa-2x mb-3"></i>
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Total Enrollments</div>
+                <div class="fs-4 fw-bold mt-1"><%= totalEnrollments %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <i class="fas fa-chart-line fa-2x mb-3"></i>
+                <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Overall Avg Grade</div>
+                <div class="fs-4 fw-bold mt-1"><%= overallAvg != null ? overallAvg.toFixed(1) : '—' %></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="fas fa-graduation-cap me-2"></i>Course Performance</h5>
+        <a href="/admin/reports/generate" class="btn btn-sm btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Report Center</a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Course</th>
+                        <th>Code</th>
+                        <th class="text-center">Enrollments</th>
+                        <th class="text-end">Average Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (rows.length > 0) { %>
+                        <% rows.forEach((r, i) => { %>
+                            <tr>
+                                <td><%= i + 1 %></td>
+                                <td class="fw-bold"><%= r.course_name %></td>
+                                <td class="small text-muted"><%= r.course_code || '—' %></td>
+                                <td class="text-center">
+                                    <span class="badge bg-<%= (r.enrollment_count || 0) > 0 ? 'info' : 'light text-dark' %>"><%= r.enrollment_count || 0 %></span>
+                                </td>
+                                <td class="text-end fw-bold" style="color:#083358">
+                                    <%= r.average_grade != null ? Number(r.average_grade).toFixed(1) : '—' %>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr>
+                            <td colspan="5" class="text-center py-5">
+                                <i class="fas fa-graduation-cap fa-3x mb-3 d-block"></i>
+                                <h5 class="text-muted">No academic data</h5>
+                                <p class="text-muted mb-0">Courses and grades will roll up here.</p>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

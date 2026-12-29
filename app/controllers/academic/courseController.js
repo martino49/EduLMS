@@ -612,9 +612,10 @@ const courseController = {
       });
     } catch (error) {
       console.error('Generate certificate error:', error);
-      res.status(500).json({
+      const businessError = /not enrolled|not complete/i.test(error.message || '');
+      res.status(businessError ? 400 : 500).json({
         success: false,
-        message: 'Error generating certificate',
+        message: businessError ? error.message : 'Error generating certificate',
         error: error.message
       });
     }

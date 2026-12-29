@@ -1,3 +1,20 @@
+<%
+  function getPaymentMethodIcon(method) {
+    const icons = { 'mpesa': 'mobile-alt', 'card': 'credit-card', 'bank': 'university', 'bank_transfer': 'university', 'cash': 'money-bill-wave' };
+    return icons[method] || 'money-bill';
+  }
+  function getPaymentStatusBadge(status) {
+    const statusColors = { 'completed': 'success', 'pending': 'warning', 'failed': 'danger', 'cancelled': 'secondary' };
+    return statusColors[status] || 'secondary';
+  }
+  function formatDate(dateString) {
+    if (!dateString) return '—';
+    const date = new Date(dateString);
+    if (isNaN(date)) return '—';
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+%>
+
 <div class="row">
     <!-- Revenue Overview -->
     <div class="col-12 mb-4">
@@ -11,7 +28,7 @@
                 <div class="row">
                     <div class="col-md-3">
                         <div class="stat-card">
-                            <div class="stat-icon text-primary">
+                            <div class="stat-icon">
                                 <i class="fas fa-money-bill-wave"></i>
                             </div>
                             <div class="stat-content">
@@ -22,7 +39,7 @@
                     </div>
                     <div class="col-md-3">
                         <div class="stat-card">
-                            <div class="stat-icon text-success">
+                            <div class="stat-icon">
                                 <i class="fas fa-calendar-week"></i>
                             </div>
                             <div class="stat-content">
@@ -33,7 +50,7 @@
                     </div>
                     <div class="col-md-3">
                         <div class="stat-card">
-                            <div class="stat-icon text-info">
+                            <div class="stat-icon">
                                 <i class="fas fa-calendar-alt"></i>
                             </div>
                             <div class="stat-content">
@@ -44,7 +61,7 @@
                     </div>
                     <div class="col-md-3">
                         <div class="stat-card">
-                            <div class="stat-icon text-warning">
+                            <div class="stat-icon">
                                 <i class="fas fa-chart-bar"></i>
                             </div>
                             <div class="stat-content">
@@ -82,8 +99,8 @@
             </div>
             <div class="card-body">
                 <div class="d-grid gap-2">
-                    <a href="/finance/invoices/generate" class="btn btn-primary">
-                        <i class="fas fa-file-invoice me-2"></i>Generate Invoice
+                    <a href="/finance/payments/manual-entry" class="btn btn-primary">
+                        <i class="fas fa-plus-circle me-2"></i>Manual Payment Entry
                     </a>
                     <a href="/finance/payments/pending" class="btn btn-warning">
                         <i class="fas fa-clock me-2"></i>Pending Payments (<%= pendingPayments %>)
@@ -91,7 +108,7 @@
                     <a href="/finance/students/outstanding" class="btn btn-danger">
                         <i class="fas fa-exclamation-triangle me-2"></i>Outstanding Fees
                     </a>
-                    <a href="/finance/reports/financial" class="btn btn-info">
+                    <a href="/finance/reports" class="btn btn-info">
                         <i class="fas fa-chart-pie me-2"></i>Generate Report
                     </a>
                 </div>
@@ -132,11 +149,11 @@
                                             class="rounded-circle me-2" width="32" height="32">
                                         <div>
                                             <div class="fw-bold"><%= payment.student ? payment.student.user.firstName : '' %> <%= payment.student ? payment.student.user.lastName : '' %></div>
-                                                    <small class="text-muted"><%= payment.student.studentId %></small>
+                                                    <small class="text-muted"><%= payment.student_id %></small>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td>$<%= payment.amount %></td>
+                                        <td>KES <%= payment.amount %></td>
                                         <td>
                                             <span class="badge bg-light text-dark">
                                                 <i class="fas fa-<%= (payment.paymentMethod || payment.payment_method || '').toLowerCase() === 'mpesa' ? 'mobile-alt' : getPaymentMethodIcon(payment.paymentMethod || payment.payment_method) %> me-1"></i>
@@ -148,25 +165,26 @@
                                                 <%= payment.status %>
                                             </span>
                                         </td>
-                                        <td><%= formatDate(payment.paidAt) %></td>
+                                        <td><%= formatDate(payment.paidAt || payment.createdAt) %></td>
                                         <td>
-                                            <div class="btn-group btn-group-sm">
-                                                <a href="/finance/payments/<%= payment._id %>" class="btn btn-outline-primary">
-                                                    <i class="fas fa-eye"></i>
-                                                </a>
-                                                <% if (payment.status === 'pending') { %>
-                                                    <button class="btn btn-outline-success verify-payment" data-payment-id="<%= payment._id %>">
+                                            <% if (payment.status === 'pending') { %>
+                                                <form method="POST" action="/finance/payments/verify/<%= payment.id %>" class="d-inline"
+                                                    onsubmit="return confirm('Verify this payment as completed?')">
+                                                    <input type="hidden" name="status" value="completed">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Verify payment">
                                                         <i class="fas fa-check"></i>
                                                     </button>
-                                                <% } %>
-                                            </div>
+                                                </form>
+                                            <% } else { %>
+                                                <span class="text-muted small">—</span>
+                                            <% } %>
                                         </td>
                                     </tr>
                                 <% }); %>
                             <% } else { %>
                                 <tr>
                                     <td colspan="6" class="text-center py-4">
-                                        <i class="fas fa-receipt fa-2x text-muted mb-2"></i>
+                                        <i class="fas fa-receipt fa-2x mb-2"></i>
                                         <p class="text-muted mb-0">No recent payments</p>
                                     </td>
                                 </tr>
@@ -197,7 +215,7 @@
                                         <small class="text-muted"><%= student.studentId %> • <%= student.program %></small>
                                     </div>
                                     <div class="text-end">
-                                        <div class="fw-bold text-danger">$<%= student.feeBalance %></div>
+                                        <div class="fw-bold text-danger">KES <%= student.feeBalance %></div>
                                         <small class="text-muted">Overdue</small>
                                     </div>
                                 </div>
@@ -205,7 +223,7 @@
                         <% }); %>
                     <% } else { %>
                         <div class="text-center py-4">
-                            <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+                            <i class="fas fa-check-circle fa-2x mb-2"></i>
                             <p class="text-muted mb-0">No outstanding fees</p>
                         </div>
                     <% } %>
@@ -240,12 +258,12 @@ const paymentCtx = document.getElementById('paymentChart').getContext('2d');
 const paymentChart = new Chart(paymentCtx, {
     type: 'line',
     data: {
-        labels: <%= JSON.stringify(paymentStats.labels) %>,
+        labels: <%- JSON.stringify(paymentStats.labels) %>,
         datasets: [{
             label: 'Daily Revenue',
-            data: <%= JSON.stringify(paymentStats.revenue) %>,
-            borderColor: '#007bff',
-            backgroundColor: 'rgba(0, 123, 255, 0.1)',
+            data: <%- JSON.stringify(paymentStats.revenue) %>,
+            borderColor: '#004289',
+            backgroundColor: 'rgba(0, 66, 137, 0.1)',
             tension: 0.4,
             fill: true
         }]
@@ -262,7 +280,7 @@ const paymentChart = new Chart(paymentCtx, {
                 beginAtZero: true,
                 ticks: {
                     callback: function(value) {
-                        return '$' + value;
+                        return 'KES ' + value;
                     }
                 }
             }
@@ -275,15 +293,15 @@ const methodsCtx = document.getElementById('paymentMethodsChart').getContext('2d
 const methodsChart = new Chart(methodsCtx, {
     type: 'doughnut',
     data: {
-        labels: <%= JSON.stringify(paymentMethods.labels) %>,
+        labels: <%- JSON.stringify((paymentMethods || []).map(m => m.label)) %>,
         datasets: [{
-            data: <%= JSON.stringify(paymentMethods.data) %>,
+            data: <%- JSON.stringify((paymentMethods || []).map(m => m.value)) %>,
             backgroundColor: [
-                '#007bff',
-                '#28a745',
-                '#ffc107',
-                '#dc3545',
-                '#6c757d'
+                '#004289',
+                '#016cb2',
+                '#019ce2',
+                '#3ecd27',
+                '#5FC4F5'
             ]
         }]
     },
@@ -297,33 +315,6 @@ const methodsChart = new Chart(methodsCtx, {
     }
 });
 
-// Verify Payment
-document.querySelectorAll('.verify-payment').forEach(button => {
-    button.addEventListener('click', function() {
-        const paymentId = this.dataset.paymentId;
-        if (confirm('Are you sure you want to verify this payment?')) {
-            fetch(`/finance/payments/${paymentId}/verify`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Error verifying payment: ' + data.message);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Error verifying payment');
-            });
-        }
-    });
-});
-
 function getPaymentStatusBadge(status) {
     const statusColors = {
         'completed': 'success',
@@ -335,7 +326,9 @@ function getPaymentStatusBadge(status) {
 }
 
 function formatDate(dateString) {
+    if (!dateString) return '—';
     const date = new Date(dateString);
+    if (isNaN(date)) return '—';
     return date.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
@@ -354,8 +347,17 @@ function formatDate(dateString) {
 }
 
 .stat-icon {
-    font-size: 2rem;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    color: #475569;
+    background: #eef2f7;
     margin-right: 1rem;
+    flex-shrink: 0;
 }
 
 .stat-content h3 {

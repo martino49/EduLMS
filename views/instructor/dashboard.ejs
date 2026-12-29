@@ -16,7 +16,6 @@
             box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
             transition: transform 0.3s, box-shadow 0.3s;
             border: none;
-            border-left: 4px solid var(--primary);
         }
 
         .stat-card:hover {
@@ -25,19 +24,15 @@
         }
 
         .stat-card.students {
-            border-left-color: var(--success);
         }
 
         .stat-card.instructors {
-            border-left-color: var(--info);
         }
 
         .stat-card.revenue {
-            border-left-color: var(--warning);
         }
 
         .stat-card.courses {
-            border-left-color: var(--primary);
         }
 
         .stat-header {
@@ -54,24 +49,23 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1rem;
-            color: white;
+            font-size: 1rem; color: #475569;
         }
 
         .stat-card.students .stat-icon {
-            background: var(--success);
+            background: #eef2f7;
         }
 
         .stat-card.instructors .stat-icon {
-            background: var(--info);
+            background: #eef2f7;
         }
 
         .stat-card.revenue .stat-icon {
-            background: var(--warning);
+            background: #eef2f7;
         }
 
         .stat-card.courses .stat-icon {
-            background: var(--primary);
+            background: #eef2f7;
         }
 
         .stat-value {
@@ -222,25 +216,24 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.9rem;
-            color: white;
+            font-size: 0.9rem; color: #475569;
             flex-shrink: 0;
         }
 
         .activity-icon.user {
-            background: var(--primary);
+            background: #eef2f7;
         }
 
         .activity-icon.payment {
-            background: var(--success);
+            background: #eef2f7;
         }
 
         .activity-icon.course {
-            background: var(--warning);
+            background: #eef2f7;
         }
 
         .activity-icon.system {
-            background: var(--info);
+            background: #eef2f7;
         }
 
         .activity-content {
@@ -385,7 +378,7 @@
                     <h5 class="card-title mb-0">
                         <i class="fas fa-history me-2"></i>Recent Activity
                     </h5>
-                    <a href="/admin/system/notifications" class="btn btn-sm btn-outline-primary">View All</a>
+                    <a href="/instructor/notifications" class="btn btn-sm btn-outline-primary">View All</a>
                 </div>
                 <div class="card-body">
                     <div class="activity-list">

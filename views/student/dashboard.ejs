@@ -1,6 +1,6 @@
 <style>
     .welcome-banner {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: #004289;
         border-radius: 15px;
         padding: 2rem;
         color: white;
@@ -33,23 +33,19 @@
     }
 
     .stat-icon.enrolled {
-        background: #e3f2fd;
-        color: #1976d2;
+        background: #eef2f7; color: #475569;
     }
 
     .stat-icon.completed {
-        background: #e8f5e9;
-        color: #388e3c;
+        background: #eef2f7; color: #475569;
     }
 
     .stat-icon.progress {
-        background: #fff3e0;
-        color: #f57c00;
+        background: #eef2f7; color: #475569;
     }
 
     .stat-icon.certificates {
-        background: #f3e5f5;
-        color: #7b1fa2;
+        background: #eef2f7; color: #475569;
     }
 
     .course-card {
@@ -69,7 +65,7 @@
     .course-thumbnail {
         width: 100%;
         height: 180px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: #004289;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -86,7 +82,7 @@
 
     .progress-fill {
         height: 100%;
-        background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        background: #35A321;
         transition: width 0.3s ease;
     }
 
@@ -103,20 +99,18 @@
 
     .quick-link:hover {
         background: #f8f9fa;
-        color: #667eea;
+        color: #004289;
         text-decoration: none;
         transform: translateX(5px);
     }
 
     .activity-item {
         padding: 1rem;
-        border-left: 3px solid #e9ecef;
         margin-bottom: 1rem;
         transition: all 0.3s;
     }
 
     .activity-item:hover {
-        border-left-color: #667eea;
         background: #f8f9fa;
     }
 
@@ -131,7 +125,7 @@
         width: 80px;
         height: 80px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: #004289;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -147,7 +141,7 @@
     <div class="welcome-banner animate-fade-in">
         <div class="row align-items-center">
             <div class="col-md-8">
-                <h2 class="mb-2">Hey <%= user.firstName %>! 👋</h2>
+                <h2 class="mb-2">Hey <%= user.firstName %>!</h2>
                 <p class="mb-0 opacity-90">
                     <% const courses=typeof enrolledCourses !=='undefined' ? enrolledCourses : []; const timeOfDay=new
                         Date().getHours() < 12 ? 'morning' : (new Date().getHours() < 18 ? 'afternoon' : 'evening' ); if
@@ -233,7 +227,7 @@
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">
-                        <i class="fas fa-graduation-cap me-2 text-primary"></i>My Courses
+                        <i class="fas fa-graduation-cap me-2"></i>My Courses
                     </h5>
                     <a href="/student/courses" class="btn btn-sm btn-outline-primary">View All</a>
                 </div>
@@ -278,7 +272,7 @@
                                 <% }); %>
                                     <% } else { %>
                                         <div class="col-12 text-center py-5">
-                                            <i class="fas fa-book-open fa-3x text-muted mb-3"></i>
+                                            <i class="fas fa-book-open fa-3x mb-3"></i>
                                             <h5 class="text-muted">Your course list is looking a bit empty!</h5>
                                             <p class="text-muted mb-3">Don't worry though - there's a whole world of
                                                 knowledge waiting for you. Let's find your first course!</p>
@@ -295,7 +289,7 @@
             <div class="card border-0 shadow-sm mt-4">
                 <div class="card-header bg-white border-0">
                     <h5 class="mb-0">
-                        <i class="fas fa-history me-2 text-info"></i>Recent Activity
+                        <i class="fas fa-history me-2"></i>Recent Activity
                     </h5>
                 </div>
                 <div class="card-body">
@@ -324,7 +318,7 @@
                             <% }); %>
                                 <% } else { %>
                                     <div class="text-center py-4">
-                                        <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
+                                        <i class="fas fa-inbox fa-2x mb-2"></i>
                                         <p class="text-muted mb-0">Nothing here yet! Your activity will show up as you
                                             interact with courses.</p>
                                     </div>
@@ -339,7 +333,7 @@
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header bg-white border-0">
                     <h5 class="mb-0">
-                        <i class="fas fa-bolt me-2 text-warning"></i>Quick Links
+                        <i class="fas fa-bolt me-2"></i>Quick Links
                     </h5>
                 </div>
                 <div class="card-body">
@@ -352,8 +346,8 @@
                     <a href="/student/grades" class="quick-link mb-2">
                         <i class="fas fa-chart-bar me-2"></i>Grades
                     </a>
-                    <a href="/student/certificates" class="quick-link mb-2">
-                        <i class="fas fa-certificate me-2"></i>Certificates
+                    <a href="/student/payments" class="quick-link mb-2">
+                        <i class="fas fa-money-bill-wave me-2"></i>Payments
                     </a>
                     <a href="/student/profile" class="quick-link">
                         <i class="fas fa-user me-2"></i>My Profile
@@ -365,7 +359,7 @@
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header bg-white border-0">
                     <h5 class="mb-0">
-                        <i class="fas fa-calendar-alt me-2 text-danger"></i>Upcoming Deadlines
+                        <i class="fas fa-calendar-alt me-2"></i>Upcoming Deadlines
                     </h5>
                 </div>
                 <div class="card-body">
@@ -389,8 +383,8 @@
                             <% }); %>
                                 <% } else { %>
                                     <div class="text-center py-3">
-                                        <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
-                                        <p class="text-muted small mb-0">You're all caught up! 🎉 No deadlines to worry
+                                        <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                        <p class="text-muted small mb-0">You're all caught up!No deadlines to worry
                                             about right now.</p>
                                     </div>
                                     <% } %>
@@ -401,7 +395,7 @@
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white border-0">
                     <h5 class="mb-0">
-                        <i class="fas fa-trophy me-2 text-warning"></i>Achievements
+                        <i class="fas fa-trophy me-2"></i>Achievements
                     </h5>
                 </div>
                 <div class="card-body">
@@ -419,11 +413,11 @@
                                     </div>
                                     <% }); %>
                             </div>
-                            <a href="/student/achievements" class="btn btn-sm btn-outline-warning mt-3 w-100">
-                                View All Achievements
+                            <a href="/student/grades/progress" class="btn btn-sm btn-outline-warning mt-3 w-100">
+                                View Academic Progress
                             </a>
                             <% } else { %>
-                                <i class="fas fa-medal fa-3x text-muted mb-2"></i>
+                                <i class="fas fa-medal fa-3x mb-2"></i>
                                 <p class="text-muted small mb-0">Your trophy case is waiting! Complete courses and
                                     assignments to unlock cool achievements.</p>
                                 <% } %>

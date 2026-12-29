@@ -1,11 +1,11 @@
 <div class="auth-container">
-    <div class="auth-card">
+    <div class="auth-card auth-card-wide">
         <div class="auth-header text-center mb-4">
-            <img src="/images/logo.png" alt="EduLMS Logo" class="auth-logo">
+            <img src="/img/logo.png" alt="EduLMS Logo" class="auth-logo">
             <h2 class="auth-title">Create Account</h2>
-            <p class="auth-subtitle">Join EduLMS today</p>
+            <p class="auth-subtitle">Join EduLMS today — it takes about a minute</p>
         </div>
-        
+
         <!-- Flash Messages -->
         <% if (success_msg && success_msg.length > 0) { %>
             <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -13,79 +13,122 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <% } %>
-        
+
         <% if (error_msg && error_msg.length > 0) { %>
             <div class="alert alert-danger alert-dismissible fade show" role="alert">
                 <%= error_msg %>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <% } %>
-        
-        <form action="/auth/register" method="POST" class="auth-form" id="registerForm">
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label for="first_name" class="form-label">First Name *</label>
-                        <input type="text" class="form-control" id="first_name" name="first_name" 
-                               value="<%= typeof oldInput !== 'undefined' && oldInput.first_name ? oldInput.first_name : '' %>" required>
+
+        <!-- Step Indicator -->
+        <div class="wizard-steps mb-4">
+            <div class="wizard-step-item active" data-goto="1">
+                <span class="wizard-dot">1</span>
+                <span class="wizard-label">Your Details</span>
+            </div>
+            <div class="wizard-bar"></div>
+            <div class="wizard-step-item" data-goto="2">
+                <span class="wizard-dot">2</span>
+                <span class="wizard-label">Contact</span>
+            </div>
+            <div class="wizard-bar"></div>
+            <div class="wizard-step-item" data-goto="3">
+                <span class="wizard-dot">3</span>
+                <span class="wizard-label">Security</span>
+            </div>
+        </div>
+
+        <form action="/auth/register" method="POST" class="auth-form" id="registerForm" novalidate>
+            <!-- Step 1: Your Details -->
+            <div class="wizard-step active" data-step="1">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="first_name" class="form-label">First Name *</label>
+                            <input type="text" class="form-control" id="first_name" name="first_name"
+                                value="<%= typeof oldInput !== 'undefined' && oldInput.first_name ? oldInput.first_name : '' %>" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="last_name" class="form-label">Last Name *</label>
+                            <input type="text" class="form-control" id="last_name" name="last_name"
+                                value="<%= typeof oldInput !== 'undefined' && oldInput.last_name ? oldInput.last_name : '' %>" required>
+                        </div>
                     </div>
                 </div>
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label for="last_name" class="form-label">Last Name *</label>
-                        <input type="text" class="form-control" id="last_name" name="last_name" 
-                               value="<%= typeof oldInput !== 'undefined' && oldInput.last_name ? oldInput.last_name : '' %>" required>
-                    </div>
+                <div class="d-flex justify-content-end">
+                    <button type="button" class="btn btn-primary px-4 wizard-next">
+                        Continue <i class="fas fa-arrow-right ms-2"></i>
+                    </button>
                 </div>
-            </div>
-            
-            <div class="mb-3">
-                <label for="email" class="form-label">Email Address *</label>
-                <input type="email" class="form-control" id="email" name="email" 
-                       value="<%= typeof oldInput !== 'undefined' && oldInput.email ? oldInput.email : '' %>" required>
-            </div>
-            
-            <div class="mb-3">
-                <label for="phone" class="form-label">Phone Number</label>
-                <input type="tel" class="form-control" id="phone" name="phone" 
-                       value="<%= typeof oldInput !== 'undefined' && oldInput.phone ? oldInput.phone : '' %>">
             </div>
 
-            <div class="mb-3">
-                <label for="password" class="form-label">Password *</label>
-                <div class="password-input-group">
-                    <input type="password" class="form-control" id="password" name="password" required>
-                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="password">
-                        <i class="fas fa-eye"></i>
+            <!-- Step 2: Contact -->
+            <div class="wizard-step" data-step="2">
+                <div class="mb-3">
+                    <label for="email" class="form-label">Email Address *</label>
+                    <input type="email" class="form-control" id="email" name="email"
+                        value="<%= typeof oldInput !== 'undefined' && oldInput.email ? oldInput.email : '' %>" required>
+                    <div class="form-text">Used to sign in and receive course notifications.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="phone" class="form-label">Phone Number</label>
+                    <input type="tel" class="form-control" id="phone" name="phone"
+                        value="<%= typeof oldInput !== 'undefined' && oldInput.phone ? oldInput.phone : '' %>"
+                        placeholder="e.g. 0712345678">
+                    <div class="form-text">Optional — used for M-Pesa payment prompts.</div>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary px-4 wizard-back">
+                        <i class="fas fa-arrow-left me-2"></i>Back
+                    </button>
+                    <button type="button" class="btn btn-primary px-4 wizard-next">
+                        Continue <i class="fas fa-arrow-right ms-2"></i>
                     </button>
                 </div>
-                <div class="form-text">
-                    Password must be at least 8 characters long
-                </div>
             </div>
-            
-            <div class="mb-3">
-                <label for="confirmPassword" class="form-label">Confirm Password *</label>
-                <div class="password-input-group">
-                    <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" required>
-                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="confirmPassword">
-                        <i class="fas fa-eye"></i>
+
+            <!-- Step 3: Security -->
+            <div class="wizard-step" data-step="3">
+                <div class="mb-3">
+                    <label for="password" class="form-label">Password *</label>
+                    <div class="password-input-group">
+                        <input type="password" class="form-control" id="password" name="password" required>
+                        <button type="button" class="btn btn-outline-secondary toggle-password" data-target="password">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="form-text">Password must be at least 8 characters long.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="confirmPassword" class="form-label">Confirm Password *</label>
+                    <div class="password-input-group">
+                        <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" required>
+                        <button type="button" class="btn btn-outline-secondary toggle-password" data-target="confirmPassword">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="invalid-feedback d-block" id="passwordError" style="display: none !important;"></div>
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="terms" name="terms" required>
+                    <label class="form-check-label" for="terms">
+                        I agree to the <a href="/terms" target="_blank">Terms of Service</a> and <a href="/privacy" target="_blank">Privacy Policy</a>
+                    </label>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary px-4 wizard-back">
+                        <i class="fas fa-arrow-left me-2"></i>Back
+                    </button>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fas fa-user-plus me-2"></i>Create Account
                     </button>
                 </div>
             </div>
-            
-            <div class="mb-3 form-check">
-                <input type="checkbox" class="form-check-input" id="terms" name="terms" required>
-                <label class="form-check-label" for="terms">
-                    I agree to the <a href="/terms" target="_blank">Terms of Service</a> and <a href="/privacy" target="_blank">Privacy Policy</a>
-                </label>
-            </div>
-            
-            <button type="submit" class="btn btn-primary w-100 mb-3">
-                <i class="fas fa-user-plus me-2"></i>Create Account
-            </button>
         </form>
-        
+
         <div class="auth-footer text-center mt-4">
             <p class="mb-0">Already have an account? <a href="/auth/login" class="text-decoration-none">Sign in</a></p>
         </div>
@@ -93,111 +136,177 @@
 </div>
 
 <style>
-.auth-container {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    padding: 20px;
-}
-
-.auth-card {
-    background: white;
-    border-radius: 10px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-    padding: 2rem;
-    width: 100%;
-    max-width: 500px;
-}
-
-.auth-logo {
-    height: 60px;
-    margin-bottom: 1rem;
-}
-
-.auth-title {
-    color: #333;
-    margin-bottom: 0.5rem;
-}
-
-.auth-subtitle {
-    color: #666;
-    margin-bottom: 0;
-}
-
-.password-input-group {
-    position: relative;
-}
-
-.toggle-password {
-    position: absolute;
-    right: 0;
-    top: 0;
-    height: 100%;
-    border: none;
-    background: transparent;
-}
-
-.invalid-feedback {
-    display: block;
-    width: 100%;
-    margin-top: 0.25rem;
-    font-size: 0.875em;
-    color: #dc3545;
-}
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .auth-card {
-        padding: 1.5rem;
-        margin: 10px;
+    .wizard-steps {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
     }
-}
+
+    .wizard-step-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        opacity: 0.45;
+        transition: opacity 0.2s ease;
+    }
+
+    .wizard-step-item.active,
+    .wizard-step-item.done {
+        opacity: 1;
+    }
+
+    .wizard-dot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #e9ecef;
+        color: #495057;
+        font-weight: 700;
+        font-size: 0.85rem;
+        transition: all 0.2s ease;
+    }
+
+    .wizard-step-item.active .wizard-dot {
+        background: #004289;
+        color: #fff;
+    }
+
+    .wizard-step-item.done .wizard-dot {
+        background: #35A321;
+        color: #fff;
+    }
+
+    .wizard-label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #495057;
+    }
+
+    .wizard-bar {
+        flex: 1;
+        max-width: 60px;
+        height: 2px;
+        background: #e9ecef;
+    }
+
+    .wizard-step {
+        display: none;
+    }
+
+    .wizard-step.active {
+        display: block;
+        animation: wizardFade 0.25s ease;
+    }
+
+    @keyframes wizardFade {
+        from { opacity: 0; transform: translateX(8px); }
+        to { opacity: 1; transform: translateX(0); }
+    }
+
+    @media (max-width: 576px) {
+        .wizard-label { display: none; }
+    }
 </style>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Password validation
-    const registerForm = document.getElementById('registerForm');
-    if (registerForm) {
-        registerForm.addEventListener('submit', function(e) {
-            const password = document.getElementById('password').value;
-            const confirmPassword = document.getElementById('confirmPassword').value;
-            
-            if (password !== confirmPassword) {
-                e.preventDefault();
-                alert('Passwords do not match!');
+document.addEventListener('DOMContentLoaded', function () {
+    var currentStep = 1;
+    var totalSteps = 3;
+    var steps = document.querySelectorAll('.wizard-step');
+    var items = document.querySelectorAll('.wizard-step-item');
+    var form = document.getElementById('registerForm');
+
+    function showStep(n) {
+        currentStep = n;
+        steps.forEach(function (s) {
+            s.classList.toggle('active', Number(s.dataset.step) === n);
+        });
+        items.forEach(function (item) {
+            var target = Number(item.dataset.goto);
+            item.classList.toggle('active', target === n);
+            item.classList.toggle('done', target < n);
+        });
+    }
+
+    function validateStep(n) {
+        var panel = document.querySelector('.wizard-step[data-step="' + n + '"]');
+        var inputs = panel.querySelectorAll('input[required]');
+        for (var i = 0; i < inputs.length; i++) {
+            var input = inputs[i];
+            if (!input.value.trim() || !input.checkValidity()) {
+                input.reportValidity();
+                input.focus();
                 return false;
             }
-            
-            // Basic password strength validation
-            if (password.length < 8) {
+        }
+        return true;
+    }
+
+    document.querySelectorAll('.wizard-next').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (validateStep(currentStep) && currentStep < totalSteps) {
+                showStep(currentStep + 1);
+            }
+        });
+    });
+
+    document.querySelectorAll('.wizard-back').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (currentStep > 1) showStep(currentStep - 1);
+        });
+    });
+
+    items.forEach(function (item) {
+        item.addEventListener('click', function () {
+            var target = Number(item.dataset.goto);
+            if (target < currentStep) {
+                showStep(target);
+            } else if (target > currentStep) {
+                var ok = true;
+                for (var s = currentStep; s < target; s++) {
+                    if (!validateStep(s)) { ok = false; break; }
+                }
+                if (ok) showStep(target);
+            }
+        });
+    });
+
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            var errBox = document.getElementById('passwordError');
+            var password = document.getElementById('password').value;
+            var confirmPassword = document.getElementById('confirmPassword').value;
+
+            function fail(msg) {
                 e.preventDefault();
-                alert('Password must be at least 8 characters long.');
+                if (errBox) {
+                    errBox.textContent = msg;
+                    errBox.style.cssText = 'display: block !important;';
+                }
                 return false;
             }
 
-            // Validate required fields
-            const firstName = document.getElementById('first_name').value;
-            const lastName = document.getElementById('last_name').value;
-            const email = document.getElementById('email').value;
-
-            if (!firstName || !lastName || !email) {
-                e.preventDefault();
-                alert('Please fill in all required fields.');
-                return false;
+            if (errBox) errBox.style.cssText = 'display: none !important;';
+            if (password.length < 8) return fail('Password must be at least 8 characters long.');
+            if (password !== confirmPassword) return fail('Passwords do not match.');
+            if (!validateStep(1) || !validateStep(2)) {
+                showStep(1);
+                return fail('Please complete the earlier steps.');
             }
         });
     }
 
     // Toggle password visibility
-    document.querySelectorAll('.toggle-password').forEach(button => {
-        button.addEventListener('click', function() {
-            const targetId = this.dataset.target;
-            const passwordInput = document.getElementById(targetId);
-            const icon = this.querySelector('i');
-            
+    document.querySelectorAll('.toggle-password').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var targetId = this.dataset.target;
+            var passwordInput = document.getElementById(targetId);
+            var icon = this.querySelector('i');
             if (passwordInput && icon) {
                 if (passwordInput.type === 'password') {
                     passwordInput.type = 'text';

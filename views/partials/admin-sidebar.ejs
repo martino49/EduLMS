@@ -1,585 +1,131 @@
-<aside class="admin-sidebar" id="mainSidebar">
-    <!-- Sophisticated Logo Section -->
-    <div class="sidebar-brand">
-        <div class="brand-logo-wrapper">
-            <div class="brand-glow"></div>
-            <div class="brand-icon">
-                <i class="fas fa-graduation-cap"></i>
-            </div>
-            <div class="brand-text">
-                <span class="brand-main">EduLMS</span>
-                <span class="brand-sub">Admin Panel</span>
-            </div>
-        </div>
-        <button class="sidebar-toggle" onclick="toggleSidebarInternal()">
-            <i class="fas fa-chevron-left"></i>
-        </button>
+<% const cp = typeof currentPath !== 'undefined' ? currentPath : ''; %>
+<aside class="portal-sidebar admin-sidebar" id="mainSidebar">
+    <div class="sb-brand">
+        <a href="/admin/dashboard" class="sb-brand-link" aria-label="Admin dashboard">
+            <img src="/img/logo.png" alt="EduLMS" class="sb-logo">
+        </a>
+        <span class="sb-role-tag">Admin Console</span>
     </div>
 
-    <!-- User Context Quick View -->
-    <div class="sidebar-user-context">
-        <div class="user-pill">
-            <div class="user-status online"></div>
-            <span class="user-role-badge">ADMIN</span>
-            <span class="user-name-abbr">
-                <%= currentUser && currentUser.initials ? currentUser.initials : 'ADM' %>
+    <nav class="sb-scroller" aria-label="Main navigation">
+        <div class="sb-section">
+            <div class="sb-sec-label">Command</div>
+            <a class="sb-item <%= cp === '/admin/dashboard' ? 'active' : '' %>" href="/admin/dashboard">
+                <i class="fas fa-tachometer-alt"></i><span class="sb-item-text">Dashboard</span>
+            </a>
+        </div>
+
+        <div class="sb-section">
+            <div class="sb-sec-label">People</div>
+            <a class="sb-item <%= cp === '/admin/users' ? 'active' : '' %>" href="/admin/users">
+                <i class="fas fa-users"></i><span class="sb-item-text">All Users</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/users/students' ? 'active' : '' %>" href="/admin/users/students">
+                <i class="fas fa-user-graduate"></i><span class="sb-item-text">Students</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/users/instructors' ? 'active' : '' %>" href="/admin/users/instructors">
+                <i class="fas fa-chalkboard-teacher"></i><span class="sb-item-text">Instructors</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/users/finance-officers' ? 'active' : '' %>" href="/admin/users/finance-officers">
+                <i class="fas fa-coins"></i><span class="sb-item-text">Finance Officers</span>
+            </a>
+        </div>
+
+        <div class="sb-section">
+            <div class="sb-sec-label">Platform</div>
+            <a class="sb-item <%= cp === '/admin/courses' ? 'active' : '' %>" href="/admin/courses">
+                <i class="fas fa-book"></i><span class="sb-item-text">Courses</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/cohorts' ? 'active' : '' %>" href="/admin/cohorts">
+                <i class="fas fa-layer-group"></i><span class="sb-item-text">Cohorts &amp; Groups</span>
+            </a>
+        </div>
+
+        <div class="sb-section">
+            <div class="sb-sec-label">Academics</div>
+            <a class="sb-item <%= cp === '/admin/enrollments' ? 'active' : '' %>" href="/admin/enrollments">
+                <i class="fas fa-user-plus"></i><span class="sb-item-text">Enrollments</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/assignments' ? 'active' : '' %>" href="/admin/assignments">
+                <i class="fas fa-tasks"></i><span class="sb-item-text">Assignments</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/submissions' ? 'active' : '' %>" href="/admin/submissions">
+                <i class="fas fa-inbox"></i><span class="sb-item-text">Submissions</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/grades' ? 'active' : '' %>" href="/admin/grades">
+                <i class="fas fa-star"></i><span class="sb-item-text">Grades</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/timetable' ? 'active' : '' %>" href="/admin/timetable">
+                <i class="fas fa-calendar-alt"></i><span class="sb-item-text">Timetable</span>
+            </a>
+        </div>
+
+        <div class="sb-section">
+            <div class="sb-sec-label">Finance</div>
+            <a class="sb-item <%= cp === '/admin/finance/overview' ? 'active' : '' %>" href="/admin/finance/overview">
+                <i class="fas fa-chart-line"></i><span class="sb-item-text">Overview</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/finance/payments' ? 'active' : '' %>" href="/admin/finance/payments">
+                <i class="fas fa-money-bill-wave"></i><span class="sb-item-text">Payments</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/finance/fee-structure' ? 'active' : '' %>" href="/admin/finance/fee-structure">
+                <i class="fas fa-file-invoice-dollar"></i><span class="sb-item-text">Fee Structure</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/finance/revenue-reports' ? 'active' : '' %>" href="/admin/finance/revenue-reports">
+                <i class="fas fa-chart-pie"></i><span class="sb-item-text">Revenue Reports</span>
+            </a>
+        </div>
+
+        <div class="sb-section">
+            <div class="sb-sec-label">Reports</div>
+            <a class="sb-item <%= cp === '/admin/reports/generate' ? 'active' : '' %>" href="/admin/reports/generate">
+                <i class="fas fa-file-alt"></i><span class="sb-item-text">Report Builder</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/reports/student-reports' ? 'active' : '' %>" href="/admin/reports/student-reports">
+                <i class="fas fa-user-graduate"></i><span class="sb-item-text">Student Reports</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/reports/academic-reports' ? 'active' : '' %>" href="/admin/reports/academic-reports">
+                <i class="fas fa-book-open"></i><span class="sb-item-text">Academic Reports</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/reports/financial-reports' ? 'active' : '' %>" href="/admin/reports/financial-reports">
+                <i class="fas fa-coins"></i><span class="sb-item-text">Financial Reports</span>
+            </a>
+        </div>
+
+        <div class="sb-section">
+            <div class="sb-sec-label">System</div>
+            <a class="sb-item <%= cp === '/admin/system/settings' ? 'active' : '' %>" href="/admin/system/settings">
+                <i class="fas fa-gear"></i><span class="sb-item-text">Settings</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/system/audit-logs' ? 'active' : '' %>" href="/admin/system/audit-logs">
+                <i class="fas fa-clipboard-list"></i><span class="sb-item-text">Audit Logs</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/system/system-health' ? 'active' : '' %>" href="/admin/system/system-health">
+                <i class="fas fa-heartbeat"></i><span class="sb-item-text">System Health</span>
+            </a>
+            <a class="sb-item <%= cp === '/admin/system/backup' ? 'active' : '' %>" href="/admin/system/backup">
+                <i class="fas fa-database"></i><span class="sb-item-text">Backup</span>
+            </a>
+            <a class="sb-item <%= cp === '/notifications/' || cp === '/notifications' ? 'active' : '' %>" href="/notifications/">
+                <i class="fas fa-bell"></i><span class="sb-item-text">Notifications</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="sb-usercard">
+        <a class="sb-user" href="/admin/profile">
+            <% if (currentUser && currentUser.profile_image) { %>
+                <img class="sb-avatar-img" src="<%= currentUser.profile_image %>" alt="">
+            <% } else { %>
+                <span class="sb-avatar"><%= (currentUser && currentUser.name) ? currentUser.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : 'AD' %></span>
+            <% } %>
+            <span class="sb-user-info">
+                <span class="sb-user-name"><%= currentUser && currentUser.name ? currentUser.name : 'Administrator' %></span>
+                <span class="sb-user-role"><%= currentUser && currentUser.role_name ? currentUser.role_name.replace('_', ' ') : 'System' %></span>
             </span>
-        </div>
-    </div>
-
-    <div class="sidebar-divider"></div>
-
-    <!-- Navigation Content -->
-    <div class="sidebar-scroller">
-        <nav class="sidebar-nav-container">
-            <!-- GROUP: OPERATIONS -->
-            <div class="nav-group">
-                <div class="nav-group-header">📊 Overview</div>
-                <ul class="nav-list">
-                    <li class="nav-item">
-                        <a class="nav-link <%= currentPage === 'dashboard' ? 'active' : '' %>" href="/admin/dashboard">
-                            <span class="icon-box"><i class="fas fa-home"></i></span>
-                            <span class="link-label">Dashboard</span>
-                            <span class="link-hint">Overview</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- GROUP: ENTITIES -->
-            <div class="nav-group">
-                <div class="nav-group-header">👥 People & Content</div>
-                <ul class="nav-list">
-                    <li class="nav-item">
-                        <a class="nav-link <%= currentPage === 'users' ? 'active' : '' %>" href="/admin/users">
-                            <span class="icon-box"><i class="fas fa-users"></i></span>
-                            <span class="link-label">Users</span>
-                        </a>
-                    </li>
-                    <li class="nav-item-sub">
-                        <ul class="sub-nav-list">
-                            <li><a href="/admin/users/students"
-                                    class="<%= currentPage === 'students' ? 'active' : '' %>">Students</a></li>
-                            <li><a href="/admin/users/instructors"
-                                    class="<%= currentPage === 'instructors' ? 'active' : '' %>">Instructors</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <%= currentPage === 'courses' ? 'active' : '' %>" href="/admin/courses">
-                            <span class="icon-box"><i class="fas fa-book"></i></span>
-                            <span class="link-label">Courses</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- GROUP: FISCAL -->
-            <div class="nav-group">
-                <div class="nav-group-header">💰 Finance</div>
-                <ul class="nav-list">
-                    <li class="nav-item">
-                        <a class="nav-link <%= currentPage === 'payments' ? 'active' : '' %>"
-                            href="/admin/finance/payments">
-                            <span class="icon-box"><i class="fas fa-credit-card"></i></span>
-                            <span class="link-label">Payments</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <%= currentPage === 'fees' ? 'active' : '' %>"
-                            href="/admin/finance/fee-structure">
-                            <span class="icon-box"><i class="fas fa-dollar-sign"></i></span>
-                            <span class="link-label">Fee Structure</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- GROUP: INFRASTRUCTURE -->
-            <div class="nav-group">
-                <div class="nav-group-header">⚙️ System</div>
-                <ul class="nav-list">
-                    <li class="nav-item">
-                        <a class="nav-link <%= currentPage === 'settings' ? 'active' : '' %>"
-                            href="/admin/system/settings">
-                            <span class="icon-box"><i class="fas fa-cog"></i></span>
-                            <span class="link-label">Settings</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <%= currentPage === 'audit' ? 'active' : '' %>"
-                            href="/admin/system/audit-logs">
-                            <span class="icon-box"><i class="fas fa-history"></i></span>
-                            <span class="link-label">Activity Logs</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </nav>
-    </div>
-
-    <!-- Sidebar Footer: System Status -->
-    <div class="sidebar-footer-integrity">
-        <div class="integrity-card">
-            <div class="integrity-header">
-                <span class="integrity-title">System Status</span>
-                <span class="integrity-status-text">All Good ✓</span>
-            </div>
-            <div class="integrity-bar">
-                <div class="integrity-progress" style="width: 100%"></div>
-            </div>
-        </div>
+        </a>
+        <a class="sb-logout" href="/auth/logout" title="Logout" aria-label="Logout">
+            <i class="fas fa-sign-out-alt"></i>
+        </a>
     </div>
 </aside>
-
-<style>
-    :root {
-        --sb-bg: #0f172a;
-        --sb-accent: #38bdf8;
-        --sb-accent-rgb: 56, 189, 248;
-        --sb-text: #94a3b8;
-        --sb-text-bright: #f1f5f9;
-        --sb-border: rgba(255, 255, 255, 0.05);
-        --sb-hover-bg: rgba(255, 255, 255, 0.03);
-        --sb-active-bg: linear-gradient(90deg, rgba(56, 189, 248, 0.1) 0%, rgba(56, 189, 248, 0) 100%);
-        --sb-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .admin-sidebar {
-        width: 280px;
-        height: 100vh;
-        position: fixed;
-        left: 0;
-        top: 0;
-        background: var(--sb-bg);
-        color: var(--sb-text);
-        display: flex;
-        flex-direction: column;
-        z-index: 1000;
-        border-right: 1px solid var(--sb-border);
-        transition: var(--sb-transition);
-        font-family: 'Inter', sans-serif;
-    }
-
-    /* BRANDING */
-    .sidebar-brand {
-        padding: 2rem 1.5rem;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        position: relative;
-    }
-
-    .brand-logo-wrapper {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        position: relative;
-        z-index: 1;
-    }
-
-    .brand-glow {
-        position: absolute;
-        width: 40px;
-        height: 40px;
-        background: var(--sb-accent);
-        filter: blur(25px);
-        opacity: 0.3;
-        left: -5px;
-        top: -5px;
-        z-index: -1;
-    }
-
-    .brand-icon {
-        width: 40px;
-        height: 40px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid var(--sb-border);
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--sb-accent);
-        font-size: 1.2rem;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-    }
-
-    .brand-text {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .brand-main {
-        font-family: 'Outfit', sans-serif;
-        font-weight: 800;
-        font-size: 1.4rem;
-        color: var(--sb-text-bright);
-        letter-spacing: -0.5px;
-        line-height: 1;
-    }
-
-    .brand-sub {
-        font-size: 0.65rem;
-        text-transform: uppercase;
-        letter-spacing: 2px;
-        color: var(--sb-accent);
-        font-weight: 600;
-        margin-top: 4px;
-    }
-
-    .sidebar-toggle {
-        background: transparent;
-        border: none;
-        color: var(--sb-text);
-        cursor: pointer;
-        font-size: 0.8rem;
-        opacity: 0.5;
-        transition: var(--sb-transition);
-    }
-
-    .sidebar-toggle:hover {
-        opacity: 1;
-        color: var(--sb-accent);
-    }
-
-    /* USER PILL */
-    .sidebar-user-context {
-        padding: 0 1.5rem 1.5rem;
-    }
-
-    .user-pill {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid var(--sb-border);
-        border-radius: 100px;
-        padding: 6px 16px 6px 8px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        width: fit-content;
-    }
-
-    .user-status {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        position: relative;
-    }
-
-    .user-status.online {
-        background: #10b981;
-    }
-
-    .user-status::after {
-        content: '';
-        position: absolute;
-        inset: -2px;
-        border-radius: 50%;
-        border: 1px solid currentColor;
-        opacity: 0.4;
-        animation: pulse-ring 2s infinite;
-    }
-
-    @keyframes pulse-ring {
-        0% {
-            transform: scale(1);
-            opacity: 0.4;
-        }
-
-        100% {
-            transform: scale(2.5);
-            opacity: 0;
-        }
-    }
-
-    .user-role-badge {
-        font-size: 0.6rem;
-        font-weight: 700;
-        color: var(--sb-accent);
-        background: rgba(56, 189, 248, 0.1);
-        padding: 2px 6px;
-        border-radius: 4px;
-    }
-
-    .user-name-abbr {
-        color: var(--sb-text-bright);
-        font-weight: 600;
-        font-size: 0.75rem;
-    }
-
-    .sidebar-divider {
-        height: 1px;
-        background: var(--sb-border);
-        margin: 0 1.5rem 1rem;
-    }
-
-    /* SCROLLER */
-    .sidebar-scroller {
-        flex: 1;
-        overflow-y: auto;
-        padding: 0 0.75rem 2rem;
-    }
-
-    .sidebar-scroller::-webkit-scrollbar {
-        width: 4px;
-    }
-
-    .sidebar-scroller::-webkit-scrollbar-thumb {
-        background: var(--sb-border);
-        border-radius: 10px;
-    }
-
-    /* NAV GROUPS */
-    .nav-group {
-        margin-bottom: 2rem;
-    }
-
-    .nav-group-header {
-        font-size: 0.65rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 1.5px;
-        color: #475569;
-        padding: 0 0.75rem 0.75rem;
-    }
-
-    .nav-list {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-    }
-
-    .nav-item {
-        margin-bottom: 4px;
-    }
-
-    .nav-link {
-        display: flex;
-        align-items: center;
-        padding: 10px 12px;
-        border-radius: 12px;
-        text-decoration: none;
-        color: var(--sb-text);
-        transition: var(--sb-transition);
-        position: relative;
-    }
-
-    .nav-link:hover {
-        color: var(--sb-text-bright);
-        background: var(--sb-hover-bg);
-    }
-
-    .nav-link.active {
-        color: var(--sb-accent);
-        background: var(--sb-active-bg);
-    }
-
-    .nav-link.active::before {
-        content: '';
-        position: absolute;
-        left: -12px;
-        top: 20%;
-        height: 60%;
-        width: 4px;
-        background: var(--sb-accent);
-        border-radius: 0 4px 4px 0;
-        box-shadow: 0 0 15px var(--sb-accent);
-    }
-
-    .icon-box {
-        width: 32px;
-        height: 32px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1rem;
-        margin-right: 12px;
-        transition: var(--sb-transition);
-    }
-
-    .nav-link.active .icon-box {
-        color: var(--sb-accent);
-        transform: scale(1.1);
-    }
-
-    .link-label {
-        flex: 1;
-        font-size: 0.88rem;
-        font-weight: 500;
-    }
-
-    .link-badge {
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid var(--sb-border);
-        padding: 2px 8px;
-        border-radius: 6px;
-        font-size: 0.7rem;
-        font-weight: 600;
-    }
-
-    .link-badge.pulse {
-        background: rgba(56, 189, 248, 0.2);
-        border-color: var(--sb-accent);
-        color: var(--sb-accent);
-        animation: badge-pulse 2s infinite;
-    }
-
-    @keyframes badge-pulse {
-        0% {
-            box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4);
-        }
-
-        70% {
-            box-shadow: 0 0 0 10px rgba(56, 189, 248, 0);
-        }
-
-        100% {
-            box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
-        }
-    }
-
-    .link-hint {
-        font-size: 0.65rem;
-        opacity: 0.4;
-        font-weight: 400;
-        padding-left: 8px;
-    }
-
-    /* SUB NAV */
-    .nav-item-sub {
-        padding-left: 44px;
-        margin-top: -4px;
-        margin-bottom: 8px;
-        position: relative;
-    }
-
-    .nav-item-sub::before {
-        content: '';
-        position: absolute;
-        left: 28px;
-        top: 0;
-        bottom: 10px;
-        width: 1px;
-        background: var(--sb-border);
-    }
-
-    .sub-nav-list {
-        list-style: none;
-        padding: 0;
-    }
-
-    .sub-nav-list li a {
-        display: block;
-        padding: 6px 0;
-        font-size: 0.8rem;
-        color: var(--sb-text);
-        text-decoration: none;
-        transition: var(--sb-transition);
-        position: relative;
-    }
-
-    .sub-nav-list li a::before {
-        content: '';
-        position: absolute;
-        left: -16px;
-        top: 50%;
-        width: 8px;
-        height: 1px;
-        background: var(--sb-border);
-    }
-
-    .sub-nav-list li a:hover,
-    .sub-nav-list li a.active {
-        color: var(--sb-accent);
-    }
-
-    /* FOOTER */
-    .sidebar-footer-integrity {
-        padding: 1.5rem;
-        background: rgba(0, 0, 0, 0.2);
-        border-top: 1px solid var(--sb-border);
-    }
-
-    .integrity-card {
-        background: rgba(255, 255, 255, 0.02);
-        border: 1px solid var(--sb-border);
-        border-radius: 12px;
-        padding: 12px;
-    }
-
-    .integrity-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 8px;
-    }
-
-    .integrity-title {
-        font-size: 0.6rem;
-        font-weight: 800;
-        letter-spacing: 1px;
-        color: #475569;
-    }
-
-    .integrity-status-text {
-        font-size: 0.65rem;
-        font-weight: 600;
-        color: #10b981;
-    }
-
-    .integrity-bar {
-        height: 4px;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 10px;
-        overflow: hidden;
-    }
-
-    .integrity-progress {
-        height: 100%;
-        background: linear-gradient(90deg, #38bdf8 0%, #818cf8 100%);
-        box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
-    }
-
-    /* COLLAPSED STATE (For future JS integration) */
-    .admin-sidebar.collapsed {
-        width: 80px;
-    }
-
-    .admin-sidebar.collapsed .brand-text,
-    .admin-sidebar.collapsed .link-label,
-    .admin-sidebar.collapsed .link-badge,
-    .admin-sidebar.collapsed .link-hint,
-    .admin-sidebar.collapsed .nav-group-header,
-    .admin-sidebar.collapsed .sidebar-user-context,
-    .admin-sidebar.collapsed .nav-item-sub,
-    .admin-sidebar.collapsed .integrity-card {
-        display: none;
-    }
-
-    .admin-sidebar.collapsed .sidebar-brand {
-        justify-content: center;
-        padding: 2rem 0;
-    }
-
-    .admin-sidebar.collapsed .nav-item {
-        display: flex;
-        justify-content: center;
-    }
-
-    .admin-sidebar.collapsed .icon-box {
-        margin-right: 0;
-    }
-</style>
-
-<script>
-    function toggleSidebarInternal() {
-        const sidebar = document.getElementById('mainSidebar');
-        sidebar.classList.toggle('collapsed');
-
-        // Update the main content margin
-        const main = document.querySelector('.admin-main');
-        if (sidebar.classList.contains('collapsed')) {
-            main.style.marginLeft = '80px';
-        } else {
-            main.style.marginLeft = '280px';
-        }
-    }
-</script>

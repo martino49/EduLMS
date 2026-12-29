@@ -1,0 +1,109 @@
+<%
+  const list = (typeof students !== 'undefined' && students) ? students : [];
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function initials(name) {
+    return String(name || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  }
+%>
+
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="card fin-card">
+      <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <h5 class="mb-1 fin-heading"><i class="fas fa-users me-2"></i>Students &amp; Transactions</h5>
+          <div class="text-muted small">Each student grouped with their payment history. Select a student to view all their transactions.</div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-secondary"><%= list.length %> students</span>
+          <div class="input-group input-group-sm" style="width: 260px;">
+            <span class="input-group-text bg-white"><i class="fas fa-search"></i></span>
+            <input type="text" id="studentSearch" class="form-control" placeholder="Search name, ID, or email...">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card fin-card">
+  <div class="card-body p-0">
+    <% if (list.length === 0) { %>
+      <div class="text-center text-muted py-5">
+        <i class="fas fa-user-graduate fa-3x mb-3 opacity-50"></i>
+        <p class="mb-0">No students found.</p>
+      </div>
+    <% } else { %>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="studentsTable">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-4">Student</th>
+              <th class="text-center">Enrollments</th>
+              <th class="text-center">Transactions</th>
+              <th class="text-end">Total Paid</th>
+              <th class="text-end">Pending</th>
+              <th>Last Payment</th>
+              <th class="text-end pe-4">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% list.forEach(function (s) { %>
+            <tr class="student-row" data-search="<%= String((s.name || '') + ' ' + (s.student_id || '') + ' ' + (s.email || '')).toLowerCase() %>">
+              <td class="ps-4">
+                <div class="d-flex align-items-center gap-2">
+                  <% if (s.profile_image) { %>
+                    <img src="<%= s.profile_image %>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                  <% } else { %>
+                    <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
+                      style="width: 36px; height: 36px; background: #0177B4; font-size: 0.75rem;"><%= initials(s.name) %></span>
+                  <% } %>
+                  <div>
+                    <div class="fw-semibold"><%= s.name %></div>
+                    <div class="text-muted small">
+                      <%= s.student_id || '—' %> · <%= s.email %>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="text-center"><span class="badge bg-light text-dark border"><%= Number(s.active_enrollments || 0) %> active</span></td>
+              <td class="text-center">
+                <span class="fw-semibold"><%= Number(s.payment_count || 0) %></span>
+                <small class="text-muted d-block"><%= Number(s.completed_count || 0) %> completed</small>
+              </td>
+              <td class="text-end fw-bold" style="color:#35A321;"><%= kes(s.total_paid) %></td>
+              <td class="text-end"><%= Number(s.total_pending || 0) > 0 ? '<span class=\"text-warning fw-semibold\">' + kes(s.total_pending) + '</span>' : '<span class=\"text-muted\">—</span>' %></td>
+              <td class="text-muted small"><%= fmtDate(s.last_payment) %></td>
+              <td class="text-end pe-4">
+                <a href="/finance/students/payment-history/<%= s.id %>" class="btn btn-sm btn-outline-primary" title="View transaction history">
+                  <i class="fas fa-history me-1"></i>History
+                </a>
+              </td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<script>
+(function () {
+  var input = document.getElementById('studentSearch');
+  if (!input) return;
+  input.addEventListener('input', function () {
+    var q = input.value.toLowerCase().trim();
+    document.querySelectorAll('.student-row').forEach(function (row) {
+      row.style.display = (!q || (row.dataset.search || '').indexOf(q) !== -1) ? '' : 'none';
+    });
+  });
+})();
+</script>

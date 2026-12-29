@@ -1,21 +1,26 @@
 // middleware/locals.js
 const { ROLES } = require('../../config/constants');
 
-module.exports = function (req, res, next) {
+module.exports = async function (req, res, next) {
   // 1. User Auth Data
   res.locals.user = req.user || null;
   res.locals.currentUser = req.user || null;
 
-  // 2. Flash Messages (Unified)
+  // 2. Flash Messages (Unified) — both key styles (_msg suffix and bare) are
+  // exposed as individual locals (the flash partial reads them directly) and
+  // merged into res.locals.messages for templates that use the object.
   res.locals.success_msg = req.flash ? req.flash('success_msg') : [];
   res.locals.error_msg = req.flash ? req.flash('error_msg') : [];
   res.locals.error = req.flash ? req.flash('error') : [];
+  res.locals.success = req.flash ? req.flash('success') : [];
+  res.locals.warning = req.flash ? req.flash('warning') : [];
+  res.locals.info = req.flash ? req.flash('info') : [];
 
   res.locals.messages = {
-    success: res.locals.success_msg,
-    error: res.locals.error_msg,
-    warning: req.flash ? req.flash('warning') : [],
-    info: req.flash ? req.flash('info') : []
+    success: res.locals.success_msg.concat(res.locals.success),
+    error: res.locals.error_msg.concat(res.locals.error),
+    warning: res.locals.warning,
+    info: res.locals.info
   };
 
   res.locals.oldInput = req.flash ? (req.flash('oldInput')[0] || {}) : {};
@@ -30,6 +35,18 @@ module.exports = function (req, res, next) {
   res.locals.breadcrumbs = [];
   res.locals.headerActions = [];
   res.locals.unreadNotifications = 0;
+  if (req.user && req.user.id) {
+    try {
+      const db = require('../../config/database');
+      const rows = await db.query(
+        "SELECT COUNT(*) as n FROM notifications WHERE user_id = ? AND status = 'unread'",
+        [req.user.id]
+      );
+      res.locals.unreadNotifications = rows && rows[0] ? Number(rows[0].n) : 0;
+    } catch (e) {
+      res.locals.unreadNotifications = 0;
+    }
+  }
 
   // 4. App Info
   res.locals.app_name = process.env.SITE_NAME || 'EduLMS';

@@ -1,0 +1,193 @@
+<%
+  const stu = (typeof student !== 'undefined' && student) ? student : null;
+  const ov = (typeof overallSummary !== 'undefined' && overallSummary) ? overallSummary : {};
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  function statusBadge(s) {
+    return s === 'completed' ? 'success' : s === 'pending' ? 'warning' : s === 'failed' ? 'danger' : 'secondary';
+  }
+%>
+
+<div class="row g-3 mb-4">
+  <div class="col-12">
+    <div class="card fin-card">
+      <div class="card-body d-flex flex-wrap align-items-center gap-3">
+        <img src="<%= (stu && stu.profile_image) || '/images/avatars/default.png' %>" alt="<%= stu ? stu.name : 'Student' %>"
+          class="rounded-circle" width="64" height="64" style="object-fit: cover;">
+        <div class="flex-grow-1">
+          <h5 class="mb-1 fin-heading"><%= stu ? stu.name : 'Student' %></h5>
+          <div class="text-muted small">
+            <% if (stu) { %>
+              <span class="me-3"><i class="fas fa-id-card me-1"></i><%= stu.student_id %></span>
+              <% if (stu.email) { %><span class="me-3"><i class="fas fa-envelope me-1"></i><%= stu.email %></span><% } %>
+              <% if (stu.phone) { %><span class="me-3"><i class="fas fa-phone me-1"></i><%= stu.phone %></span><% } %>
+              <% if (stu.admission_date) { %><span><i class="fas fa-calendar me-1"></i>Admitted <%= fmtDate(stu.admission_date) %></span><% } %>
+            <% } %>
+          </div>
+        </div>
+        <a href="/finance/students/fee-statements" class="btn btn-outline-secondary btn-sm">
+          <i class="fas fa-arrow-left me-1"></i>All Statements
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3 col-6">
+    <div class="stat-card">
+      <div class="stat-label">Transactions</div>
+      <div class="stat-value"><%= ov.total_transactions || 0 %></div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="stat-card">
+      <div class="stat-label">Total Paid</div>
+      <div class="stat-value positive"><%= kes(ov.total_paid) %></div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="stat-card">
+      <div class="stat-label">Pending</div>
+      <div class="stat-value sky"><%= kes(ov.total_pending) %></div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="stat-card">
+      <div class="stat-label">Failed</div>
+      <div class="stat-value negative"><%= kes(ov.total_failed) %></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card fin-card h-100">
+      <div class="card-header">
+        <h5 class="mb-0 fin-heading"><i class="fas fa-list me-2"></i>Fee Summary</h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Fee</th>
+                <th class="text-end">Amount</th>
+                <th class="text-end">Paid</th>
+                <th class="text-end">Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (feeSummary && feeSummary.length > 0) { %>
+                <% feeSummary.forEach(function(fs) { %>
+                  <tr>
+                    <td>
+                      <div class="fw-bold small"><%= fs.fee_name %></div>
+                      <span class="badge fee-type-badge"><%= fs.fee_type %></span>
+                    </td>
+                    <td class="text-end small amount-cell"><%= kes(fs.fee_amount) %></td>
+                    <td class="text-end small text-success"><%= kes(fs.amount_paid) %></td>
+                    <td class="text-end small">
+                      <% if (fs.amount_due > 0) { %>
+                        <span class="text-danger fw-bold"><%= kes(fs.amount_due) %></span>
+                      <% } else { %>
+                        <span class="text-success">Clear</span>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }); %>
+              <% } else { %>
+                <tr>
+                  <td colspan="4" class="text-center text-muted py-4">No active fee structures.</td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+        <% if (ov.avg_payment_amount != null) { %>
+          <div class="text-muted small mt-2">
+            Average payment: <strong><%= kes(ov.avg_payment_amount) %></strong>
+            <% if (ov.first_payment_date) { %> · First: <%= fmtDate(ov.first_payment_date) %><% } %>
+            <% if (ov.last_payment_date) { %> · Last: <%= fmtDate(ov.last_payment_date) %><% } %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card fin-card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fin-heading">
+          <i class="fas fa-history me-2"></i>Payment History
+          <span class="badge bg-primary ms-2"><%= (payments || []).length %></span>
+        </h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Fee</th>
+                <th class="text-end">Amount</th>
+                <th>Status</th>
+                <th>Method</th>
+                <th>Reference</th>
+                <th>Date</th>
+                <th>Verified By</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (payments && payments.length > 0) { %>
+                <% payments.forEach(function(p, index) { %>
+                  <tr>
+                    <td><%= index + 1 %></td>
+                    <td>
+                      <div class="fw-bold small"><%= p.fee_name || '—' %></div>
+                      <% if (p.fee_type) { %><span class="badge fee-type-badge"><%= p.fee_type %></span><% } %>
+                    </td>
+                    <td class="text-end amount-cell"><%= kes(p.amount) %></td>
+                    <td>
+                      <span class="badge bg-<%= statusBadge(p.status) %>">
+                        <i class="fas fa-<%= p.status === 'completed' ? 'check-circle' : p.status === 'pending' ? 'clock' : p.status === 'failed' ? 'times-circle' : 'ban' %> me-1"></i>
+                        <%= p.status %>
+                      </span>
+                    </td>
+                    <td class="small text-uppercase">
+                      <i class="fas fa-<%= p.payment_method === 'mpesa' ? 'mobile-alt' : p.payment_method === 'card' ? 'credit-card' : 'university' %> me-1"></i>
+                      <%= p.payment_method %>
+                    </td>
+                    <td class="small">
+                      <% const ref = p.mpesa_receipt || p.transaction_reference; %>
+                      <% if (ref) { %><code><%= ref %></code><% } else { %><span class="text-muted">—</span><% } %>
+                    </td>
+                    <td class="small"><%= fmtDateTime(p.created_at) %></td>
+                    <td class="small"><%= p.verified_by_name || '—' %></td>
+                  </tr>
+                <% }); %>
+              <% } else { %>
+                <tr>
+                  <td colspan="8" class="text-center py-5">
+                    <i class="fas fa-receipt fa-3x mb-3 d-block"></i>
+                    <h5 class="text-muted">No payments yet</h5>
+                    <p class="text-muted mb-0">This student has not made any payments.</p>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

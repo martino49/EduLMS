@@ -1,0 +1,93 @@
+<style>
+    .stat-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 1.25rem 1.5rem;
+        box-shadow: 0 2px 10px rgba(8, 78, 140, 0.06);
+        height: 100%;
+    }
+
+    .stat-card .stat-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #64748b;
+        margin-bottom: 0.35rem;
+    }
+
+    .stat-card .stat-value {
+        font-size: 1.5rem;
+        font-weight: 800;
+        font-family: 'Outfit', sans-serif;
+        color: #083358;
+        line-height: 1.1;
+    }
+
+    .stat-card .stat-value.sky {
+        color: #0177B4;
+    }
+
+    .stat-card .stat-value.positive {
+        color: #35A321;
+    }
+</style>
+
+<%
+  const m = metrics || {};
+%>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label"><i class="fas fa-users me-1"></i>Total Users</div>
+            <div class="stat-value"><%= m.totalUsers || 0 %></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label"><i class="fas fa-book me-1"></i>Courses</div>
+            <div class="stat-value"><%= m.totalCourses || 0 %></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label"><i class="fas fa-receipt me-1"></i>Payments</div>
+            <div class="stat-value sky"><%= m.totalPayments || 0 %></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label"><i class="fas fa-tasks me-1"></i>Assignments</div>
+            <div class="stat-value"><%= m.totalAssignments || 0 %></div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-heartbeat me-2"></i>Service Status</h5>
+    </div>
+    <div class="card-body">
+        <ul class="list-group list-group-flush">
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-database me-2"></i>Database</span>
+                <span class="badge bg-<%= (m.databaseStatus || '').toLowerCase() === 'healthy' ? 'success' : 'warning text-dark' %>">
+                    <%= m.databaseStatus || 'Unknown' %>
+                </span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-server me-2"></i>Server uptime</span>
+                <span class="badge bg-success"><%= m.serverUptime || '—' %></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-shield-alt me-2"></i>Security headers &amp; rate limiting</span>
+                <span class="badge bg-success">Active</span>
+            </li>
+        </ul>
+        <p class="text-muted small mb-0 mt-3">
+            <i class="fas fa-info-circle me-1"></i>
+            Counts reflect live database records. For deeper diagnostics see
+            <a href="/admin/system/audit-logs">Audit Logs</a>.
+        </p>
+    </div>
+</div>

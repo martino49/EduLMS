@@ -1,339 +1,204 @@
-<div class="row">
-    <!-- Course Statistics -->
-    <div class="col-12 mb-4">
-        <div class="row">
-            <div class="col-md-3">
-                <div class="card bg-primary text-white">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h3><%= stats.totalCourses || 0 %></h3>
-                                <p class="mb-0">Total Courses</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="fas fa-book fa-2x opacity-50"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card bg-success text-white">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h3><%= stats.activeCourses || 0 %></h3>
-                                <p class="mb-0">Active Courses</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="fas fa-play-circle fa-2x opacity-50"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card bg-info text-white">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h3><%= stats.totalStudents || 0 %></h3>
-                                <p class="mb-0">Total Students</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="fas fa-user-graduate fa-2x opacity-50"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card bg-warning text-white">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h3><%= stats.pendingAssignments || 0 %></h3>
-                                <p class="mb-0">Pending Grading</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="fas fa-tasks fa-2x opacity-50"></i>
-                            </div>
-                        </div>
-                    </div>
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">My Courses</h4>
+    <p class="text-muted mb-0">Manage your teaching catalogue and track course activity.</p>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-chip"><i class="fas fa-book"></i></div>
+                <div>
+                    <div class="h4 mb-0 fw-bold"><%= stats.totalCourses %></div>
+                    <div class="text-muted small">Total Courses</div>
                 </div>
             </div>
         </div>
     </div>
-
-    <!-- Course Filters -->
-    <div class="col-12 mb-4">
-        <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-filter me-2"></i>Filter Courses
-                </h5>
-            </div>
-            <div class="card-body">
-                <form id="filtersForm" class="row g-3">
-                    <div class="col-md-3">
-                        <label for="academicYear" class="form-label">Academic Year</label>
-                        <select class="form-select" id="academicYear" name="academicYear">
-                            <option value="">All Years</option>
-                            <option value="2024" <%= filters.academicYear === '2024' ? 'selected' : '' %>>2024</option>
-                            <option value="2023" <%= filters.academicYear === '2023' ? 'selected' : '' %>>2023</option>
-                            <option value="2022" <%= filters.academicYear === '2022' ? 'selected' : '' %>>2022</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label for="semester" class="form-label">Semester</label>
-                        <select class="form-select" id="semester" name="semester">
-                            <option value="">All Semesters</option>
-                            <option value="1" <%= filters.semester === '1' ? 'selected' : '' %>>Semester 1</option>
-                            <option value="2" <%= filters.semester === '2' ? 'selected' : '' %>>Semester 2</option>
-                            <option value="3" <%= filters.semester === '3' ? 'selected' : '' %>>Semester 3</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label for="status" class="form-label">Status</label>
-                        <select class="form-select" id="status" name="status">
-                            <option value="">All Status</option>
-                            <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Active</option>
-                            <option value="archived" <%= filters.status === 'archived' ? 'selected' : '' %>>Archived</option>
-                            <option value="draft" <%= filters.status === 'draft' ? 'selected' : '' %>>Draft</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label for="department" class="form-label">Department</label>
-                        <select class="form-select" id="department" name="department">
-                            <option value="">All Departments</option>
-                            <option value="computer-science" <%= filters.department === 'computer-science' ? 'selected' : '' %>>Computer Science</option>
-                            <option value="mathematics" <%= filters.department === 'mathematics' ? 'selected' : '' %>>Mathematics</option>
-                            <option value="physics" <%= filters.department === 'physics' ? 'selected' : '' %>>Physics</option>
-                            <option value="business" <%= filters.department === 'business' ? 'selected' : '' %>>Business</option>
-                        </select>
-                    </div>
-                    <div class="col-12">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-search me-2"></i>Apply Filters
-                        </button>
-                        <a href="/instructor/courses" class="btn btn-outline-secondary">
-                            <i class="fas fa-times me-2"></i>Clear Filters
-                        </a>
-                    </div>
-                </form>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-chip"><i class="fas fa-circle-check"></i></div>
+                <div>
+                    <div class="h4 mb-0 fw-bold"><%= stats.activeCourses %></div>
+                    <div class="text-muted small">Active Courses</div>
+                </div>
             </div>
         </div>
     </div>
-
-    <!-- Courses Grid -->
-    <div class="col-12">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-book me-2"></i>My Courses
-                </h5>
-                <div class="dropdown">
-                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                        <i class="fas fa-cog me-2"></i>Actions
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li>
-                            <a class="dropdown-item" href="/instructor/courses/create">
-                                <i class="fas fa-plus me-2"></i>Create New Course
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item" href="/instructor/courses/students">
-                                <i class="fas fa-user-graduate me-2"></i>View All Students
-                            </a>
-                        </li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li>
-                            <a class="dropdown-item" href="/instructor/assignments/create">
-                                <i class="fas fa-tasks me-2"></i>Create Assignment
-                            </a>
-                        </li>
-                    </ul>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-chip"><i class="fas fa-user-graduate"></i></div>
+                <div>
+                    <div class="h4 mb-0 fw-bold"><%= stats.totalStudents %></div>
+                    <div class="text-muted small">Students Enrolled</div>
                 </div>
             </div>
-            <div class="card-body">
-                <% if (courses && courses.length > 0) { %>
-                    <div class="row">
-                        <% courses.forEach(course => { %>
-                            <div class="col-md-6 col-lg-4 mb-4">
-                                <div class="card course-card h-100">
-                                    <div class="card-header bg-<%= getStatusColor(course.status) %> text-white">
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <h6 class="card-title mb-0"><%= course.courseCode %></h6>
-                                            <span class="badge bg-light text-dark"><%= course.status %></span>
-                                        </div>
-                                    </div>
-                                    <div class="card-body">
-                                        <h5 class="card-title"><%= course.courseName %></h5>
-                                        <p class="card-text text-muted"><%= course.description ? course.description.substring(0, 100) + '...' : 'No description' %></p>
-                                        
-                                        <div class="course-meta mb-3">
-                                            <div class="row text-center">
-                                                <div class="col-4">
-                                                    <div class="fw-bold text-primary"><%= course.credits %></div>
-                                                    <small class="text-muted">Credits</small>
-                                                </div>
-                                                <div class="col-4">
-                                                    <div class="fw-bold text-success"><%= course.enrollmentCount || 0 %></div>
-                                                    <small class="text-muted">Students</small>
-                                                </div>
-                                                <div class="col-4">
-                                                    <div class="fw-bold text-warning"><%= course.assignmentCount || 0 %></div>
-                                                    <small class="text-muted">Assignments</small>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="course-info small text-muted mb-3">
-                                            <div class="mb-1">
-                                                <i class="fas fa-calendar me-1"></i>
-                                                <%= course.academicYear %> - Semester <%= course.semester %>
-                                            </div>
-                                            <div class="mb-1">
-                                                <i class="fas fa-building me-1"></i>
-                                                <%= course.department %>
-                                            </div>
-                                            <div>
-                                                <i class="fas fa-users me-1"></i>
-                                                Max: <%= course.maxStudents %> students
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="card-footer bg-transparent">
-                                        <div class="btn-group w-100">
-                                            <a href="/instructor/courses/<%= course._id %>" class="btn btn-outline-primary btn-sm">
-                                                <i class="fas fa-eye"></i>
-                                            </a>
-                                            <a href="/instructor/courses/<%= course._id %>/edit" class="btn btn-outline-success btn-sm">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <a href="/instructor/courses/<%= course._id %>/students" class="btn btn-outline-info btn-sm">
-                                                <i class="fas fa-user-graduate"></i>
-                                            </a>
-                                            <a href="/instructor/assignments?course=<%= course._id %>" class="btn btn-outline-warning btn-sm">
-                                                <i class="fas fa-tasks"></i>
-                                            </a>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        <% }); %>
-                    </div>
-
-                    <!-- Pagination -->
-                    <% if (totalPages > 1) { %>
-                        <div class="d-flex justify-content-between align-items-center mt-4">
-                            <div class="text-muted">
-                                Showing <%= (currentPage - 1) * limit + 1 %> to <%= Math.min(currentPage * limit, total) %> of <%= total %> courses
-                            </div>
-                            <%- include('../../partials/pagination', {
-                                currentPage: currentPage,
-                                totalPages: totalPages,
-                                buildPageUrl: function(page) {
-                                    const params = new URLSearchParams(filters);
-                                    params.set('page', page);
-                                    return '/instructor/courses?' + params.toString();
-                                }
-                            }) %>
-                        </div>
-                    <% } %>
-                <% } else { %>
-                    <div class="text-center py-5">
-                        <i class="fas fa-book fa-3x text-muted mb-3"></i>
-                        <h4 class="text-muted">No Courses Found</h4>
-                        <p class="text-muted mb-4">You haven't created any courses yet or no courses match your filters.</p>
-                        <a href="/instructor/courses/create" class="btn btn-primary btn-lg">
-                            <i class="fas fa-plus me-2"></i>Create Your First Course
-                        </a>
-                    </div>
-                <% } %>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-chip"><i class="fas fa-tasks"></i></div>
+                <div>
+                    <div class="h4 mb-0 fw-bold"><%= stats.totalAssignments %></div>
+                    <div class="text-muted small">Assignments</div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<script>
-function getStatusColor(status) {
-    const colors = {
-        'active': 'success',
-        'archived': 'secondary',
-        'draft': 'warning',
-        'pending': 'info'
-    };
-    return colors[status] || 'primary';
-}
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filter Courses</h5>
+    </div>
+    <div class="card-body">
+        <form method="GET" action="/instructor/courses" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-bold" for="filterDepartment">Department</label>
+                <select class="form-select form-select-sm" id="filterDepartment" name="department">
+                    <option value="">All Departments</option>
+                    <% ((filterOptions && filterOptions.departments) || []).forEach(dep => { %>
+                    <option value="<%= dep %>" <%= filters.department === dep ? 'selected' : '' %>>
+                        <%= dep.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) %></option>
+                    <% }); %>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold" for="filterYear">Academic Year</label>
+                <select class="form-select form-select-sm" id="filterYear" name="academic_year">
+                    <option value="">All Years</option>
+                    <% ((filterOptions && filterOptions.academicYears) || []).forEach(yr => { %>
+                    <option value="<%= yr %>" <%= filters.academic_year === yr ? 'selected' : '' %>><%= yr %></option>
+                    <% }); %>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold" for="filterSemester">Semester</label>
+                <select class="form-select form-select-sm" id="filterSemester" name="semester">
+                    <option value="">All Semesters</option>
+                    <% ((filterOptions && filterOptions.semesters) || []).forEach(sem => { %>
+                    <option value="<%= sem %>" <%= filters.semester === sem ? 'selected' : '' %>><%= sem %></option>
+                    <% }); %>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold" for="filterStatus">Status</label>
+                <select class="form-select form-select-sm" id="filterStatus" name="status">
+                    <option value="">All Statuses</option>
+                    <% ((filterOptions && filterOptions.statuses) || []).forEach(st => { %>
+                    <option value="<%= st %>" <%= filters.status === st ? 'selected' : '' %> class="text-capitalize"><%= st %></option>
+                    <% }); %>
+                </select>
+            </div>
+            <div class="col-12 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search me-2"></i>Apply Filters</button>
+                <a href="/instructor/courses" class="btn btn-light border btn-sm"><i class="fas fa-times me-2"></i>Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
 
-// Course card hover effects
-document.addEventListener('DOMContentLoaded', function() {
-    const courseCards = document.querySelectorAll('.course-card');
-    courseCards.forEach(card => {
-        card.addEventListener('mouseenter', function() {
-            this.style.transform = 'translateY(-5px)';
-            this.style.boxShadow = '0 4px 15px rgba(0,0,0,0.1)';
-        });
-        
-        card.addEventListener('mouseleave', function() {
-            this.style.transform = 'translateY(0)';
-            this.style.boxShadow = 'none';
-        });
-    });
-});
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h5 class="mb-0">Courses <span class="badge bg-light text-dark border ms-1"><%= total %></span></h5>
+    <a href="/instructor/courses/create" class="btn btn-primary btn-sm"
+        data-form-modal="/instructor/courses/create" data-form-title="Create New Course"><i class="fas fa-plus me-2"></i>Create New Course</a>
+</div>
 
-// Quick actions for courses
-function quickAction(courseId, action) {
-    switch(action) {
-        case 'view':
-            window.location.href = `/instructor/courses/${courseId}`;
-            break;
-        case 'students':
-            window.location.href = `/instructor/courses/${courseId}/students`;
-            break;
-        case 'assignments':
-            window.location.href = `/instructor/assignments?course=${courseId}`;
-            break;
-        case 'materials':
-            window.location.href = `/instructor/courses/${courseId}/materials`;
-            break;
-    }
-}
-</script>
+<% if (courses && courses.length > 0) { %>
+<div class="row g-4">
+    <% courses.forEach(course => { %>
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100 border-0 shadow-sm rounded-4 hover-lift transition-all">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2"><%= course.course_code %></span>
+                    <span class="badge bg-<%= course.status === 'active' ? 'success' : (course.status === 'pending' ? 'warning' : 'secondary') %> text-capitalize"><%= course.status %></span>
+                </div>
+                <h5 class="card-title fw-bold mb-2"><%= course.title %></h5>
+                <p class="card-text text-muted small mb-3"><%= course.description ? course.description.substring(0, 100) + (course.description.length > 100 ? '...' : '') : 'No description' %></p>
+                <div class="row text-center border-top border-bottom py-3 mb-3">
+                    <div class="col-4">
+                        <div class="fw-bold"><%= course.credits %></div>
+                        <small class="text-muted">Credits</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="fw-bold"><%= course.enrolled_students_count || 0 %></div>
+                        <small class="text-muted">Students</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="fw-bold"><%= course.assignments_count || 0 %></div>
+                        <small class="text-muted">Assignments</small>
+                    </div>
+                </div>
+                <div class="small text-muted">
+                    <div class="mb-1"><i class="fas fa-calendar me-2"></i><%= course.academic_year || 'Academic year TBD' %><%= course.semester ? ' · Semester ' + course.semester : '' %></div>
+                    <div class="mb-1"><i class="fas fa-building me-2"></i><%= course.department ? course.department.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Department TBD' %></div>
+                    <div><i class="fas fa-users me-2"></i>Max <%= course.max_students %> students</div>
+                </div>
+            </div>
+            <div class="card-footer bg-white border-0 pt-0 pb-3 px-4">
+                <div class="btn-group w-100" role="group" aria-label="Course actions">
+                    <a href="/instructor/courses/<%= course.id %>" class="btn btn-light border btn-sm" title="View course">
+                        <i class="fas fa-eye"></i>
+                    </a>
+                    <a href="/instructor/courses/<%= course.id %>/edit" class="btn btn-light border btn-sm" title="Edit course"
+                        data-form-modal="/instructor/courses/<%= course.id %>/edit" data-form-title="Edit Course">
+                        <i class="fas fa-pen"></i>
+                    </a>
+                    <a href="/instructor/courses/<%= course.id %>/students" class="btn btn-light border btn-sm" title="Class registry">
+                        <i class="fas fa-user-graduate"></i>
+                    </a>
+                    <a href="/instructor/assignments?courseId=<%= course.id %>" class="btn btn-light border btn-sm" title="Assignments">
+                        <i class="fas fa-list-check"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <% }); %>
+</div>
+
+<% if (totalPages > 1) { %>
+<div class="d-flex justify-content-between align-items-center mt-4">
+    <div class="text-muted small">
+        Showing <%= (page - 1) * limit + 1 %> to <%= Math.min(page * limit, total) %> of <%= total %> courses
+    </div>
+    <%- include('../../partials/pagination', {
+        currentPage: page,
+        totalPages: totalPages,
+        buildPageUrl: function(p) {
+            const params = new URLSearchParams(filters);
+            params.set('page', p);
+            return '/instructor/courses?' + params.toString();
+        }
+    }) %>
+</div>
+<% } %>
+<% } else { %>
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-body text-center py-5">
+        <i class="fas fa-book fa-3x mb-3 d-block"></i>
+        <h5 class="text-muted">No courses found</h5>
+        <p class="text-muted mb-4">You haven't created any courses yet, or no courses match your filters.</p>
+        <a href="/instructor/courses/create" class="btn btn-primary px-4">Create Your First Course</a>
+    </div>
+</div>
+<% } %>
 
 <style>
-.course-card {
-    transition: all 0.3s ease;
-    border: 1px solid #e9ecef;
-}
-
-.course-card:hover {
-    border-color: #007bff;
-}
-
-.course-meta {
-    border-top: 1px solid #e9ecef;
-    border-bottom: 1px solid #e9ecef;
-    padding: 1rem 0;
-}
-
-.course-info {
-    font-size: 0.85rem;
-}
-
-.btn-group .btn {
-    border-radius: 0;
-}
-
-.btn-group .btn:first-child {
-    border-top-left-radius: 0.375rem;
-    border-bottom-left-radius: 0.375rem;
-}
-
-.btn-group .btn:last-child {
-    border-top-right-radius: 0.375rem;
-    border-bottom-right-radius: 0.375rem;
+.stat-chip {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: #eef2f7;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
 }
 </style>

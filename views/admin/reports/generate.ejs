@@ -1,0 +1,73 @@
+<%
+  const types = (typeof reportTypes !== 'undefined' && reportTypes) ? reportTypes : ['Student', 'Financial', 'Academic', 'System'];
+  const meta = {
+    Student: {
+      icon: 'fa-user-graduate',
+      color: '#004289',
+      desc: 'Student roster with enrollment counts, join dates and account status.',
+      url: '/admin/reports/student-reports',
+      also: { label: 'Enrollments', url: '/admin/enrollments' }
+    },
+    Financial: {
+      icon: 'fa-coins',
+      color: '#35A321',
+      desc: 'Monthly revenue, transaction volumes and daily revenue trends.',
+      url: '/admin/reports/financial-reports',
+      also: { label: 'Daily Revenue', url: '/admin/finance/revenue-reports' }
+    },
+    Academic: {
+      icon: 'fa-graduation-cap',
+      color: '#0177B4',
+      desc: 'Course-level enrollment and average grade performance.',
+      url: '/admin/reports/academic-reports',
+      also: { label: 'Grade Management', url: '/admin/grades' }
+    },
+    System: {
+      icon: 'fa-server',
+      color: '#475569',
+      desc: 'Audit trail of platform actions and live system health metrics.',
+      url: '/admin/system/audit-logs',
+      also: { label: 'System Health', url: '/admin/system/system-health' }
+    }
+  };
+%>
+<div class="text-center mb-4 mt-2">
+    <h4 class="fw-bold mb-2" style="color:#004289">Report Center</h4>
+    <p class="text-muted mb-0">Pick a report category — each opens live data from the platform.</p>
+</div>
+<div class="row g-4">
+    <% types.forEach(t => { const m = meta[t] || { icon: 'fa-file-alt', color: '#004289', desc: '', url: '/admin/dashboard', also: null }; %>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 rounded-3 h-100 hover-lift">
+                <div class="card-body text-center p-4 d-flex flex-column">
+                    <div class="mb-3">
+                        <i class="fas <%= m.icon %> fa-2x" style="color:<%= m.color %>"></i>
+                    </div>
+                    <h5 class="fw-bold mb-2"><%= t %> Reports</h5>
+                    <p class="text-muted small flex-grow-1"><%= m.desc %></p>
+                    <div class="d-grid gap-2">
+                        <a href="<%= m.url %>" class="btn btn-sm btn-primary">
+                            <i class="fas fa-arrow-right me-1"></i>Open Report
+                        </a>
+                        <% if (m.also) { %>
+                            <a href="<%= m.also.url %>" class="btn btn-sm btn-outline-secondary"><%= m.also.label %></a>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <% }); %>
+</div>
+<div class="card shadow-sm border-0 rounded-3 mt-4">
+    <div class="card-body d-flex align-items-center gap-3">
+        <i class="fas fa-lightbulb fa-2x"></i>
+        <div>
+            <h6 class="fw-bold mb-1">Looking for payment data?</h6>
+            <p class="text-muted small mb-0">
+                The Payment Ledger, pending queue and reconciliation tools live in the
+                <a href="/admin/finance/payments">Finance section</a> — they show real-time transactions
+                and M-Pesa verification status.
+            </p>
+        </div>
+    </div>
+</div>

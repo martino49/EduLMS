@@ -2,12 +2,9 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0">Payment Management</h1>
         <div class="header-actions">
-            <button class="btn btn-outline-primary me-2">
-                <i class="fas fa-download me-2"></i>Export Report
-            </button>
-            <button class="btn btn-primary">
+            <a href="/finance/payments/manual-entry" class="btn btn-primary">
                 <i class="fas fa-plus me-2"></i>Record Manual Payment
-            </button>
+            </a>
         </div>
     </div>
 
@@ -94,12 +91,10 @@
                                     </td>
                                     <td class="pe-4 text-end">
                                         <div class="btn-group">
-                                            <button class="btn btn-sm btn-icon hover-primary" title="View Receipt">
+                                            <a href="/payments/<%= payment.id %>/receipt" target="_blank"
+                                                class="btn btn-sm btn-icon hover-primary" title="View Receipt">
                                                 <i class="fas fa-file-invoice"></i>
-                                            </button>
-                                            <button class="btn btn-sm btn-icon hover-danger" title="Void Transaction">
-                                                <i class="fas fa-times-circle"></i>
-                                            </button>
+                                            </a>
                                         </div>
                                     </td>
                                 </tr>
@@ -113,7 +108,7 @@
             <div class="card border-0 shadow-sm">
                 <div class="card-body text-center py-5">
                     <div class="mb-3">
-                        <i class="fas fa-receipt fa-3x text-light"></i>
+                        <i class="fas fa-receipt fa-3x"></i>
                     </div>
                     <h5 class="text-dark">No Payments Found</h5>
                     <p class="text-muted">There are no payment records to display at this time.</p>

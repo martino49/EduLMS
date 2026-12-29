@@ -28,12 +28,12 @@ const commonOptions = {
 };
 
 if (process.env.DATABASE_URL) {
-  console.log('📝 Using DATABASE_URL for connection');
+  console.log('Using DATABASE_URL for connection');
   pool = mysql.createPool(process.env.DATABASE_URL, commonOptions);
   dbConfig = { ssl: { rejectUnauthorized: false } };
 } else {
   const dbHost = process.env.DB_HOST || 'localhost';
-  console.log(`📝 Database host: ${dbHost === 'localhost' || dbHost === '127.0.0.1' ? '⚠️ localhost' : dbHost.substring(0, 3) + '...' + dbHost.substring(dbHost.length - 3)}`);
+  console.log(`Database host: ${dbHost === 'localhost' || dbHost === '127.0.0.1' ? 'localhost' : dbHost.substring(0, 3) + '...' + dbHost.substring(dbHost.length - 3)}`);
 
   dbConfig = {
     host: dbHost,
@@ -51,7 +51,7 @@ if (process.env.DATABASE_URL) {
 
 // Handle pool errors
 pool.on('error', (err) => {
-  console.error('❌ Database pool error:', err);
+  console.error('Database pool error:', err);
   if (err.code === 'PROTOCOL_CONNECTION_LOST') {
     console.log('Database connection was closed.');
   }
@@ -68,7 +68,7 @@ const createDatabaseSchema = async () => {
   let connection;
   try {
     // Get connection without specific database
-    console.log('📝 Initializing database connection for schema setup...');
+    console.log('Initializing database connection for schema setup...');
 
     // For schema creation, we need to connect without a database name initially
     const initConfig = { ...dbConfig };
@@ -90,7 +90,7 @@ const createDatabaseSchema = async () => {
 
     // Use regular query instead of execute for schema operations
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-    console.log(`✅ Database '${dbName}' ensured`);
+    console.log(`Database '${dbName}' ensured`);
 
     // Switch to the database using query
     await connection.query(`USE \`${dbName}\``);
@@ -98,9 +98,9 @@ const createDatabaseSchema = async () => {
     // Create tables
     await createTables(connection);
 
-    console.log('✅ Database schema initialized successfully');
+    console.log('Database schema initialized successfully');
   } catch (error) {
-    console.error('❌ Database schema creation failed:', error);
+    console.error('Database schema creation failed:', error);
     throw error;
   } finally {
     if (connection) await connection.end();
@@ -512,7 +512,7 @@ const createTables = async (connection) => {
 
   await connection.query('SET FOREIGN_KEY_CHECKS = 1');
 
-  console.log('✅ All tables created successfully');
+  console.log('All tables created successfully');
 };
 
 // Initialize database with sample data
@@ -527,9 +527,9 @@ const initializeDatabase = async () => {
       await addSampleData();
     }
 
-    console.log('✅ Database initialization completed');
+    console.log('Database initialization completed');
   } catch (error) {
-    console.error('❌ Database initialization failed:', error);
+    console.error('Database initialization failed:', error);
     // Don't throw error to prevent app crash, just log it
   }
 };
@@ -547,7 +547,7 @@ const addSampleData = async () => {
       ['Admin User', 'admin@edulms.com', hashedPassword, 1, 'EMP001', 1]
     );
 
-    console.log('✅ Sample admin user created: admin@edulms.com / admin123');
+    console.log('Sample admin user created: admin@edulms.com / admin123');
 
     // Add more sample data as needed
     await pool.execute(
@@ -562,10 +562,10 @@ const addSampleData = async () => {
       ['Jane Instructor', 'instructor@edulms.com', hashedPassword, 3, 'INS2024001', 1]
     );
 
-    console.log('✅ Sample users created');
+    console.log('Sample users created');
 
   } catch (error) {
-    console.error('❌ Error adding sample data:', error);
+    console.error('Error adding sample data:', error);
   }
 };
 
@@ -585,14 +585,14 @@ const checkDatabaseHealth = async () => {
 
 // Graceful shutdown handler
 const gracefulShutdown = async () => {
-  console.log('🛑 Received shutdown signal, closing database pool...');
+  console.log('Received shutdown signal, closing database pool...');
 
   try {
     await pool.end();
-    console.log('✅ Database pool closed successfully');
+    console.log('Database pool closed successfully');
     process.exit(0);
   } catch (error) {
-    console.error('❌ Error closing database pool:', error);
+    console.error('Error closing database pool:', error);
     process.exit(1);
   }
 };
@@ -644,7 +644,7 @@ const safeInitialize = async () => {
   try {
     await initializeDatabase();
   } catch (error) {
-    console.error('❌ Initialization error (non-fatal):', error.message);
+    console.error('Initialization error (non-fatal):', error.message);
   }
 };
 

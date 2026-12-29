@@ -1,0 +1,70 @@
+<%
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function statusBadge(s) {
+    return s === 'active' ? 'success' : s === 'completed' ? 'primary' : s === 'dropped' ? 'danger' : 'secondary';
+  }
+%>
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Enrollment Management
+            <span class="badge bg-secondary ms-2"><%= (enrollments || []).length %></span></h5>
+        <a href="/admin/courses" class="btn btn-sm btn-outline-primary"><i class="fas fa-book me-1"></i>Courses</a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                            <th>Course</th>
+                            <th>Group / Intake</th>
+                            <th>Enrolled</th>
+                        <th>Status</th>
+                        <th>Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (enrollments && enrollments.length > 0) { %>
+                        <% enrollments.forEach((e, i) => { %>
+                            <tr>
+                                <td><%= i + 1 %></td>
+                                <td>
+                                    <div class="fw-bold"><%= e.student_name %></div>
+                                    <div class="text-muted small"><%= e.student_id || '' %></div>
+                                </td>
+                                <td>
+                                    <div><%= e.course_name %></div>
+                                    <div class="text-muted small"><%= e.course_code || '' %></div>
+                                </td>
+                                <td>
+                                    <% if (e.cohort_name) { %>
+                                        <div class="fw-semibold small"><%= e.cohort_name %></div>
+                                        <div class="text-muted small"><%= e.intake_period || '' %></div>
+                                    <% } else { %>
+                                        <span class="text-muted small">General</span>
+                                    <% } %>
+                                </td>
+                                <td class="small"><%= fmtDate(e.enrolled_at || e.enrollment_date) %></td>
+                                <td><span class="badge bg-<%= statusBadge(e.status) %>"><%= e.status %></span></td>
+                                <td><%= e.grade || '—' %></td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <i class="fas fa-user-plus fa-3x mb-3 d-block"></i>
+                                <h5 class="text-muted">No enrollments yet</h5>
+                                <p class="text-muted mb-0">Student course enrollments will appear here.</p>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

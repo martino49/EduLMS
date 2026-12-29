@@ -173,7 +173,6 @@
         padding: 1rem;
         background: #f8f9fc;
         border-radius: 6px;
-        border-left: 4px solid var(--info);
     }
     
     .tip-item strong {
@@ -200,7 +199,6 @@
         border-radius: 6px;
         padding: 1rem;
         margin-top: 1rem;
-        border-left: 4px solid var(--warning);
     }
     
     .fee-structure h6 {
@@ -259,7 +257,7 @@
                 <h5 class="card-title">Course Information</h5>
             </div>
             <div class="card-body">
-                <form action="/admin/courses/create" method="POST" id="createCourseForm">
+                <form action="/admin/courses/create" method="POST" id="createCourseForm" enctype="multipart/form-data">
                     <div class="form-group">
                         <label for="courseCode" class="form-label">Course Code *</label>
                         <input type="text" id="courseCode" name="courseCode" class="form-control" required 
@@ -285,6 +283,7 @@
                                 <option value="biology">Biology</option>
                                 <option value="business">Business</option>
                                 <option value="engineering">Engineering</option>
+                                <option value="english">English</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -298,10 +297,9 @@
                         <label for="instructor" class="form-label">Instructor</label>
                         <select id="instructor" name="instructor_id" class="form-select">
                             <option value="">Select Instructor</option>
-                            <!-- Instructors would be populated from backend -->
-                            <option value="1">Dr. John Smith</option>
-                            <option value="2">Prof. Sarah Johnson</option>
-                            <option value="3">Dr. Mike Williams</option>
+                            <% (typeof instructors !== 'undefined' ? instructors || [] : []).forEach(function (ins) { %>
+                            <option value="<%= ins.id %>"><%= ins.name %></option>
+                            <% }); %>
                         </select>
                     </div>
 
@@ -309,6 +307,12 @@
                         <label for="description" class="form-label">Course Description</label>
                         <textarea id="description" name="description" class="form-textarea" 
                                   placeholder="Provide a detailed description of the course..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="courseImage" class="form-label">Course Image</label>
+                        <input type="file" id="courseImage" name="course_image" class="form-control" accept="image/png,image/jpeg">
+                        <small class="form-text">Optional. JPG or PNG up to 5 MB — shown on the public course card.</small>
                     </div>
 
                     <div class="form-row">
@@ -335,25 +339,7 @@
                         </div>
                     </div>
 
-                    <div class="fee-structure">
-                        <h6>Fee Breakdown</h6>
-                        <div class="fee-item">
-                            <span class="fee-label">Tuition Fee</span>
-                            <span class="fee-value" id="tuitionFee">KES 12,000</span>
-                        </div>
-                        <div class="fee-item">
-                            <span class="fee-label">Registration Fee</span>
-                            <span class="fee-value" id="registrationFee">KES 2,000</span>
-                        </div>
-                        <div class="fee-item">
-                            <span class="fee-label">Materials Fee</span>
-                            <span class="fee-value" id="materialsFee">KES 1,000</span>
-                        </div>
-                        <div class="fee-item" style="border-top: 2px solid var(--dark); padding-top: 0.75rem;">
-                            <span class="fee-label" style="font-weight: 600;">Total</span>
-                            <span class="fee-value" style="font-size: 1.1rem;" id="totalFee">KES 15,000</span>
-                        </div>
-                    </div>
+
 
                     <div class="form-check">
                         <input type="checkbox" id="isActive" name="isActive" class="form-check-input" checked>
@@ -412,22 +398,19 @@
                 <h5 class="card-title">Quick Stats</h5>
             </div>
             <div class="card-body">
+                <% const qs = (typeof courseStats !== 'undefined' && courseStats) ? courseStats : {}; %>
                 <div class="detail-grid" style="grid-template-columns: 1fr; gap: 1rem;">
                     <div class="detail-item">
                         <span class="detail-label">Total Courses</span>
-                        <span class="detail-value">24</span>
+                        <span class="detail-value"><%= Number(qs.total_courses || 0) %></span>
                     </div>
                     <div class="detail-item">
                         <span class="detail-label">Active Courses</span>
-                        <span class="detail-value">18</span>
+                        <span class="detail-value"><%= Number(qs.active_courses || 0) %></span>
                     </div>
                     <div class="detail-item">
                         <span class="detail-label">Average Enrollment</span>
-                        <span class="detail-value">35 students</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-label">Completion Rate</span>
-                        <span class="detail-value">87%</span>
+                        <span class="detail-value"><%= Number(qs.avg_enrollment || 0).toFixed(1) %> students</span>
                     </div>
                 </div>
             </div>
@@ -437,27 +420,6 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const courseFeeInput = document.getElementById('courseFee');
-    const tuitionFee = document.getElementById('tuitionFee');
-    const registrationFee = document.getElementById('registrationFee');
-    const materialsFee = document.getElementById('materialsFee');
-    const totalFee = document.getElementById('totalFee');
-
-    function updateFeeBreakdown() {
-        const total = parseInt(courseFeeInput.value) || 0;
-        const tuition = Math.floor(total * 0.8);
-        const registration = Math.floor(total * 0.13);
-        const materials = total - tuition - registration;
-
-        tuitionFee.textContent = `KES ${tuition.toLocaleString()}`;
-        registrationFee.textContent = `KES ${registration.toLocaleString()}`;
-        materialsFee.textContent = `KES ${materials.toLocaleString()}`;
-        totalFee.textContent = `KES ${total.toLocaleString()}`;
-    }
-
-    courseFeeInput.addEventListener('input', updateFeeBreakdown);
-    updateFeeBreakdown(); // Initial calculation
-
     const form = document.getElementById('createCourseForm');
     form.addEventListener('submit', function(e) {
         const courseCode = document.getElementById('courseCode').value.trim();

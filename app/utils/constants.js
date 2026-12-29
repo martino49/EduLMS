@@ -131,13 +131,13 @@ const SYSTEM_CONSTANTS = {
 // Default values for various entities
 const DEFAULT_VALUES = {
   USER: {
-    PROFILE_IMAGE: '/images/avatars/default-avatar.png',
+    PROFILE_IMAGE: '/images/avatars/default.png',
     TIMEZONE: 'Africa/Nairobi',
     LANGUAGE: 'en'
   },
   COURSE: {
     THUMBNAIL: '/images/courses/default-course.jpg',
-    COLOR: '#3498db',
+    COLOR: '#004289',
     STATUS: 'active'
   },
   ASSIGNMENT: {

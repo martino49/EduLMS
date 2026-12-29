@@ -1,0 +1,65 @@
+<%
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const list = students || [];
+  const active = list.filter(s => s.is_active !== 0).length;
+%>
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="fas fa-user-graduate me-2"></i>Student Reports
+            <span class="badge bg-secondary ms-2"><%= list.length %></span>
+            <span class="badge bg-success ms-1"><%= active %> active</span>
+        </h5>
+        <a href="/admin/reports/generate" class="btn btn-sm btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Report Center</a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>Student ID</th>
+                        <th class="text-center">Courses</th>
+                        <th>Joined</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (list.length > 0) { %>
+                        <% list.forEach((s, i) => { %>
+                            <tr>
+                                <td><%= i + 1 %></td>
+                                <td>
+                                    <div class="fw-bold"><%= s.name %></div>
+                                    <div class="text-muted small"><%= s.email || '' %></div>
+                                </td>
+                                <td class="small"><%= s.student_id || '—' %></td>
+                                <td class="text-center">
+                                    <span class="badge bg-<%= (s.course_count || 0) > 0 ? 'info' : 'light text-dark' %>"><%= s.course_count || 0 %></span>
+                                </td>
+                                <td class="small"><%= fmtDate(s.created_at) %></td>
+                                <td>
+                                    <span class="badge bg-<%= s.is_active === 0 ? 'danger' : 'success' %>">
+                                        <%= s.is_active === 0 ? 'Inactive' : 'Active' %>
+                                    </span>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <i class="fas fa-user-graduate fa-3x mb-3 d-block"></i>
+                                <h5 class="text-muted">No students found</h5>
+                                <p class="text-muted mb-0">Registered students will appear in this report.</p>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

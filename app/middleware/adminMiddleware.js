@@ -25,7 +25,7 @@ exports.setAdminLayoutData = (req, res, next) => {
                             res.locals.messages.info.length > 0;
     
     if (hasFlashMessages && process.env.NODE_ENV === 'development') {
-        console.log('🔔 Flash messages found:', res.locals.messages);
+        console.log('Flash messages found:', res.locals.messages);
     }
     
     next();

@@ -1,3 +1,14 @@
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Assignments</h4>
+        <p class="text-muted mb-0">Create, publish and track assignments across your courses.</p>
+    </div>
+    <a href="/instructor/assignments/create" class="btn btn-primary btn-sm"
+        data-form-modal="/instructor/assignments/create" data-form-title="Create Assignment">
+        <i class="fas fa-plus me-2"></i>New Assignment
+    </a>
+</div>
+
 <div class="card shadow-sm mb-4">
         <div class="card-header bg-white py-3">
             <form class="row g-3 align-items-center">
@@ -52,6 +63,13 @@
                                         <span class="badge bg-light text-dark border">
                                             <%= assignment.course_code %>
                                         </span>
+                                        <% if (assignment.cohort_name) { %>
+                                            <small class="d-block text-muted mt-1"><i
+                                                    class="fas fa-users me-1"></i><%= assignment.cohort_name %>
+                                            </small>
+                                            <% } else { %>
+                                                <small class="d-block text-muted mt-1">All students</small>
+                                                <% } %>
                                     </td>
                                     <td>
                                         <%= new Date(assignment.due_date).toLocaleDateString() %>
@@ -77,7 +95,9 @@
                                                 <i class="fas fa-eye"></i>
                                             </a>
                                             <a href="/instructor/assignments/<%= assignment.id %>/edit"
-                                                class="btn btn-sm btn-light border" title="Edit">
+                                                class="btn btn-sm btn-light border" title="Edit"
+                                                data-form-modal="/instructor/assignments/<%= assignment.id %>/edit"
+                                                data-form-title="Edit Assignment">
                                                 <i class="fas fa-edit"></i>
                                             </a>
                                         </div>

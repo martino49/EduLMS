@@ -20,7 +20,6 @@
         box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
         transition: transform 0.3s, box-shadow 0.3s;
         border: none;
-        border-left: 4px solid var(--primary);
     }
     
     .stat-card:hover {
@@ -28,10 +27,6 @@
         box-shadow: 0 0.5rem 2rem 0 rgba(58, 59, 69, 0.2);
     }
     
-    .stat-card.students { border-left-color: var(--success); }
-    .stat-card.instructors { border-left-color: var(--info); }
-    .stat-card.revenue { border-left-color: var(--warning); }
-    .stat-card.courses { border-left-color: var(--primary); }
     
     .stat-header {
         display: flex;
@@ -47,14 +42,13 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        color: white;
+        font-size: 1rem; color: #475569;
     }
     
-    .stat-card.students .stat-icon { background: var(--success); }
-    .stat-card.instructors .stat-icon { background: var(--info); }
-    .stat-card.revenue .stat-icon { background: var(--warning); }
-    .stat-card.courses .stat-icon { background: var(--primary); }
+    .stat-card.students .stat-icon { background: #eef2f7; }
+    .stat-card.instructors .stat-icon { background: #eef2f7; }
+    .stat-card.revenue .stat-icon { background: #eef2f7; }
+    .stat-card.courses .stat-icon { background: #eef2f7; }
     
     .stat-value {
         font-size: 1.5rem;
@@ -189,15 +183,14 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.9rem;
-        color: white;
+        font-size: 0.9rem; color: #475569;
         flex-shrink: 0;
     }
     
-    .activity-icon.user { background: var(--primary); }
-    .activity-icon.payment { background: var(--success); }
-    .activity-icon.course { background: var(--warning); }
-    .activity-icon.system { background: var(--info); }
+    .activity-icon.user { background: #eef2f7; }
+    .activity-icon.payment { background: #eef2f7; }
+    .activity-icon.course { background: #eef2f7; }
+    .activity-icon.system { background: #eef2f7; }
     
     .activity-content {
         flex: 1;
@@ -340,12 +333,12 @@
                         <h6>Create Course</h6>
                         <p>Add new course</p>
                     </a>
-                    <a href="/admin/finance/fees/create" class="quick-action-card">
+                    <a href="/admin/finance/fee-structure" class="quick-action-card">
                         <i class="fas fa-money-bill-wave"></i>
                         <h6>Set Fees</h6>
                         <p>Configure payment plans</p>
                     </a>
-                    <a href="/admin/system/notifications/create" class="quick-action-card">
+                    <a href="/notifications/create" class="quick-action-card">
                         <i class="fas fa-bell"></i>
                         <h6>Send Alert</h6>
                         <p>Notify all users</p>
@@ -362,7 +355,7 @@
                 <h5 class="card-title mb-0">
                     <i class="fas fa-history me-2"></i>Recent Activity
                 </h5>
-                <a href="/admin/system/notifications" class="btn btn-sm btn-outline-primary">View All</a>
+                <a href="/notifications/" class="btn btn-sm btn-outline-primary">View All</a>
             </div>
             <div class="card-body">
                 <div class="activity-list">
