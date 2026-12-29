@@ -286,14 +286,15 @@ exports.getCourses = async (req, res) => {
                ORDER BY (e.status = 'active') DESC, e.enrolled_at DESC LIMIT 1) as enrollment_status,
              COUNT(a.id) as assignment_count,
              (SELECT ROUND(AVG(ce.rating), 1) FROM course_evaluations ce WHERE ce.course_id = c.id) as avg_rating,
-             (SELECT COUNT(*) FROM course_evaluations ce WHERE ce.course_id = c.id) as rating_count
+             (SELECT COUNT(*) FROM course_evaluations ce WHERE ce.course_id = c.id) as rating_count,
+             (SELECT ct.status FROM certificates ct WHERE ct.course_id = c.id AND ct.student_id = ? LIMIT 1) as certificate_status
       FROM courses c
       JOIN users u ON c.teacher_id = u.id
       LEFT JOIN assignments a ON a.course_id = c.id AND a.status = 'published'
       WHERE EXISTS (SELECT 1 FROM enrollments e2 WHERE e2.course_id = c.id AND e2.student_id = ?)
       GROUP BY c.id
       ORDER BY c.title ASC
-    `, [studentId, studentId, studentId]);
+    `, [studentId, studentId, studentId, studentId]);
 
     res.render('student/courses/list', {
       title: 'My Courses',
@@ -507,6 +508,7 @@ exports.showAvailableCourses = async (req, res) => {
       FROM courses c
       JOIN users u ON c.teacher_id = u.id
       WHERE c.status = 'active'
+      ORDER BY c.department, c.title
     `);
     const [cohortRows] = await db.query(
       "SELECT id, course_id, name, intake_period FROM cohorts WHERE status IN ('open','active') ORDER BY name"
@@ -578,6 +580,12 @@ exports.viewCourse = async (req, res) => {
     const certificateEligible = !!enrollmentStatus &&
       (enrollmentStatus === 'completed' || (Number(cnt.published) > 0 && Number(cnt.submitted) >= Number(cnt.published)));
 
+    const [certRows] = await db.query(
+      'SELECT status, issued_at, approved_at FROM certificates WHERE course_id = ? AND student_id = ?',
+      [courseId, req.user.id]
+    );
+    const certificate = certRows.length ? certRows[0] : null;
+
     const [myEvalRows] = await db.query(
       'SELECT rating, comment FROM course_evaluations WHERE course_id = ? AND student_id = ?',
       [courseId, req.user.id]
@@ -595,6 +603,7 @@ exports.viewCourse = async (req, res) => {
       assignments,
       enrollmentStatus,
       certificateEligible,
+      certificate,
       myEvaluation: myEvalRows[0] || null,
       avgRating: avgEvalRows[0] ? avgEvalRows[0].avg_rating : null,
       ratingCount: avgEvalRows[0] ? Number(avgEvalRows[0].rating_count) : 0,
@@ -1154,25 +1163,12 @@ exports.getCertificate = async (req, res) => {
       return res.redirect('/student/courses');
     }
 
-    const [enrollRows] = await db.query(
-      "SELECT status FROM enrollments WHERE course_id = ? AND student_id = ? ORDER BY (status = 'completed') DESC, enrolled_at DESC",
+    const [certRows] = await db.query(
+      'SELECT status FROM certificates WHERE course_id = ? AND student_id = ?',
       [courseId, studentId]
     );
-    if (!enrollRows.length) {
-      req.flash('error_msg', 'You are not enrolled in this course');
-      return res.redirect('/student/courses');
-    }
-
-    const [countRows] = await db.query(`
-      SELECT (SELECT COUNT(*) FROM assignments a WHERE a.course_id = ? AND a.status = 'published') as published,
-             (SELECT COUNT(*) FROM submissions s JOIN assignments a2 ON s.assignment_id = a2.id
-               WHERE a2.course_id = ? AND s.student_id = ? AND s.status IN ('submitted','graded','late')) as submitted
-    `, [courseId, courseId, studentId]);
-    const cnt = countRows[0] || {};
-    const eligible = enrollRows[0].status === 'completed' ||
-      (Number(cnt.published) > 0 && Number(cnt.submitted) >= Number(cnt.published));
-    if (!eligible) {
-      req.flash('error_msg', 'Complete every published assignment in this course to unlock the certificate');
+    if (!certRows.length || certRows[0].status !== 'approved') {
+      req.flash('error_msg', 'This certificate is not approved for download yet');
       return res.redirect(`/student/courses/${courseId}`);
     }
 
@@ -1188,6 +1184,32 @@ exports.getCertificate = async (req, res) => {
     console.error('Get certificate error:', error);
     req.flash('error_msg', 'Error generating certificate');
     res.redirect(`/student/courses/${req.params.courseId}`);
+  }
+};
+
+exports.getCertificates = async (req, res) => {
+  try {
+    const [certificates] = await db.query(`
+      SELECT ct.id, ct.status, ct.issued_at, ct.approved_at,
+             c.id as course_id, c.title, c.course_code, c.department, c.credits,
+             u.name as instructor_name
+      FROM certificates ct
+      JOIN courses c ON ct.course_id = c.id
+      LEFT JOIN users u ON c.teacher_id = u.id
+      WHERE ct.student_id = ?
+      ORDER BY ct.issued_at DESC
+    `, [req.user.id]);
+
+    res.render('student/certificates', {
+      title: 'My Certificates',
+      user: { ...req.user, initials: Helpers.generateInitials(req.user) },
+      certificates: certificates || [],
+      currentPage: 'certificates'
+    });
+  } catch (error) {
+    console.error('Get certificates error:', error);
+    req.flash('error_msg', 'Error loading certificates');
+    res.redirect('/student/dashboard');
   }
 };
 

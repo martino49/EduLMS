@@ -324,15 +324,11 @@
                             <label for="department" class="form-label">Department</label>
                             <select id="department" name="department" class="form-select">
                                 <option value="">Select Department</option>
-                                <option value="computer-science" <%= course.department === 'computer-science' ? 'selected' : '' %>>Computer Science</option>
-                                <option value="mathematics" <%= course.department === 'mathematics' ? 'selected' : '' %>>Mathematics</option>
-                                <option value="physics" <%= course.department === 'physics' ? 'selected' : '' %>>Physics</option>
-                                <option value="chemistry" <%= course.department === 'chemistry' ? 'selected' : '' %>>Chemistry</option>
-                                <option value="biology" <%= course.department === 'biology' ? 'selected' : '' %>>Biology</option>
-                                <option value="business" <%= course.department === 'business' ? 'selected' : '' %>>Business</option>
-                                <option value="engineering" <%= course.department === 'engineering' ? 'selected' : '' %>>Engineering</option>
-                                <option value="english" <%= course.department === 'english' ? 'selected' : '' %>>English</option>
+                                <% (typeof departments !== 'undefined' ? departments || [] : []).forEach(function (d) { %>
+                                <option value="<%= d %>" <%= course.department === d ? 'selected' : '' %>><%= d %></option>
+                                <% }); %>
                             </select>
+                            <small class="form-text">Manage the list under <a href="/admin/departments">Departments</a>.</small>
                         </div>
                         <div class="form-group">
                             <label for="credits" class="form-label">Credit Hours</label>

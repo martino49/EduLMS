@@ -1,0 +1,104 @@
+<%
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  const certs = (typeof certificates !== 'undefined' && certificates) ? certificates : [];
+  const pending = certs.filter(c => c.status === 'pending');
+%>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h1 class="h3 mb-1" style="color:#004289"><i class="fas fa-award me-2"></i>Certificates</h1>
+            <p class="text-muted mb-0 small">Instructors issue certificates from the class registry; you sign them off here. Students can download only approved certificates.</p>
+        </div>
+        <% if (pending.length > 0) { %>
+            <span class="badge bg-warning-subtle text-warning fs-6"><i class="fas fa-hourglass-half me-1"></i><%= pending.length %> pending approval</span>
+        <% } %>
+    </div>
+
+    <div class="card shadow-sm border-0 rounded-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Certificate Requests
+                <span class="badge bg-secondary ms-2"><%= certs.length %></span></h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Student</th>
+                            <th>Course</th>
+                            <th>Issued By</th>
+                            <th>Issued</th>
+                            <th>Status</th>
+                            <th>Reviewed</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (certs.length > 0) { %>
+                            <% certs.forEach(function (c) { %>
+                        <tr id="cert-<%= c.id %>">
+                            <td class="ps-4">
+                                <div class="fw-semibold"><%= c.student_name %></div>
+                                <small class="text-muted"><%= c.student_code || c.student_email %></small>
+                            </td>
+                            <td>
+                                <div class="fw-semibold"><%= c.course_title %></div>
+                                <small class="text-muted"><%= c.course_code %><%= c.department ? ' · ' + c.department : '' %></small>
+                            </td>
+                            <td class="small"><%= c.issued_by_name || '—' %></td>
+                            <td class="small"><%= fmtDateTime(c.issued_at) %></td>
+                            <td>
+                                <% if (c.status === 'approved') { %>
+                                    <span class="badge bg-success-subtle text-success"><i class="fas fa-check-circle me-1"></i>Approved</span>
+                                <% } else if (c.status === 'pending') { %>
+                                    <span class="badge bg-warning-subtle text-warning"><i class="fas fa-hourglass-half me-1"></i>Pending</span>
+                                <% } else { %>
+                                    <span class="badge bg-danger-subtle text-danger"><i class="fas fa-times-circle me-1"></i>Declined</span>
+                                <% } %>
+                            </td>
+                            <td class="small">
+                                <% if (c.approved_by_name) { %>
+                                    <%= c.approved_by_name %> · <%= fmtDateTime(c.approved_at) %>
+                                <% } else { %>
+                                    <span class="text-muted">—</span>
+                                <% } %>
+                            </td>
+                            <td class="text-end pe-4">
+                                <% if (c.status === 'pending') { %>
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        <form method="POST" action="/admin/certificates/<%= c.id %>/approve">
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                <i class="fas fa-check me-1"></i>Approve
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="/admin/certificates/<%= c.id %>/decline"
+                                            onsubmit="return confirm('Decline this certificate request? The instructor can re-issue it.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="fas fa-times me-1"></i>Decline
+                                            </button>
+                                        </form>
+                                    </div>
+                                <% } else { %>
+                                    <span class="text-muted small">Decided</span>
+                                <% } %>
+                            </td>
+                        </tr>
+                            <% }); %>
+                        <% } else { %>
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <i class="fas fa-award fa-2x mb-2 opacity-50 d-block"></i>
+                                No certificate requests yet. Instructors issue them from each course's class registry.
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

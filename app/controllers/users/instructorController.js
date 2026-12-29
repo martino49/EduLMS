@@ -24,12 +24,14 @@ const DEFAULT_DEPARTMENTS = ['business', 'computer-science', 'engineering', 'eng
 
 const getDepartmentOptions = async () => {
   try {
-    const [rows] = await db.query("SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> ''");
-    const merged = [...new Set([...rows.map((row) => row.department), ...DEFAULT_DEPARTMENTS])];
-    return merged.sort();
+    const [rows] = await db.query('SELECT name FROM departments WHERE is_active = 1 ORDER BY name');
+    if (rows.length) return rows.map((row) => row.name);
+    const [courseRows] = await db.query("SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> '' ORDER BY department");
+    if (courseRows.length) return courseRows.map((row) => row.department);
   } catch {
-    return DEFAULT_DEPARTMENTS;
+    // fall through to legacy defaults
   }
+  return DEFAULT_DEPARTMENTS;
 };
 
 // Shared submissions listing (full list + per-assignment screen)
@@ -367,6 +369,18 @@ module.exports = {
 
       const studentsData = await Instructor.getCourseStudents(courseId, instructorId);
 
+      const [certRows] = await db.query(
+        'SELECT student_id, status FROM certificates WHERE course_id = ?',
+        [courseId]
+      );
+      const certMap = new Map(certRows.map((row) => [Number(row.student_id), row.status]));
+      studentsData.students.forEach((student) => {
+        student.certificate_status = certMap.get(Number(student.id)) || null;
+        const published = Number(student.total_assignments) || 0;
+        const submitted = Number(student.real_submissions) || 0;
+        student.cert_eligible = published > 0 && submitted >= published;
+      });
+
       res.render('instructor/courses/students', {
         title: `Students - ${studentsData.course.title}`,
         layout: 'layouts/instructor-layout',
@@ -385,6 +399,88 @@ module.exports = {
       console.error('Course students error:', error);
       req.flash('error_msg', error.message || 'Error loading students');
       res.redirect('/instructor/courses');
+    }
+  }),
+
+  issueCourseCertificates: asyncHandler(async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const instructorId = req.user.id;
+      const issueAll = req.body.all === '1' || req.body.all === 'on' || req.body.all === true;
+
+      const [courseRows] = await db.query(
+        'SELECT id, title FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, instructorId]
+      );
+      if (!courseRows.length) {
+        req.flash('error_msg', 'Course not found or access denied');
+        return res.redirect('/instructor/courses');
+      }
+
+      const [eligRows] = await db.query(`
+        SELECT e.student_id, e.status AS enrollment_status,
+               (SELECT COUNT(*) FROM assignments a WHERE a.course_id = e.course_id AND a.status = 'published') AS published,
+               (SELECT COUNT(DISTINCT s.assignment_id) FROM submissions s
+                  JOIN assignments a2 ON s.assignment_id = a2.id
+                 WHERE a2.course_id = e.course_id AND s.student_id = e.student_id
+                   AND s.status IN ('submitted','graded','late')) AS submitted
+        FROM enrollments e
+        WHERE e.course_id = ? AND e.status IN ('active', 'completed')
+      `, [courseId]);
+
+      const [certRows] = await db.query(
+        'SELECT student_id, status FROM certificates WHERE course_id = ?',
+        [courseId]
+      );
+      const certMap = new Map(certRows.map((row) => [Number(row.student_id), row.status]));
+
+      let issued = 0;
+      let skipped = 0;
+      for (const row of eligRows) {
+        const studentId = Number(row.student_id);
+        if (!issueAll && String(req.body.student_id || '') !== String(studentId)) continue;
+        const existing = certMap.get(studentId);
+        if (existing === 'approved' || existing === 'pending') {
+          skipped++;
+          continue;
+        }
+        const eligible = row.enrollment_status === 'completed' ||
+          (Number(row.published) > 0 && Number(row.submitted) >= Number(row.published));
+        if (!eligible) {
+          skipped++;
+          continue;
+        }
+        try {
+          if (existing === 'declined') {
+            await db.query(
+              "UPDATE certificates SET status = 'pending', issued_by = ?, issued_at = CURRENT_TIMESTAMP, approved_by = NULL, approved_at = NULL WHERE course_id = ? AND student_id = ?",
+              [instructorId, courseId, studentId]
+            );
+          } else {
+            await db.query(
+              'INSERT INTO certificates (course_id, student_id, issued_by, status) VALUES (?, ?, ?, ?)',
+              [courseId, studentId, instructorId, 'pending']
+            );
+          }
+          issued++;
+        } catch (insertError) {
+          if (insertError.code === 'ER_DUP_ENTRY') skipped++;
+          else throw insertError;
+        }
+      }
+
+      if (issued === 0) {
+        req.flash('error_msg', issueAll
+          ? 'No eligible students to issue certificates to'
+          : 'No certificate issued — the student is not eligible or already has one pending/approved');
+      } else {
+        req.flash('success_msg', `Certificate request${issued === 1 ? '' : 's'} sent for admin approval (${issued} issued${skipped ? `, ${skipped} skipped` : ''})`);
+      }
+      res.redirect(`/instructor/courses/${courseId}/students`);
+    } catch (error) {
+      console.error('Issue certificates error:', error);
+      req.flash('error_msg', 'Error issuing certificates');
+      res.redirect(`/instructor/courses/${req.params.courseId}/students`);
     }
   }),
 

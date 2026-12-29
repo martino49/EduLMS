@@ -42,6 +42,9 @@ router.post('/assignments/:assignmentId/submit', (req, res, next) => {
 // Grade routes
 router.get('/grades', studentController.getGrades);
 
+// Certificates (instructor-issued, admin-approved)
+router.get('/certificates', studentController.getCertificates);
+
 // Payment routes
 router.get('/payments', studentController.getPayments);
 router.get('/payments/make', studentController.showMakePayment);

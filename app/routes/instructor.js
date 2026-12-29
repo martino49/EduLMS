@@ -25,6 +25,7 @@ router.get('/courses/:courseId/edit', validateCourseId, canManageCourse, instruc
 router.post('/courses/:courseId/edit', validateCourseId, canManageCourse, validateCourseUpdate, instructorController.updateCourse);
 router.post('/courses/:courseId/status', validateCourseId, canManageCourse, instructorController.updateCourseStatus);
 router.get('/courses/:courseId/students', validateCourseId, canManageCourse, instructorController.courseStudents);
+router.post('/courses/:courseId/certificates/issue', validateCourseId, canManageCourse, instructorController.issueCourseCertificates);
 router.get('/courses/:courseId/materials', validateCourseId, canManageCourse, instructorController.courseMaterials);
 router.post('/courses/:courseId/materials/:materialId/delete', validateCourseId, canManageCourse, instructorController.deleteCourseMaterial);
 router.post('/courses/:courseId/materials', validateCourseId, canManageCourse, (req, res, next) => {

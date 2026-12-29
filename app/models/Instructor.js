@@ -113,6 +113,7 @@ class Instructor {
         e.grade as final_grade,
         COUNT(DISTINCT a.id) as total_assignments,
         COUNT(DISTINCT s.id) as submissions_count,
+        COUNT(DISTINCT CASE WHEN s.status IN ('submitted','graded','late') THEN s.id END) as real_submissions,
         COUNT(DISTINCT g.id) as graded_count,
         AVG(g.grade_points) as average_grade,
         MAX(g.graded_at) as last_graded_date

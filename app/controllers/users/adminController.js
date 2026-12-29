@@ -607,9 +607,14 @@ const AdminController = {
         ORDER BY c.created_at DESC
       `);
 
-      const [deptRows] = await pool.execute(
-        "SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> '' ORDER BY department"
+      let [deptRows] = await pool.execute(
+        'SELECT name AS department FROM departments WHERE is_active = 1 ORDER BY name'
       );
+      if (!deptRows.length) {
+        [deptRows] = await pool.execute(
+          "SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> '' ORDER BY department"
+        );
+      }
       const [enrollStats] = await pool.execute(`
         SELECT COUNT(*) as total_enrollments,
                COALESCE(SUM(status = 'completed'), 0) as completed
@@ -706,6 +711,10 @@ const AdminController = {
         FROM courses
       `);
 
+      const [deptRows] = await pool.execute(
+        'SELECT name FROM departments WHERE is_active = 1 ORDER BY name'
+      );
+
       res.render('admin/courses/create', {
         title: 'Create Course - EduLMS',
         layout: 'layouts/admin-layout',
@@ -713,6 +722,7 @@ const AdminController = {
         currentPage: 'courses',
         instructors: instructors || [],
         courseStats: statsRows[0] || {},
+        departments: deptRows.map(r => r.name),
         formData: {}
       });
     } catch (error) {
@@ -801,6 +811,14 @@ const AdminController = {
           (SELECT COUNT(*) FROM assignments WHERE course_id = ?) as assignment_count
       `, [courseId, courseId, courseId, courseId]);
 
+      const [deptRows] = await pool.execute(
+        'SELECT name FROM departments WHERE is_active = 1 ORDER BY name'
+      );
+      const departments = deptRows.map(r => r.name);
+      if (course.department && !departments.includes(course.department)) {
+        departments.push(course.department);
+      }
+
       res.render('admin/courses/edit', {
         title: 'Edit Course - EduLMS',
         layout: 'layouts/admin-layout',
@@ -808,6 +826,7 @@ const AdminController = {
         currentPage: 'courses',
         course: course,
         instructors: instructors || [],
+        departments,
         enrollmentStats: statsRows[0] || {}
       });
 
@@ -1079,6 +1098,110 @@ const AdminController = {
       req.flash('error', 'Error loading submissions');
       res.redirect('/admin/dashboard');
     }
+  },
+
+  // ==================== CERTIFICATE METHODS ====================
+
+  async listCertificates(req, res) {
+    try {
+      const [certificates] = await pool.execute(`
+        SELECT ct.*, c.title as course_title, c.course_code, c.department,
+               u.name as student_name, u.student_id as student_code, u.email as student_email,
+               ib.name as issued_by_name, ab.name as approved_by_name
+        FROM certificates ct
+        JOIN courses c ON ct.course_id = c.id
+        JOIN users u ON ct.student_id = u.id
+        LEFT JOIN users ib ON ct.issued_by = ib.id
+        LEFT JOIN users ab ON ct.approved_by = ab.id
+        ORDER BY (ct.status = 'pending') DESC, ct.issued_at DESC
+        LIMIT 200
+      `);
+      const pending = certificates.filter(c => c.status === 'pending').length;
+      res.render('admin/certificates', {
+        title: 'Certificates - EduLMS',
+        layout: 'layouts/admin-layout',
+        currentUser: getUserWithInitials(req.user || {}),
+        currentPage: 'certificates',
+        certificates: certificates || [],
+        pendingCount: pending
+      });
+    } catch (error) {
+      console.error('List certificates error:', error);
+      req.flash('error', 'Error loading certificates');
+      res.redirect('/admin/dashboard');
+    }
+  },
+
+  async approveCertificate(req, res) {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const [rows] = await pool.execute(`
+        SELECT ct.id, ct.status, ct.course_id, ct.student_id, c.title as course_title, u.name as student_name
+        FROM certificates ct
+        JOIN courses c ON ct.course_id = c.id
+        JOIN users u ON ct.student_id = u.id
+        WHERE ct.id = ?
+      `, [id]);
+      if (!rows.length) {
+        req.flash('error', 'Certificate not found');
+        return res.redirect('/admin/certificates');
+      }
+      if (rows[0].status !== 'pending') {
+        req.flash('error', 'Only pending certificates can be approved');
+        return res.redirect('/admin/certificates');
+      }
+      await pool.execute(
+        "UPDATE certificates SET status = 'approved', approved_by = ?, approved_at = NOW() WHERE id = ?",
+        [req.user.id, id]
+      );
+      await pool.execute(
+        'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+        [rows[0].student_id, 'Certificate approved',
+          `Your certificate for ${rows[0].course_title} has been approved. Download it from My Courses or My Certificates.`,
+          'success', rows[0].course_id, 'certificate']
+      ).catch(() => {});
+      req.flash('success', `Certificate approved for ${rows[0].student_name}`);
+    } catch (error) {
+      console.error('Approve certificate error:', error);
+      req.flash('error', 'Error approving certificate');
+    }
+    res.redirect('/admin/certificates');
+  },
+
+  async declineCertificate(req, res) {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const [rows] = await pool.execute(`
+        SELECT ct.id, ct.status, ct.course_id, ct.student_id, c.title as course_title, u.name as student_name
+        FROM certificates ct
+        JOIN courses c ON ct.course_id = c.id
+        JOIN users u ON ct.student_id = u.id
+        WHERE ct.id = ?
+      `, [id]);
+      if (!rows.length) {
+        req.flash('error', 'Certificate not found');
+        return res.redirect('/admin/certificates');
+      }
+      if (rows[0].status !== 'pending') {
+        req.flash('error', 'Only pending certificates can be declined');
+        return res.redirect('/admin/certificates');
+      }
+      await pool.execute(
+        "UPDATE certificates SET status = 'declined', approved_by = ?, approved_at = NOW() WHERE id = ?",
+        [req.user.id, id]
+      );
+      await pool.execute(
+        'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+        [rows[0].student_id, 'Certificate declined',
+          `The certificate request for ${rows[0].course_title} was declined. Your instructor can re-issue it.`,
+          'warning', rows[0].course_id, 'certificate']
+      ).catch(() => {});
+      req.flash('success', `Certificate declined for ${rows[0].student_name}`);
+    } catch (error) {
+      console.error('Decline certificate error:', error);
+      req.flash('error', 'Error declining certificate');
+    }
+    res.redirect('/admin/certificates');
   },
 
   // ==================== FINANCE MANAGEMENT METHODS ====================

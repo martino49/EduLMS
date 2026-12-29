@@ -22,9 +22,15 @@
                 <div class="card h-100 border-0 shadow-sm rounded-4 hover-lift transition-all">
                     <div class="card-body p-4">
                         <div class="d-flex justify-content-between align-items-start mb-3">
-                            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
-                                <%= course.course_code %>
-                            </span>
+                            <div class="d-flex align-items-center gap-1">
+                                <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
+                                    <%= course.course_code %>
+                                </span>
+                                <% if (course.certificate_status === 'approved') { %>
+                                <span class="badge bg-success-subtle text-success rounded-pill"
+                                    title="Certificate approved"><i class="fas fa-award me-1"></i>Certified</span>
+                                <% } %>
+                            </div>
                             <div class="dropdown">
                                 <button class="btn btn-link text-muted p-0" data-bs-toggle="dropdown">
                                     <i class="fas fa-ellipsis-v"></i>
@@ -32,7 +38,11 @@
                                 <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-3">
                                     <li><a class="dropdown-item" href="/student/courses/<%= course.id %>"><i
                                                 class="fas fa-eye me-2"></i>View Course</a></li>
-
+                                    <% if (course.certificate_status === 'approved') { %>
+                                    <li><a class="dropdown-item" href="#"
+                                            data-cert-modal="/student/courses/<%= course.id %>/certificate"><i
+                                                class="fas fa-award me-2"></i>View Certificate</a></li>
+                                    <% } %>
                                 </ul>
                             </div>
                         </div>
@@ -57,7 +67,7 @@
                                 <div class="small fw-bold">
                                     <%= course.teacher_name || 'Instructor' %>
                                 </div>
-                                <div class="small text-muted" style="font-size: 0.75rem;">Department</div>
+                                <div class="small text-muted" style="font-size: 0.75rem;"><%= course.department || 'Faculty' %></div>
                             </div>
                         </div>
 
@@ -107,3 +117,42 @@
                     </div>
                     <% } %>
 </div>
+
+<div class="modal fade" id="certModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title mb-0"><i class="fas fa-award me-2"></i>Course Certificate</h6>
+                <div class="d-flex align-items-center gap-2">
+                    <a id="certDownload" href="#" class="btn btn-sm btn-outline-success" download>
+                        <i class="fas fa-download me-1"></i>Download
+                    </a>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body p-0">
+                <iframe id="certFrame" src="about:blank" title="Certificate preview"
+                    style="width:100%;height:70vh;border:0;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-cert-modal]');
+        if (!btn) return;
+        e.preventDefault();
+        var url = btn.getAttribute('data-cert-modal');
+        document.getElementById('certFrame').src = url;
+        document.getElementById('certDownload').href = url;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('certModal')).show();
+    });
+    var modalEl = document.getElementById('certModal');
+    if (modalEl) {
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            document.getElementById('certFrame').src = 'about:blank';
+        });
+    }
+})();
+</script>

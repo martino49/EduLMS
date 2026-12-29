@@ -2,8 +2,10 @@ require('dotenv').config();
 const { pool } = require('../config/database');
 
 const tablesToDrop = [
+  'certificates',
   'timetable_entries',
   'cohorts',
+  'departments',
   'invoices',
   'system_settings',
   'attendance',
@@ -462,6 +464,35 @@ const tables = [
     FOREIGN KEY (cohort_id) REFERENCES cohorts(id),
     INDEX idx_timetable_course (course_id),
     INDEX idx_timetable_day (day_of_week)
+  )`,
+
+  // 24. Departments (course catalog departments; courses reference them by name)
+  `CREATE TABLE IF NOT EXISTS departments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT,
+    is_active TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  )`,
+
+  // 25. Certificates (instructor-issued, admin-approved course certificates)
+  `CREATE TABLE IF NOT EXISTS certificates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    course_id INT NOT NULL,
+    student_id INT NOT NULL,
+    issued_by INT NULL,
+    issued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status ENUM('pending','approved','declined') NOT NULL DEFAULT 'pending',
+    approved_by INT NULL,
+    approved_at DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_cert_student_course (student_id, course_id),
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
   )`
 
 ];

@@ -274,6 +274,29 @@ router.post('/cohorts/create', cohortController.createCohort);
 router.post('/cohorts/:id/edit', cohortController.updateCohort);
 router.post('/cohorts/:id/delete', cohortController.deleteCohort);
 
+// Departments (course catalogue departments — skills-school structure)
+const departmentController = require('../controllers/academic/departmentController');
+
+router.get('/departments', (req, res, next) => {
+    res.locals.pageTitle = 'Departments';
+    next();
+}, departmentController.adminDepartments);
+router.post('/departments/create', departmentController.createDepartment);
+router.post('/departments/:id/edit', departmentController.updateDepartment);
+router.post('/departments/:id/delete', departmentController.deleteDepartment);
+
+// Certificate approvals (instructor-issued, admin sign-off)
+router.get('/certificates', (req, res) => {
+    res.locals.pageTitle = 'Certificates';
+    safeHandler(adminController.listCertificates, 'listCertificates')(req, res);
+});
+router.post('/certificates/:id/approve', (req, res) => {
+    safeHandler(adminController.approveCertificate, 'approveCertificate')(req, res);
+});
+router.post('/certificates/:id/decline', (req, res) => {
+    safeHandler(adminController.declineCertificate, 'declineCertificate')(req, res);
+});
+
 // Revenue Reports
 router.get('/finance/revenue-reports', (req, res) => {
     res.locals.pageTitle = 'Revenue Reports';
