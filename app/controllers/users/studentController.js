@@ -732,13 +732,12 @@ exports.getPayments = async (req, res) => {
 
 exports.showMakePayment = async (req, res) => {
   try {
-    const [feeStructures] = await db.query(
-      'SELECT id, name, description, amount, fee_type, due_date FROM fee_structures WHERE is_active = 1 ORDER BY fee_type, name'
-    );
+    const { fees, summary } = await computeFeeBalance(req.user.id);
     res.render('student/payments/make-payment', {
       title: 'Make Payment',
       user: { ...req.user, initials: Helpers.generateInitials(req.user) },
-      feeStructures,
+      fees,
+      summary,
       currentPage: 'payments'
     });
   } catch (error) {
@@ -751,57 +750,86 @@ exports.showMakePayment = async (req, res) => {
 exports.handlePayment = async (req, res) => {
   try {
     const studentId = req.user.id;
-    const rawFeeId = req.body.fee_structure_id;
-    const fee_structure_id = Array.isArray(rawFeeId) ? rawFeeId[0] : rawFeeId;
     const rawPhone = req.body.phone_number;
     const phoneNumber = String((Array.isArray(rawPhone) ? rawPhone[0] : rawPhone) || req.user.phone || '').trim();
+    const rawAmount = String(Array.isArray(req.body.amount) ? req.body.amount[0] : (req.body.amount || '')).trim();
+    const amountValid = /^\d+(\.\d{1,2})?$/.test(rawAmount);
+    const amount = amountValid ? Math.round(Number(rawAmount) * 100) / 100 : 0;
 
-    if (!fee_structure_id || !phoneNumber) {
-      req.flash('error_msg', 'Please choose a fee and provide your M-Pesa phone number');
+    if (!phoneNumber) {
+      req.flash('error_msg', 'Please provide your M-Pesa phone number');
+      return res.redirect('/student/payments/make');
+    }
+    if (!amountValid || amount <= 0) {
+      req.flash('error_msg', 'Enter a valid amount to pay');
       return res.redirect('/student/payments/make');
     }
 
-    const [feeRows] = await db.query(
-      'SELECT * FROM fee_structures WHERE id = ? AND is_active = 1',
-      [fee_structure_id]
-    );
-    if (!feeRows.length) {
-      req.flash('error_msg', 'That fee is no longer available');
+    const { summary } = await computeFeeBalance(studentId);
+    if (summary.outstanding <= 0) {
+      req.flash('error_msg', 'You have no outstanding balance to pay');
       return res.redirect('/student/payments/make');
     }
-    const fee = feeRows[0];
 
-    const mpesaService = require('../../services/mpesaService');
-    const mpesaResponse = await mpesaService.initiateSTKPush(
-      phoneNumber,
-      fee.amount,
-      req.user.student_id || String(studentId),
-      fee.name
-    );
-
-    if (!mpesaResponse || !mpesaResponse.success) {
-      const reason = (mpesaResponse && mpesaResponse.error) || 'the payment service is unavailable right now';
-      req.flash('error_msg', `Could not start the M-Pesa payment: ${reason}. Please try again later.`);
+    const [pendRows] = await db.query(`
+      SELECT COALESCE(SUM(amount), 0) as pending_total
+      FROM payments
+      WHERE student_id = ? AND status = 'pending' AND fee_structure_id IS NULL
+    `, [studentId]);
+    const pendingTotal = Number(pendRows[0].pending_total || 0);
+    const payable = Math.max(0, summary.outstanding - pendingTotal);
+    if (payable <= 0) {
+      req.flash('error_msg', 'You already have a payment request awaiting confirmation by the finance office');
       return res.redirect('/student/payments/make');
+    }
+    if (amount > payable + 0.005) {
+      req.flash('error_msg', `The amount cannot exceed the payable balance of KES ${payable.toFixed(2)}`);
+      return res.redirect('/student/payments/make');
+    }
+
+    const mpesaConfigured = !!(process.env.MPESA_CONSUMER_KEY && process.env.MPESA_CONSUMER_SECRET &&
+      process.env.MPESA_BUSINESS_SHORTCODE && process.env.MPESA_PASSKEY);
+
+    let checkoutRequestId = null;
+    let merchantRequestId = null;
+
+    if (mpesaConfigured) {
+      const mpesaService = require('../../services/mpesaService');
+      const mpesaResponse = await mpesaService.initiateSTKPush(
+        phoneNumber,
+        amount,
+        req.user.student_id || String(studentId),
+        'EduLMS Fees'
+      );
+      if (!mpesaResponse || !mpesaResponse.success) {
+        const reason = (mpesaResponse && mpesaResponse.error) || 'the payment service is unavailable right now';
+        req.flash('error_msg', `Could not start the M-Pesa payment: ${reason}. Please try again later.`);
+        return res.redirect('/student/payments/make');
+      }
+      checkoutRequestId = mpesaResponse.checkoutRequestID || null;
+      merchantRequestId = mpesaResponse.merchantRequestID || null;
     }
 
     await db.query(`
       INSERT INTO payments
         (student_id, fee_structure_id, amount, payment_method, payer_phone,
          checkout_request_id, merchant_request_id, transaction_reference, description, status)
-      VALUES (?, ?, ?, 'mpesa', ?, ?, ?, ?, ?, 'pending')
+      VALUES (?, NULL, ?, 'mpesa', ?, ?, ?, ?, ?, 'pending')
     `, [
       studentId,
-      fee.id,
-      fee.amount,
+      amount,
       phoneNumber,
-      mpesaResponse.checkoutRequestID || null,
-      mpesaResponse.merchantRequestID || null,
-      mpesaResponse.checkoutRequestID || null,
-      fee.name
+      checkoutRequestId,
+      merchantRequestId,
+      checkoutRequestId,
+      `Fee payment of KES ${amount.toFixed(2)}`
     ]);
 
-    req.flash('success_msg', 'STK push sent — check your phone and enter your M-Pesa PIN to complete the payment');
+    if (mpesaConfigured) {
+      req.flash('success_msg', 'STK push sent — check your phone and enter your M-Pesa PIN to complete the payment');
+    } else {
+      req.flash('success_msg', 'Payment request recorded — the finance office will confirm it and your balance will update');
+    }
     res.redirect('/student/payments');
   } catch (error) {
     console.error('Handle payment error:', error);
@@ -1030,24 +1058,45 @@ exports.getCourseGrades = async (req, res) => {
   }
 };
 
+async function computeFeeBalance(studentId) {
+  const [fees] = await db.query(`
+    SELECT fs.id, fs.name, fs.fee_type, fs.amount, fs.due_date, fs.academic_year, fs.semester,
+           COALESCE(paid.paid_total, 0) as paid_total,
+           (fs.amount - COALESCE(paid.paid_total, 0)) as balance
+    FROM fee_structures fs
+    LEFT JOIN (
+      SELECT fee_structure_id, SUM(amount) as paid_total
+      FROM payments
+      WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NOT NULL
+      GROUP BY fee_structure_id
+    ) paid ON paid.fee_structure_id = fs.id
+    WHERE fs.is_active = 1
+    ORDER BY balance DESC, fs.fee_type, fs.name
+  `, [studentId]);
+
+  const [unallocRows] = await db.query(`
+    SELECT COALESCE(SUM(amount), 0) as unallocated
+    FROM payments
+    WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NULL
+  `, [studentId]);
+  const unallocated = Number(unallocRows[0].unallocated || 0);
+
+  const summary = fees.reduce((acc, f) => {
+    acc.totalDue += Number(f.amount || 0);
+    acc.totalPaid += Number(f.paid_total || 0);
+    return acc;
+  }, { totalDue: 0, totalPaid: 0 });
+  summary.totalPaid += unallocated;
+  summary.unallocated = unallocated;
+  summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid);
+
+  return { fees, summary };
+}
+
 exports.getFeeStatement = async (req, res) => {
   try {
     const studentId = req.user.id;
-
-    const [fees] = await db.query(`
-      SELECT fs.id, fs.name, fs.fee_type, fs.amount, fs.due_date, fs.academic_year, fs.semester,
-             COALESCE(paid.paid_total, 0) as paid_total,
-             (fs.amount - COALESCE(paid.paid_total, 0)) as balance
-      FROM fee_structures fs
-      LEFT JOIN (
-        SELECT fee_structure_id, SUM(amount) as paid_total
-        FROM payments
-        WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NOT NULL
-        GROUP BY fee_structure_id
-      ) paid ON paid.fee_structure_id = fs.id
-      WHERE fs.is_active = 1
-      ORDER BY fs.fee_type, fs.name
-    `, [studentId]);
+    const { fees, summary } = await computeFeeBalance(studentId);
 
     const [payments] = await db.query(`
       SELECT id, amount, status, payment_method, payment_date, created_at,
@@ -1057,13 +1106,6 @@ exports.getFeeStatement = async (req, res) => {
       ORDER BY created_at DESC
       LIMIT 50
     `, [studentId]);
-
-    const summary = fees.reduce((acc, f) => {
-      acc.totalDue += Number(f.amount || 0);
-      acc.totalPaid += Number(f.paid_total || 0);
-      return acc;
-    }, { totalDue: 0, totalPaid: 0 });
-    summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid);
 
     res.render('student/payments/fee-statement', {
       title: 'Fee Statement',
@@ -1082,29 +1124,7 @@ exports.getFeeStatement = async (req, res) => {
 
 exports.getOutstanding = async (req, res) => {
   try {
-    const studentId = req.user.id;
-
-    const [fees] = await db.query(`
-      SELECT fs.id, fs.name, fs.fee_type, fs.amount, fs.due_date, fs.academic_year, fs.semester,
-             COALESCE(paid.paid_total, 0) as paid_total,
-             (fs.amount - COALESCE(paid.paid_total, 0)) as balance
-      FROM fee_structures fs
-      LEFT JOIN (
-        SELECT fee_structure_id, SUM(amount) as paid_total
-        FROM payments
-        WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NOT NULL
-        GROUP BY fee_structure_id
-      ) paid ON paid.fee_structure_id = fs.id
-      WHERE fs.is_active = 1
-      ORDER BY balance DESC, fs.fee_type, fs.name
-    `, [studentId]);
-
-    const summary = fees.reduce((acc, f) => {
-      acc.totalDue += Number(f.amount || 0);
-      acc.totalPaid += Number(f.paid_total || 0);
-      return acc;
-    }, { totalDue: 0, totalPaid: 0 });
-    summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid);
+    const { fees, summary } = await computeFeeBalance(req.user.id);
 
     res.render('student/payments/outstanding', {
       title: 'Outstanding Balance',

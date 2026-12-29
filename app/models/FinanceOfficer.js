@@ -243,9 +243,11 @@ class FinanceOfficer {
     // Update payment status
     const result = await db.query(`
       UPDATE payments 
-      SET status = ?, verified_by = ?, verified_at = NOW(), description = CONCAT(COALESCE(description, ''), ?)
+      SET status = ?, verified_by = ?, verified_at = NOW(),
+          payment_date = IF(? = 'completed', COALESCE(payment_date, NOW()), payment_date),
+          description = CONCAT(COALESCE(description, ''), ?)
       WHERE id = ?
-    `, [status, financeOfficerId, notes ? ` | Verified: ${notes}` : '', paymentId]);
+    `, [status, financeOfficerId, status, notes ? ` | Verified: ${notes}` : '', paymentId]);
 
     if (result.affectedRows === 0) {
       throw new Error('Failed to update payment');

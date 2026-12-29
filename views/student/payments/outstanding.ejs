@@ -16,7 +16,7 @@
             <div class="h2 fw-bold mb-0" style="color:#b45309;"><%= kes(summary.outstanding) %></div>
         </div>
         <a href="/student/payments/make" class="btn btn-primary px-4" data-form-modal="/student/payments/make"
-            data-form-title="Make a Payment">
+            data-form-select="#paymentWindow" data-form-title="Make a Payment">
             <i class="fas fa-paper-plane me-2"></i>Make a Payment
         </a>
     </div>
@@ -104,4 +104,11 @@
         </div>
         <% } %>
     </div>
+    <% if (Number(summary.unallocated || 0) > 0) { %>
+    <div class="card-footer bg-white py-3">
+        <div class="small text-muted">
+            <i class="fas fa-info-circle me-1"></i>Includes <%= kes(summary.unallocated) %> in payments confirmed by the finance office that are not yet allocated to a specific fee.
+        </div>
+    </div>
+    <% } %>
 </div>
