@@ -83,12 +83,12 @@
                                                     <div class="col-md-2">
                                                         <label class="form-label small" for="co_start_<%= co.id %>">Start</label>
                                                         <input type="date" class="form-control form-control-sm" id="co_start_<%= co.id %>"
-                                                            name="start_date" value="<%= co.start_date ? String(co.start_date).slice(0, 10) : '' %>">
+                                                            name="start_date" value="<%= co.start_date ? new Date(co.start_date).toISOString().slice(0, 10) : '' %>">
                                                     </div>
                                                     <div class="col-md-2">
                                                         <label class="form-label small" for="co_end_<%= co.id %>">End</label>
                                                         <input type="date" class="form-control form-control-sm" id="co_end_<%= co.id %>"
-                                                            name="end_date" value="<%= co.end_date ? String(co.end_date).slice(0, 10) : '' %>">
+                                                            name="end_date" value="<%= co.end_date ? new Date(co.end_date).toISOString().slice(0, 10) : '' %>">
                                                     </div>
                                                     <div class="col-md-2">
                                                         <label class="form-label small" for="co_status_<%= co.id %>">Status</label>

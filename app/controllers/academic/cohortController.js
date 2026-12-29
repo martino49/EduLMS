@@ -6,6 +6,11 @@ const { pool: db } = require('../../../config/database');
 
 const COHORT_STATUSES = ['open', 'active', 'completed', 'archived'];
 
+const cleanDate = (v) => {
+  const s = String(v || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+};
+
 const cohortController = {
   // GET /admin/cohorts
   adminCohorts: async (req, res) => {
@@ -44,8 +49,8 @@ const cohortController = {
       const courseId = parseInt(b.course_id, 10);
       const name = String(b.name || '').trim().slice(0, 100);
       const intakePeriod = String(b.intake_period || '').trim().slice(0, 50) || null;
-      const startDate = b.start_date || null;
-      const endDate = b.end_date || null;
+      const startDate = cleanDate(b.start_date);
+      const endDate = cleanDate(b.end_date);
       const status = COHORT_STATUSES.includes(b.status) ? b.status : 'active';
 
       if (!courseId) {
@@ -86,8 +91,8 @@ const cohortController = {
       const id = parseInt(req.params.id, 10);
       const name = String(b.name || '').trim().slice(0, 100);
       const intakePeriod = String(b.intake_period || '').trim().slice(0, 50) || null;
-      const startDate = b.start_date || null;
-      const endDate = b.end_date || null;
+      const startDate = cleanDate(b.start_date);
+      const endDate = cleanDate(b.end_date);
       const status = COHORT_STATUSES.includes(b.status) ? b.status : 'active';
 
       if (!name) {

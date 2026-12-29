@@ -453,12 +453,30 @@ const AdminController = {
     try {
       const userId = req.params.id;
 
+      if (Number(userId) === Number(req.user.id)) {
+        req.flash('error', 'You cannot delete your own account');
+        return res.redirect('/admin/users');
+      }
+
       // Check if user exists first
-      const [users] = await pool.execute('SELECT * FROM users WHERE id = ?', [userId]);
+      const [users] = await pool.execute(
+        'SELECT u.id, r.name as role_name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ?',
+        [userId]
+      );
 
       if (users.length === 0) {
         req.flash('error', 'User not found');
         return res.redirect('/admin/users');
+      }
+
+      if (users[0].role_name === 'admin') {
+        const [adminCount] = await pool.execute(
+          "SELECT COUNT(*) as n FROM users u JOIN roles r ON u.role_id = r.id WHERE r.name = 'admin' AND u.is_active = 1"
+        );
+        if (Number(adminCount[0].n) <= 1) {
+          req.flash('error', 'Cannot delete the last active admin account');
+          return res.redirect('/admin/users');
+        }
       }
 
       await pool.execute('DELETE FROM users WHERE id = ?', [userId]);
@@ -1525,6 +1543,10 @@ const AdminController = {
 
       if (!['active', 'inactive'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Invalid status' });
+      }
+
+      if (Number(id) === Number(req.user.id)) {
+        return res.status(400).json({ success: false, message: 'You cannot change your own account status' });
       }
 
       const [rows] = await pool.query('SELECT id FROM users WHERE id = ?', [id]);
