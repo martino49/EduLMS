@@ -21,6 +21,8 @@ router.get('/courses', studentController.getCourses);
 router.get('/courses/enroll', studentController.showAvailableCourses);
 router.get('/courses/:courseId', studentController.viewCourse);
 router.post('/courses/:courseId/enroll', studentController.enrollInCourse);
+router.get('/courses/:courseId/certificate', studentController.getCertificate);
+router.post('/courses/:courseId/evaluate', studentController.evaluateCourse);
 
 // Assignment routes  
 router.get('/assignments', studentController.getAssignments);
@@ -64,6 +66,7 @@ router.get('/payments/fee-statement', studentController.getFeeStatement);
 router.get('/payments/invoice/:paymentId', studentController.getInvoice);
 router.get('/payments/success', studentController.getPaymentSuccess);
 router.get('/profile/academic-record', studentController.getAcademicRecord);
+router.get('/id-card', studentController.getIdCard);
 
 // Timetable & Calendar
 router.get('/timetable', timetableController.studentTimetable);

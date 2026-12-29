@@ -70,13 +70,16 @@
                                         </div>
                                 </td>
                                 <td>
-                                    <% if (assignment.submission_status==='graded' ) { %>
+                                    <% if (assignment.submission_status==='draft' ) { %>
                                         <span
-                                            class="badge bg-success-subtle text-success rounded-pill px-3">Graded</span>
-                                        <% } else if (assignment.submission_status==='submitted' ) { %>
+                                            class="badge bg-warning-subtle text-warning rounded-pill px-3">Draft</span>
+                                        <% } else if (assignment.submission_status==='graded' ) { %>
                                             <span
-                                                class="badge bg-info-subtle text-info rounded-pill px-3">Submitted</span>
-                                            <% } else if (isOverdue) { %>
+                                                class="badge bg-success-subtle text-success rounded-pill px-3">Graded</span>
+                                            <% } else if (assignment.submission_status==='submitted' ) { %>
+                                                <span
+                                                    class="badge bg-info-subtle text-info rounded-pill px-3">Submitted</span>
+                                                <% } else if (isOverdue) { %>
                                                 <span
                                                     class="badge bg-danger-subtle text-danger rounded-pill px-3">Missing</span>
                                                 <% } else { %>
@@ -94,10 +97,13 @@
                                             <% } %>
                                 </td>
                                 <td class="text-end pe-4">
-                                    <% if (!assignment.submission_status && !isOverdue) { %>
+                                    <% if (assignment.submission_status === 'draft') { %>
                                         <a href="/student/assignments/<%= assignment.id %>"
-                                            class="btn btn-sm btn-primary px-3 rounded-pill">Submit</a>
-                                        <% } else { %>
+                                            class="btn btn-sm btn-outline-primary px-3 rounded-pill">Continue</a>
+                                        <% } else if (!assignment.submission_status && !isOverdue) { %>
+                                            <a href="/student/assignments/<%= assignment.id %>"
+                                                class="btn btn-sm btn-primary px-3 rounded-pill">Submit</a>
+                                            <% } else { %>
                                             <a href="/student/assignments/<%= assignment.id %>"
                                                 class="btn btn-sm btn-outline-secondary px-3 rounded-pill">View</a>
                                             <% } %>

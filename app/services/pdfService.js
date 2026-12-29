@@ -508,7 +508,7 @@ class PDFService {
        .text('This certifies that', centerX, 160, { align: 'center' });
     
     // Student name
-    doc.font(this.fonts.bold).fontSize(24).fillColor('#e74c3c')
+    doc.font(this.fonts.bold).fontSize(24).fillColor('#004289')
        .text(Formatters.formatName(student.first_name, student.last_name), centerX, 200, { align: 'center' });
     
     // Course completion text
@@ -521,7 +521,7 @@ class PDFService {
     
     // Course details
     doc.font(this.fonts.normal).fontSize(12).fillColor('#7f8c8d')
-       .text(`Course Code: ${course.code} | Credits: ${course.credits} | Duration: ${course.duration} weeks`, centerX, 330, { align: 'center' });
+       .text(`Course Code: ${course.code || course.course_code} | Credits: ${course.credits} | Duration: ${course.duration} weeks`, centerX, 330, { align: 'center' });
     
     // Completion date
     doc.font(this.fonts.normal).fontSize(12).fillColor('#34495e')

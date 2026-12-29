@@ -203,13 +203,27 @@ const tables = [
     file_name VARCHAR(255),
     file_size INT,
     submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    status ENUM('submitted', 'graded', 'late') DEFAULT 'submitted',
+    status ENUM('draft', 'submitted', 'graded', 'late') DEFAULT 'submitted',
     is_late TINYINT(1) DEFAULT 0,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (assignment_id) REFERENCES assignments(id),
     FOREIGN KEY (student_id) REFERENCES users(id),
     INDEX idx_submissions_status (status),
     INDEX idx_submissions_student_assign (student_id, assignment_id)
+  )`,
+
+  // 8b. Course evaluations (student ratings per course)
+  `CREATE TABLE IF NOT EXISTS course_evaluations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    course_id INT NOT NULL,
+    student_id INT NOT NULL,
+    rating TINYINT NOT NULL,
+    comment TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_eval_student_course (student_id, course_id),
+    FOREIGN KEY (course_id) REFERENCES courses(id),
+    FOREIGN KEY (student_id) REFERENCES users(id)
   )`,
 
   // 9. Grades

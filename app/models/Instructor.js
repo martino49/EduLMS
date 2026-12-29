@@ -204,6 +204,7 @@ class Instructor {
         g.id as grade_id,
         CASE 
           WHEN g.id IS NOT NULL THEN 'graded'
+          WHEN s.status = 'draft' THEN 'draft'
           WHEN s.id IS NOT NULL THEN 'submitted'
           ELSE 'missing'
         END as submission_status,
@@ -224,7 +225,7 @@ class Instructor {
     if (filters.status === 'graded') {
       query += ` AND g.id IS NOT NULL`;
     } else if (filters.status === 'submitted') {
-      query += ` AND s.id IS NOT NULL AND g.id IS NULL`;
+      query += ` AND s.id IS NOT NULL AND g.id IS NULL AND s.status != 'draft'`;
     } else if (filters.status === 'missing') {
       query += ` AND s.id IS NULL`;
     }
@@ -243,7 +244,7 @@ class Instructor {
     const stats = await db.query(`
       SELECT 
         COUNT(*) as total_students,
-        COUNT(DISTINCT s.id) as submitted_count,
+        COUNT(DISTINCT CASE WHEN s.status IS NOT NULL AND s.status != 'draft' THEN s.id END) as submitted_count,
         COUNT(DISTINCT g.id) as graded_count,
         COUNT(DISTINCT CASE WHEN s.is_late = 1 THEN s.id END) as late_count,
         AVG(g.points_earned) as average_score

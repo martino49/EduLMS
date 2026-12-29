@@ -61,6 +61,15 @@
                             </div>
                         </div>
 
+                        <% if (course.avg_rating) { %>
+                        <div class="small mb-3">
+                            <% for (let s = 1; s <= 5; s++) { %>
+                            <i class="fas fa-star" style="color: <%= s <= Math.round(course.avg_rating) ? '#f59e0b' : '#e2e8f0' %>"></i>
+                            <% } %>
+                            <span class="text-muted ms-1"><%= course.avg_rating %> (<%= course.rating_count %>)</span>
+                        </div>
+                        <% } %>
+
                         <div class="border-top pt-3 mt-auto">
                             <div class="row g-2 text-center">
                                 <div class="col-6 border-end">

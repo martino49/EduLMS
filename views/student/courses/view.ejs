@@ -25,9 +25,16 @@
                     <% if (course.department) { %><span class="ms-3"><i class="fas fa-building me-1"></i><%= course.department %></span><% } %>
                 </div>
             </div>
-            <a href="/student/courses" class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-arrow-left me-1"></i>My Courses
-            </a>
+            <div class="d-flex gap-2">
+                <% if (certificateEligible) { %>
+                <a href="/student/courses/<%= course.id %>/certificate" class="btn btn-sm btn-success" target="_blank" rel="noopener">
+                    <i class="fas fa-award me-1"></i>Certificate
+                </a>
+                <% } %>
+                <a href="/student/courses" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>My Courses
+                </a>
+            </div>
         </div>
         <% if (course.description) { %>
             <p class="text-muted mb-3"><%= course.description %></p>
@@ -91,7 +98,35 @@
     </div>
 
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
+        <div class="card shadow-sm border-0 rounded-3 mb-4">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-star me-2"></i>Rate this course</h6>
+            </div>
+            <div class="card-body">
+                <% if (avgRating) { %>
+                <div class="mb-3">
+                    <span class="h5 mb-0 fw-bold"><%= avgRating %></span>
+                    <span class="text-muted small">/ 5 average · <%= ratingCount %> rating<%= ratingCount === 1 ? '' : 's' %></span>
+                </div>
+                <% } %>
+                <form action="/student/courses/<%= course.id %>/evaluate" method="POST">
+                    <div class="mb-3">
+                        <select name="rating" class="form-select" required>
+                            <option value="">Select a rating...</option>
+                            <% [5, 4, 3, 2, 1].forEach(r => { %>
+                            <option value="<%= r %>" <%= myEvaluation && myEvaluation.rating === r ? 'selected' : '' %>><%= r %> — <%= ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'][r] %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <textarea name="comment" class="form-control" rows="3" maxlength="1000"
+                            placeholder="Optional comment..."><%= myEvaluation ? (myEvaluation.comment || '') : '' %></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100"><%= myEvaluation ? 'Update evaluation' : 'Submit evaluation' %></button>
+                </form>
+            </div>
+        </div>
+        <div class="card shadow-sm border-0 rounded-3">
             <div class="card-header bg-white">
                 <h6 class="mb-0"><i class="fas fa-tasks me-2"></i>Assignments
                     <span class="badge bg-secondary ms-1"><%= asgs.length %></span></h6>

@@ -107,7 +107,7 @@ exports.dashboard = async (req, res) => {
         FROM submissions s
         JOIN assignments a ON s.assignment_id = a.id
         JOIN courses c ON a.course_id = c.id
-        WHERE s.student_id = ?
+        WHERE s.student_id = ? AND s.status != 'draft'
         ORDER BY s.submitted_at DESC
         LIMIT 3)
         
@@ -157,7 +157,7 @@ exports.dashboard = async (req, res) => {
         AND (a.cohort_id IS NULL OR e.cohort_id IS NULL OR e.cohort_id = a.cohort_id)
         AND NOT EXISTS (
           SELECT 1 FROM submissions s 
-          WHERE s.assignment_id = a.id AND s.student_id = ?
+          WHERE s.assignment_id = a.id AND s.student_id = ? AND s.status != 'draft'
         )
         ORDER BY a.due_date ASC
         LIMIT 5
@@ -284,7 +284,9 @@ exports.getCourses = async (req, res) => {
              (SELECT e.status FROM enrollments e
                WHERE e.course_id = c.id AND e.student_id = ?
                ORDER BY (e.status = 'active') DESC, e.enrolled_at DESC LIMIT 1) as enrollment_status,
-             COUNT(a.id) as assignment_count
+             COUNT(a.id) as assignment_count,
+             (SELECT ROUND(AVG(ce.rating), 1) FROM course_evaluations ce WHERE ce.course_id = c.id) as avg_rating,
+             (SELECT COUNT(*) FROM course_evaluations ce WHERE ce.course_id = c.id) as rating_count
       FROM courses c
       JOIN users u ON c.teacher_id = u.id
       LEFT JOIN assignments a ON a.course_id = c.id AND a.status = 'published'
@@ -398,12 +400,14 @@ exports.submitAssignment = async (req, res) => {
     }
 
     const isLate = assignment.due_date && new Date(assignment.due_date) < new Date();
+    const isDraftSave = req.body.save_draft === '1';
 
     const [existing] = await db.query(
-      'SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?',
+      'SELECT id, status, file_path, submission_text FROM submissions WHERE assignment_id = ? AND student_id = ?',
       [assignmentId, studentId]
     );
-    if (existing.length > 0) {
+    const existingRow = existing[0] || null;
+    if (existingRow && existingRow.status !== 'draft') {
       req.flash('error_msg', 'You have already submitted this assignment');
       return res.redirect(`/student/assignments/${assignmentId}`);
     }
@@ -411,38 +415,68 @@ exports.submitAssignment = async (req, res) => {
     const submissionText = (req.body.submission_text || '').trim();
     const needsFile = assignment.submission_type === 'file' || assignment.submission_type === 'both';
     const file = req.file;
+    const relPath = file ? path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/') : null;
 
-    if (assignment.submission_type === 'text' && !submissionText) {
-      req.flash('error_msg', 'This assignment requires a written answer');
-      return res.redirect(`/student/assignments/${assignmentId}`);
-    }
-    if (needsFile && !file) {
-      req.flash('error_msg', 'This assignment requires a file upload');
-      return res.redirect(`/student/assignments/${assignmentId}`);
-    }
     if (file && Number(file.size) > Number(assignment.max_file_size || 10 * 1024 * 1024)) {
       await fs.promises.unlink(file.path).catch(() => {});
       req.flash('error_msg', `File is larger than the ${Math.round((assignment.max_file_size || 10485760) / 1048576)}MB limit`);
       return res.redirect(`/student/assignments/${assignmentId}`);
     }
 
-    await db.query(`
-      INSERT INTO submissions (assignment_id, student_id, submission_text, file_path, file_name, file_size, status, is_late)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      assignmentId,
-      studentId,
-      submissionText || null,
-      file ? path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/') : null,
-      file ? file.originalname : null,
-      file ? file.size : null,
-      isLate ? 'late' : 'submitted',
-      isLate ? 1 : 0
-    ]);
+    if (isDraftSave) {
+      if (existingRow) {
+        await db.query(
+          `UPDATE submissions SET submission_text = ?, file_path = COALESCE(?, file_path), file_name = COALESCE(?, file_name),
+           file_size = COALESCE(?, file_size), status = 'draft' WHERE id = ?`,
+          [submissionText || null, relPath, file ? file.originalname : null, file ? file.size : null, existingRow.id]
+        );
+      } else {
+        await db.query(
+          `INSERT INTO submissions (assignment_id, student_id, submission_text, file_path, file_name, file_size, status, is_late, submitted_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'draft', 0, NULL)`,
+          [assignmentId, studentId, submissionText || null, relPath, file ? file.originalname : null, file ? file.size : null]
+        );
+      }
+      req.flash('success_msg', 'Draft saved — submit before the deadline to send it to your instructor');
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+
+    if (assignment.submission_type === 'text' && !submissionText) {
+      req.flash('error_msg', 'This assignment requires a written answer');
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+    if (needsFile && !file && !(existingRow && existingRow.file_path)) {
+      req.flash('error_msg', 'This assignment requires a file upload');
+      return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+
+    if (existingRow) {
+      await db.query(
+        `UPDATE submissions SET submission_text = COALESCE(?, submission_text), file_path = COALESCE(?, file_path),
+         file_name = COALESCE(?, file_name), file_size = COALESCE(?, file_size), status = ?, is_late = ?, submitted_at = NOW()
+         WHERE id = ?`,
+        [submissionText || null, relPath, file ? file.originalname : null, file ? file.size : null,
+         isLate ? 'late' : 'submitted', isLate ? 1 : 0, existingRow.id]
+      );
+    } else {
+      await db.query(`
+        INSERT INTO submissions (assignment_id, student_id, submission_text, file_path, file_name, file_size, status, is_late)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        assignmentId,
+        studentId,
+        submissionText || null,
+        relPath,
+        file ? file.originalname : null,
+        file ? file.size : null,
+        isLate ? 'late' : 'submitted',
+        isLate ? 1 : 0
+      ]);
+    }
 
     // notify the course instructor
     await db.query(
-      'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
       [assignment.teacher_id, 'New submission', `${req.user.name} submitted ${assignment.title}`, 'info', assignmentId, 'assignment']
     ).catch(() => {});
 
@@ -530,12 +564,40 @@ exports.viewCourse = async (req, res) => {
       ))
     `, [courseId, req.user.id]);
 
+    const [enrollRows] = await db.query(
+      "SELECT status FROM enrollments WHERE course_id = ? AND student_id = ? ORDER BY (status = 'completed') DESC, enrolled_at DESC LIMIT 1",
+      [courseId, req.user.id]
+    );
+    const [countRows] = await db.query(`
+      SELECT (SELECT COUNT(*) FROM assignments a WHERE a.course_id = ? AND a.status = 'published') as published,
+             (SELECT COUNT(*) FROM submissions s JOIN assignments a2 ON s.assignment_id = a2.id
+               WHERE a2.course_id = ? AND s.student_id = ? AND s.status IN ('submitted','graded','late')) as submitted
+    `, [courseId, courseId, req.user.id]);
+    const cnt = countRows[0] || {};
+    const enrollmentStatus = enrollRows.length ? enrollRows[0].status : null;
+    const certificateEligible = !!enrollmentStatus &&
+      (enrollmentStatus === 'completed' || (Number(cnt.published) > 0 && Number(cnt.submitted) >= Number(cnt.published)));
+
+    const [myEvalRows] = await db.query(
+      'SELECT rating, comment FROM course_evaluations WHERE course_id = ? AND student_id = ?',
+      [courseId, req.user.id]
+    );
+    const [avgEvalRows] = await db.query(
+      'SELECT ROUND(AVG(rating), 1) as avg_rating, COUNT(*) as rating_count FROM course_evaluations WHERE course_id = ?',
+      [courseId]
+    );
+
     res.render('student/courses/view', {
       title: course[0].title,
       user: { ...req.user, initials: Helpers.generateInitials(req.user) },
       course: course[0],
       materials,
       assignments,
+      enrollmentStatus,
+      certificateEligible,
+      myEvaluation: myEvalRows[0] || null,
+      avgRating: avgEvalRows[0] ? avgEvalRows[0].avg_rating : null,
+      ratingCount: avgEvalRows[0] ? Number(avgEvalRows[0].rating_count) : 0,
       currentPage: 'courses'
     });
   } catch (error) {
@@ -627,11 +689,19 @@ exports.viewAssignment = async (req, res) => {
 
     const [submission] = await db.query('SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?', [assignmentId, studentId]);
 
+    const [gradeRows] = await db.query(`
+      SELECT g.points_earned, g.grade, g.feedback, g.graded_at, g.grade_points
+      FROM grades g
+      JOIN submissions s ON g.submission_id = s.id
+      WHERE s.assignment_id = ? AND s.student_id = ?
+    `, [assignmentId, studentId]);
+
     res.render('student/assignments/view', {
       title: assignment[0].title,
       user: { ...req.user, initials: Helpers.generateInitials(req.user) },
       assignment: assignment[0],
       submission: submission[0] || null,
+      grade: gradeRows[0] || null,
       currentPage: 'assignments'
     });
   } catch (error) {
@@ -880,8 +950,8 @@ exports.getProgress = async (req, res) => {
              (SELECT COUNT(*) FROM assignments a
               WHERE a.course_id = c.id AND a.status = 'published') as published_assignments,
              (SELECT COUNT(*) FROM submissions s
-              JOIN assignments a ON s.assignment_id = a.id
-              WHERE a.course_id = c.id AND s.student_id = ?) as submitted,
+               JOIN assignments a ON s.assignment_id = a.id
+               WHERE a.course_id = c.id AND s.student_id = ? AND s.status != 'draft') as submitted,
              (SELECT AVG(g.points_earned / a.max_points * 100)
               FROM grades g
               JOIN submissions s ON g.submission_id = s.id
@@ -1047,6 +1117,112 @@ exports.getOutstanding = async (req, res) => {
     console.error('Get outstanding balance error:', error);
     req.flash('error_msg', 'Error loading outstanding balance');
     res.redirect('/student/payments');
+  }
+};
+
+exports.getCertificate = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    const { courseId } = req.params;
+
+    const [courseRows] = await db.query(
+      'SELECT id, title, course_code, credits, duration FROM courses WHERE id = ?',
+      [courseId]
+    );
+    if (!courseRows.length) {
+      req.flash('error_msg', 'Course not found');
+      return res.redirect('/student/courses');
+    }
+
+    const [enrollRows] = await db.query(
+      "SELECT status FROM enrollments WHERE course_id = ? AND student_id = ? ORDER BY (status = 'completed') DESC, enrolled_at DESC",
+      [courseId, studentId]
+    );
+    if (!enrollRows.length) {
+      req.flash('error_msg', 'You are not enrolled in this course');
+      return res.redirect('/student/courses');
+    }
+
+    const [countRows] = await db.query(`
+      SELECT (SELECT COUNT(*) FROM assignments a WHERE a.course_id = ? AND a.status = 'published') as published,
+             (SELECT COUNT(*) FROM submissions s JOIN assignments a2 ON s.assignment_id = a2.id
+               WHERE a2.course_id = ? AND s.student_id = ? AND s.status IN ('submitted','graded','late')) as submitted
+    `, [courseId, courseId, studentId]);
+    const cnt = countRows[0] || {};
+    const eligible = enrollRows[0].status === 'completed' ||
+      (Number(cnt.published) > 0 && Number(cnt.submitted) >= Number(cnt.published));
+    if (!eligible) {
+      req.flash('error_msg', 'Complete every published assignment in this course to unlock the certificate');
+      return res.redirect(`/student/courses/${courseId}`);
+    }
+
+    const pdfService = require('../../services/pdfService');
+    const buffer = await pdfService.generateCertificate(
+      { first_name: req.user.name, last_name: '', student_id: req.user.student_id },
+      courseRows[0]
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="certificate-${courseRows[0].course_code}.pdf"`);
+    res.send(Buffer.from(buffer));
+  } catch (error) {
+    console.error('Get certificate error:', error);
+    req.flash('error_msg', 'Error generating certificate');
+    res.redirect(`/student/courses/${req.params.courseId}`);
+  }
+};
+
+exports.evaluateCourse = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    const { courseId } = req.params;
+    const rating = parseInt(req.body.rating, 10);
+    const comment = String(req.body.comment || '').trim().slice(0, 1000);
+
+    if (!(rating >= 1 && rating <= 5)) {
+      req.flash('error_msg', 'Please choose a rating from 1 to 5');
+      return res.redirect(`/student/courses/${courseId}`);
+    }
+
+    const [enrollRows] = await db.query(
+      "SELECT id FROM enrollments WHERE course_id = ? AND student_id = ? AND status IN ('active', 'completed')",
+      [courseId, studentId]
+    );
+    if (!enrollRows.length) {
+      req.flash('error_msg', 'You are not enrolled in this course');
+      return res.redirect('/student/courses');
+    }
+
+    await db.query(
+      `INSERT INTO course_evaluations (course_id, student_id, rating, comment) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment)`,
+      [courseId, studentId, rating, comment || null]
+    );
+
+    req.flash('success_msg', 'Thank you — your evaluation has been recorded');
+    res.redirect(`/student/courses/${courseId}`);
+  } catch (error) {
+    console.error('Evaluate course error:', error);
+    req.flash('error_msg', 'Error saving evaluation');
+    res.redirect(`/student/courses/${req.params.courseId}`);
+  }
+};
+
+exports.getIdCard = async (req, res) => {
+  try {
+    const QRCode = require('qrcode');
+    const u = req.user;
+    const payload = `EduLMS Student ID | ${u.student_id || 'N/A'} | ${u.name}`;
+    const qrDataUrl = await QRCode.toDataURL(payload, { margin: 1, width: 220, color: { dark: '#004289', light: '#ffffff' } });
+    res.render('student/id-card', {
+      title: 'Student ID Card',
+      user: { ...u, initials: Helpers.generateInitials(u) },
+      qrDataUrl,
+      currentPage: 'profile'
+    });
+  } catch (error) {
+    console.error('ID card error:', error);
+    req.flash('error_msg', 'Error generating ID card');
+    res.redirect('/student/profile');
   }
 };
 

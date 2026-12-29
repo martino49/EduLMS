@@ -54,7 +54,7 @@ async function renderSubmissionsPage(req, res, forced = {}) {
     JOIN courses c ON a.course_id = c.id
     JOIN users u ON s.student_id = u.id
     LEFT JOIN grades g ON g.submission_id = s.id
-    WHERE c.teacher_id = ?
+    WHERE c.teacher_id = ? AND s.status != 'draft'
   `;
   const params = [instructorId];
 
@@ -235,6 +235,17 @@ module.exports = {
         return res.redirect('/instructor/courses');
       }
 
+      const [evalRows] = await db.query(
+        'SELECT ROUND(AVG(rating), 1) as avg_rating, COUNT(*) as rating_count FROM course_evaluations WHERE course_id = ?',
+        [courseId]
+      );
+      const [evalComments] = await db.query(
+        `SELECT ce.rating, ce.comment, ce.created_at, u.name as student_name
+         FROM course_evaluations ce JOIN users u ON ce.student_id = u.id
+         WHERE ce.course_id = ? ORDER BY ce.created_at DESC LIMIT 5`,
+        [courseId]
+      );
+
       res.render('instructor/courses/view', {
         title: `${courseResult[0].title} - EduLMS`,
         layout: 'layouts/instructor-layout',
@@ -244,6 +255,9 @@ module.exports = {
         students: studentsData.students,
         materials,
         assignments,
+        avgRating: evalRows[0] && evalRows[0].avg_rating !== null ? Number(evalRows[0].avg_rating) : null,
+        ratingCount: evalRows[0] ? Number(evalRows[0].rating_count) : 0,
+        evaluations: evalComments,
         pageTitle: 'Course Details',
         breadcrumbs: [
           { title: 'Courses', url: '/instructor/courses' },

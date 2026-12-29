@@ -172,6 +172,42 @@
                 </div>
             </div>
 
+            <!-- Course Rating -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 text-primary fw-bold text-uppercase small">Course Rating</h5>
+                    <% if (avgRating) { %>
+                    <span class="badge bg-light text-dark border"><%= avgRating %> / 5 (<%= ratingCount %>)</span>
+                    <% } %>
+                </div>
+                <div class="card-body">
+                    <% if (avgRating) { %>
+                    <div class="mb-3">
+                        <% for (let s = 1; s <= 5; s++) { %>
+                        <i class="fas fa-star" style="color: <%= s <= Math.round(avgRating) ? '#f59e0b' : '#e2e8f0' %>"></i>
+                        <% } %>
+                    </div>
+                    <% if (evaluations && evaluations.length > 0) { %>
+                    <ul class="list-group list-group-flush">
+                        <% evaluations.forEach(ev => { %>
+                        <li class="list-group-item px-0">
+                            <div class="d-flex justify-content-between">
+                                <span class="fw-bold small"><%= ev.student_name %></span>
+                                <span class="text-muted small"><%= ev.rating %>/5</span>
+                            </div>
+                            <% if (ev.comment) { %>
+                            <div class="text-muted small"><%= ev.comment %></div>
+                            <% } %>
+                        </li>
+                        <% }); %>
+                    </ul>
+                    <% } %>
+                    <% } else { %>
+                    <p class="text-muted small mb-0">No evaluations yet. Students can rate the course from their course page.</p>
+                    <% } %>
+                </div>
+            </div>
+
             <!-- Course Materials Card -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">

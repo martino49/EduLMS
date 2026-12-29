@@ -1,0 +1,91 @@
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+        <div>
+            <h4 class="fw-bold mb-1">Student ID Card</h4>
+            <p class="text-muted mb-0">Show this card on campus — the QR code carries your student number.</p>
+        </div>
+        <div>
+            <a href="/student/profile" class="btn btn-light border me-2"><i class="fas fa-arrow-left me-1"></i>Back</a>
+            <button type="button" class="btn btn-primary" onclick="window.print()"><i class="fas fa-print me-2"></i>Print</button>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="card border-0 shadow rounded-4 overflow-hidden id-card">
+                <div class="id-card-header text-center py-3">
+                    <img src="/img/logo.png" alt="EduLMS" style="height: 34px;">
+                    <div class="small text-uppercase mt-1" style="letter-spacing: 2px;">Student Identity Card</div>
+                </div>
+                <div class="card-body p-4">
+                    <div class="d-flex gap-4 align-items-center">
+                        <% if (user.profile_image) { %>
+                        <img src="<%= user.profile_image %>" alt="<%= user.name %>" class="rounded-3" width="96" height="96"
+                            style="object-fit: cover;">
+                        <% } else { %>
+                        <div class="rounded-3 d-flex align-items-center justify-content-center"
+                            style="width: 96px; height: 96px; background: #004289; color: #fff; font-size: 2rem; font-weight: 700;">
+                            <%= user.initials %>
+                        </div>
+                        <% } %>
+                        <div>
+                            <div class="fw-bold fs-5 mb-1"><%= user.name %></div>
+                            <div class="text-muted small mb-1"><%= user.student_id || '—' %></div>
+                            <div class="text-muted small mb-2"><%= user.email %></div>
+                            <span class="badge bg-success">Student</span>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between align-items-center gap-3">
+                        <div>
+                            <div class="text-muted small text-uppercase">Valid through</div>
+                            <div class="fw-bold">December <%= new Date().getFullYear() %></div>
+                            <div class="text-muted small mt-2">If found, please return to the EduLMS administration office.</div>
+                        </div>
+                        <img src="<%= qrDataUrl %>" alt="QR code" width="110" height="110"
+                            style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px; background: #fff;">
+                    </div>
+                </div>
+                <div class="id-card-footer text-center py-2 small">
+                    EduLMS — issued <%= new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .id-card-header {
+        background: #004289;
+        color: #fff;
+    }
+
+    .id-card-footer {
+        background: #eef2f7;
+        color: #475569;
+    }
+
+    @media print {
+
+        .no-print,
+        .portal-sidebar,
+        .header,
+        .sb-mobile-toggle,
+        .flash-messages-container {
+            display: none !important;
+        }
+
+        .student-main {
+            margin-left: 0 !important;
+        }
+
+        .student-content {
+            padding: 0 !important;
+        }
+
+        .id-card {
+            box-shadow: none !important;
+            border: 1px solid #e2e8f0 !important;
+        }
+    }
+</style>

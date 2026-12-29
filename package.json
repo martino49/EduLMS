@@ -45,6 +45,7 @@
     "passport": "^0.6.0",
     "passport-local": "^1.0.0",
     "pdfkit": "^0.14.0",
+    "qrcode": "^1.5.4",
     "sequelize": "^6.37.7",
     "sharp": "^0.34.5",
     "uuid": "^9.0.1",
