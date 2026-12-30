@@ -67,16 +67,20 @@ router.post('/audit-logs/clear', async (req, res) => {
 router.get('/audit-logs/export', async (req, res) => {
     try {
         const logs = await require('../../config/database').query(
-            'SELECT id, created_at, action, table_name, record_id, ip_address, details FROM audit_logs ORDER BY id DESC LIMIT 5000'
+            `SELECT al.id, al.created_at, al.action, al.module, al.table_name, al.record_id,
+                    u.name as user_name, al.ip_address, al.user_agent, al.details
+             FROM audit_logs al
+             LEFT JOIN users u ON al.user_id = u.id
+             ORDER BY al.id DESC LIMIT 5000`
         );
         const esc = (v) => {
             if (v == null) return '';
             const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
             return '"' + s.replace(/"/g, '""') + '"';
         };
-        const lines = ['id,created_at,action,table_name,record_id,ip_address,details'];
+        const lines = ['id,created_at,action,module,table_name,record_id,user,ip_address,user_agent,details'];
         logs.forEach(l => {
-            lines.push([l.id, l.created_at, l.action, l.table_name, l.record_id, l.ip_address, l.details].map(esc).join(','));
+            lines.push([l.id, l.created_at, l.action, l.module, l.table_name, l.record_id, l.user_name, l.ip_address, l.user_agent, l.details].map(esc).join(','));
         });
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', 'attachment; filename="audit-logs.csv"');

@@ -328,6 +328,7 @@ const tables = [
     user_id INT,
     action VARCHAR(255) NOT NULL,
     table_name VARCHAR(100),
+    module VARCHAR(60),
     record_id INT,
     details JSON,
     ip_address VARCHAR(45),

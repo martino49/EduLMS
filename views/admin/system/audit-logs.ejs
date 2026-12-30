@@ -29,7 +29,7 @@
                 </div>
                 <div class="col-auto">
                     <div class="input-group input-group-sm" style="width: 250px;">
-                        <input type="text" class="form-control" placeholder="Search logs...">
+                        <input type="text" id="auditSearch" class="form-control" placeholder="Search logs...">
                         <button class="btn btn-primary" type="button">
                             <i class="fas fa-search"></i>
                         </button>
@@ -39,7 +39,7 @@
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" id="auditTable">
                     <thead class="bg-light">
                         <tr>
                             <th class="ps-4">Timestamp</th>
@@ -74,18 +74,19 @@
                                             <%= log.action %>
                                         </span>
                                     </td>
-                                    <td><span class="text-uppercase small fw-bold">
-                                            <%= log.module %>
-                                        </span></td>
-                                    <td class="text-monospace small">
-                                        <%= log.ip_address || '127.0.0.1' %>
-                                    </td>
-                                    <td class="pe-4">
-                                        <button class="btn btn-sm btn-link text-decoration-none"
-                                            onclick="alert('<%= auditDetailsText(log.details).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;') %>')">
-                                            View Details
-                                        </button>
-                                    </td>
+                <td><span class="text-uppercase small fw-bold">
+                        <%= log.module || (log.table_name ? String(log.table_name).replace(/_/g, ' ') : 'General') %>
+                    </span></td>
+                <td class="text-monospace small">
+                    <%= log.ip_address || '—' %>
+                </td>
+                <td class="pe-4">
+                    <button class="btn btn-sm btn-link text-decoration-none"
+                        title="<%= log.user_agent ? 'Agent: ' + log.user_agent : 'No user agent recorded' %>"
+                        onclick="alert('<%= auditDetailsText(log.details).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;') %>')">
+                        View Details
+                    </button>
+                </td>
                                 </tr>
                                 <% }) %>
                                     <% } else { %>
@@ -113,3 +114,17 @@
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    var input = document.getElementById('auditSearch');
+    if (!input) return;
+    input.addEventListener('input', function () {
+        var q = input.value.trim().toLowerCase();
+        var rows = document.querySelectorAll('#auditTable tbody tr');
+        rows.forEach(function (row) {
+            row.style.display = !q || row.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+        });
+    });
+})();
+</script>

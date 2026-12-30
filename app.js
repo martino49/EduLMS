@@ -171,6 +171,9 @@ app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
+// Single reverse-proxy hop (nginx) — makes req.ip the real client IP
+app.set('trust proxy', 1);
+
 // Maintenance-mode banner (portal layouts render res.locals.siteBanner; admin is exempt)
 app.use(async (req, res, next) => {
   try {
@@ -219,6 +222,9 @@ app.use(flash());
 // Global variables and layout selection middleware
 const localsMiddleware = require('./app/middleware/locals');
 app.use(localsMiddleware);
+
+// Central audit logger (state-changing requests → module + IP + user agent)
+app.use(require('./app/middleware/audit'));
 
 // Database health check endpoint (optional)
 app.get('/health', async (req, res) => {
