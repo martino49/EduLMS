@@ -52,7 +52,36 @@
 
 <div class="row g-4">
     <div class="col-lg-7">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
+        <% if (courseAnnouncements && courseAnnouncements.length > 0) { %>
+        <div class="card shadow-sm border-0 rounded-3 mb-4">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-bullhorn me-2"></i>Announcements</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    <% courseAnnouncements.forEach(a => { %>
+                    <li class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="fw-bold small"><%= a.title %></div>
+                                <div class="text-muted small" style="white-space: pre-line;"><%= a.content %></div>
+                            </div>
+                            <div class="text-end flex-shrink-0">
+                                <% if (a.type === 'urgent') { %>
+                                    <span class="badge bg-danger-subtle text-danger">Urgent</span>
+                                <% } else if (a.type && a.type !== 'general') { %>
+                                    <span class="badge bg-light text-dark border text-capitalize"><%= a.type %></span>
+                                <% } %>
+                                <div class="text-muted small mt-1"><%= fmtDate(a.created_at) %></div>
+                            </div>
+                        </div>
+                    </li>
+                    <% }); %>
+                </ul>
+            </div>
+        </div>
+        <% } %>
+        <div class="card shadow-sm border-0 rounded-3">
             <div class="card-header bg-white">
                 <h6 class="mb-0"><i class="fas fa-folder-open me-2"></i>Course Materials
                     <span class="badge bg-secondary ms-1"><%= mats.length %></span></h6>

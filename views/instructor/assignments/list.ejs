@@ -100,6 +100,13 @@
                                                 data-form-title="Edit Assignment">
                                                 <i class="fas fa-edit"></i>
                                             </a>
+                                            <form method="POST"
+                                                action="/instructor/assignments/<%= assignment.id %>/duplicate"
+                                                class="d-inline"
+                                                onsubmit="return confirm('Duplicate this assignment as a draft?');">
+                                                <button type="submit" class="btn btn-sm btn-light border"
+                                                    title="Duplicate"><i class="fas fa-copy"></i></button>
+                                            </form>
                                         </div>
                                     </td>
                                 </tr>

@@ -25,13 +25,25 @@ router.get('/courses/:courseId/edit', validateCourseId, canManageCourse, instruc
 router.post('/courses/:courseId/edit', validateCourseId, canManageCourse, validateCourseUpdate, instructorController.updateCourse);
 router.post('/courses/:courseId/status', validateCourseId, canManageCourse, instructorController.updateCourseStatus);
 router.get('/courses/:courseId/students', validateCourseId, canManageCourse, instructorController.courseStudents);
+router.post('/courses/:courseId/students/:studentId/notes', validateCourseId, canManageCourse, instructorController.saveStudentNote);
 router.post('/courses/:courseId/certificates/issue', validateCourseId, canManageCourse, instructorController.issueCourseCertificates);
+router.get('/courses/:courseId/progress', validateCourseId, canManageCourse, instructorController.courseProgress);
+router.get('/courses/:courseId/ratings', validateCourseId, canManageCourse, instructorController.courseRatings);
 router.get('/courses/:courseId/materials', validateCourseId, canManageCourse, instructorController.courseMaterials);
 router.post('/courses/:courseId/materials/:materialId/delete', validateCourseId, canManageCourse, instructorController.deleteCourseMaterial);
 router.post('/courses/:courseId/materials', validateCourseId, canManageCourse, (req, res, next) => {
     const upload = require('../middleware/upload');
     upload.handleUploadErrors(upload.uploadSingle('materials', 'material_file', 25 * 1024 * 1024))(req, res, next);
 }, instructorController.uploadCourseMaterial);
+router.post('/courses/:courseId/materials/bulk', validateCourseId, canManageCourse, (req, res, next) => {
+    const upload = require('../middleware/upload');
+    upload.handleUploadErrors(upload.uploadMultiple('materials', 'material_files', 25 * 1024 * 1024, 10))(req, res, next);
+}, instructorController.uploadCourseMaterialsBulk);
+
+// Course announcements
+router.get('/courses/:courseId/announcements', validateCourseId, canManageCourse, instructorController.courseAnnouncements);
+router.post('/courses/:courseId/announcements', validateCourseId, canManageCourse, instructorController.createCourseAnnouncement);
+router.post('/courses/:courseId/announcements/:announcementId/delete', validateCourseId, canManageCourse, instructorController.deleteCourseAnnouncement);
 
 // Assignment Management
 router.get('/assignments', instructorController.listAssignments);
@@ -42,6 +54,12 @@ router.get('/assignments/:assignmentId/edit', validateAssignmentId, instructorCo
 router.post('/assignments/:assignmentId/edit', validateAssignmentId, validateAssignmentUpdate, instructorController.updateAssignment);
 router.post('/assignments/:assignmentId/status', validateAssignmentId, instructorController.updateAssignmentStatus);
 router.post('/assignments/:assignmentId/delete', validateAssignmentId, instructorController.deleteAssignment);
+router.post('/assignments/:assignmentId/duplicate', validateAssignmentId, instructorController.duplicateAssignment);
+
+// Grading rubrics
+router.get('/rubrics', instructorController.listRubrics);
+router.post('/rubrics/create', instructorController.createRubric);
+router.post('/rubrics/:id/delete', instructorController.deleteRubric);
 
 // Submission Management
 router.get('/submissions', instructorController.listSubmissions);
@@ -106,5 +124,6 @@ router.post('/timetable/delete/:id', timetableController.deleteEntry);
 
 // Calendar
 router.get('/calendar', timetableController.instructorCalendar);
+router.get('/calendar/export.ics', timetableController.instructorCalendarExport);
 
 module.exports = router;

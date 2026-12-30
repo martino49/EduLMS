@@ -48,8 +48,8 @@ const defaultFileFilter = (req, file, cb) => {
   cb(null, true);
 };
 
-// uploadDisk({ folder, field, maxSize, extensions }) -> multer instance
-const uploadDisk = ({ folder = 'documents', field = 'file', maxSize = 10 * 1024 * 1024, extensions = null }) => {
+// uploadDisk({ folder, field, maxSize, extensions, maxFiles }) -> multer instance
+const uploadDisk = ({ folder = 'documents', field = 'file', maxSize = 10 * 1024 * 1024, extensions = null, maxFiles = 1 }) => {
   const storage = multer.diskStorage({
     destination: (req, file, cb) => cb(null, FOLDERS[folder] || FOLDERS.documents),
     filename: (req, file, cb) => {
@@ -74,13 +74,17 @@ const uploadDisk = ({ folder = 'documents', field = 'file', maxSize = 10 * 1024 
   return multer({
     storage,
     fileFilter,
-    limits: { fileSize: maxSize, files: 1 }
+    limits: { fileSize: maxSize, files: maxFiles }
   });
 };
 
 // Single-file upload on `field` into `folder`, using the placeholder max size
 const uploadSingle = (folder = 'documents', field = 'file', maxSize) =>
   uploadDisk({ folder, field, maxSize }).single(field);
+
+// Multiple-file upload on `field` into `folder` (bulk material uploads etc.)
+const uploadMultiple = (folder = 'documents', field = 'files', maxSize = 10 * 1024 * 1024, count = 10) =>
+  uploadDisk({ folder, field, maxSize, maxFiles: count }).array(field, count);
 
 // Submission upload size comes from the assignment's max_file_size (bytes)
 const uploadSubmission = (maxSizeBytes = 10 * 1024 * 1024) =>
@@ -108,6 +112,7 @@ module.exports = {
   FOLDERS,
   uploadDisk,
   uploadSingle,
+  uploadMultiple,
   uploadSubmission,
   handleUploadErrors,
   ALLOWED

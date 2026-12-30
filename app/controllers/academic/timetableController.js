@@ -505,6 +505,99 @@ const timetableController = {
       req.flash('error_msg', 'Error loading calendar');
       res.redirect('/instructor/dashboard');
     }
+  },
+
+  // GET /instructor/calendar/export.ics — downloadable calendar (weekly classes + deadlines)
+  instructorCalendarExport: async (req, res) => {
+    try {
+      const instructorId = req.user.id;
+      const [entries] = await db.query(
+        ENTRY_SELECT + ' WHERE t.teacher_id = ? OR c.teacher_id = ? ORDER BY t.day_of_week, t.start_time',
+        [instructorId, instructorId]
+      );
+      const [assignments] = await db.query(`
+        SELECT a.id, a.title, a.due_date, c.title as course_title
+        FROM assignments a
+        JOIN courses c ON a.course_id = c.id
+        WHERE c.teacher_id = ? AND a.status = 'published' AND a.due_date IS NOT NULL
+        ORDER BY a.due_date
+      `, [instructorId]);
+
+      const pad = (n) => String(n).padStart(2, '0');
+      const fmtLocal = (d, withTime) => withTime
+        ? `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`
+        : `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+      const BYDAY = ['', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+      const esc = (s) => String(s || '')
+        .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
+        .replace(/\r/g, '').replace(/\n/g, '\\n');
+      const now = new Date();
+
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//EduLMS//Instructor Calendar//EN',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH'
+      ];
+
+      entries.forEach((e) => {
+        const day = Number(e.day_of_week);
+        if (!day || day < 1 || day > 7) return;
+        const [sh, sm] = String(e.start_time).split(':').map(Number);
+        const [eh, em] = String(e.end_time).split(':').map(Number);
+        const jsDay = day % 7; // 1=Mon..6=Sat, 7=Sun -> 0
+        const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const delta = (jsDay - base.getDay() + 7) % 7;
+        const start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + delta, sh || 0, sm || 0);
+        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate(), eh || 0, em || 0);
+        const cohort = e.cohort_name ? `Group: ${e.cohort_name}${e.intake_period ? ' · ' + e.intake_period : ''}\n` : '';
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:edulms-class-${e.id}@edulms.local`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART:${fmtLocal(start, true)}`,
+          `DTEND:${fmtLocal(end, true)}`,
+          `RRULE:FREQ=WEEKLY;BYDAY=${BYDAY[day]}`,
+          `SUMMARY:${esc(e.course_title)} class`,
+          `DESCRIPTION:${esc(cohort + (e.room ? 'Room ' + e.room : ''))}`,
+          e.room ? `LOCATION:${esc(e.room)}` : null,
+          'END:VEVENT'
+        );
+      });
+
+      assignments.forEach((a) => {
+        const due = new Date(a.due_date);
+        if (isNaN(due.getTime())) return;
+        const nextDay = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1);
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:edulms-deadline-${a.id}@edulms.local`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART;VALUE=DATE:${fmtLocal(due, false)}`,
+          `DTEND;VALUE=DATE:${fmtLocal(nextDay, false)}`,
+          `SUMMARY:${esc('Due: ' + a.title)}`,
+          `DESCRIPTION:${esc(a.course_title)}`,
+          'BEGIN:VALARM',
+          'TRIGGER:-PT24H',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${esc('Assignment due: ' + a.title)}`,
+          'END:VALARM',
+          'END:VEVENT'
+        );
+      });
+
+      lines.push('END:VCALENDAR');
+      const ics = lines.filter(Boolean).join('\r\n') + '\r\n';
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="edulms-calendar.ics"');
+      res.send(ics);
+    } catch (error) {
+      console.error('Calendar export error:', error);
+      req.flash('error_msg', 'Error exporting calendar');
+      res.redirect('/instructor/calendar');
+    }
   }
 };
 

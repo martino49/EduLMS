@@ -65,6 +65,23 @@
                                 </div>
 
                                 <div class="mb-4">
+                                    <label class="form-label fw-bold text-muted small text-uppercase">Rubric
+                                        (optional)</label>
+                                    <select id="rubricSelect" class="form-select form-select-sm mb-2">
+                                        <option value="">No rubric</option>
+                                        <% (rubrics || []).forEach(rb => { %>
+                                        <option value="<%= rb.id %>"
+                                            data-criteria="<%= JSON.stringify(rb.criteria || []) %>"
+                                            <%= rubricScores && rubricScores.length && Number(rubricScores[0].rubric_id) === Number(rb.id) ? 'selected' : '' %>>
+                                            <%= rb.title %>
+                                        </option>
+                                        <% }); %>
+                                    </select>
+                                    <input type="hidden" name="rubric_id" id="rubricIdInput" value="">
+                                    <div id="rubricRows"></div>
+                                </div>
+
+                                <div class="mb-4">
                                     <label class="form-label fw-bold text-muted small text-uppercase">Feedback to
                                         Student</label>
                                     <textarea name="feedback" class="form-control" rows="5"
@@ -125,3 +142,65 @@
             font-size: 0.7rem;
         }
     </style>
+
+    <script>
+    (function () {
+        var sel = document.getElementById('rubricSelect');
+        var wrap = document.getElementById('rubricRows');
+        var idInput = document.getElementById('rubricIdInput');
+        if (!sel || !wrap) return;
+        var existing = <%- JSON.stringify(rubricScores || []).replace(/</g, '\\u003c') %>;
+        function render() {
+            if (idInput) idInput.value = sel.value || '';
+            wrap.innerHTML = '';
+            if (!sel.value) return;
+            var opt = sel.options[sel.selectedIndex];
+            var criteria = [];
+            try { criteria = JSON.parse(opt.getAttribute('data-criteria') || '[]'); } catch (e) { criteria = []; }
+            var prevScores = existing.filter(function (s) { return Number(s.rubric_id) === Number(sel.value); });
+            criteria.forEach(function (c, i) {
+                var prev = prevScores[i];
+                var row = document.createElement('div');
+                row.className = 'd-flex gap-2 mb-1 align-items-center';
+
+                var critInput = document.createElement('input');
+                critInput.type = 'hidden'; critInput.name = 'rubric_criteria'; critInput.value = c.label;
+
+                var maxInput = document.createElement('input');
+                maxInput.type = 'hidden'; maxInput.name = 'rubric_maxima'; maxInput.value = c.max;
+
+                var label = document.createElement('span');
+                label.className = 'small flex-grow-1';
+                label.textContent = c.label;
+
+                var score = document.createElement('input');
+                score.type = 'number'; score.name = 'rubric_points';
+                score.className = 'form-control form-control-sm text-end';
+                score.style.width = '76px';
+                score.min = '0'; score.max = String(c.max); score.step = '0.5';
+                if (prev && prev.score != null) score.value = prev.score;
+                score.placeholder = '/ ' + c.max;
+
+                var maxLbl = document.createElement('span');
+                maxLbl.className = 'small text-muted';
+                maxLbl.textContent = '/ ' + c.max;
+
+                row.appendChild(critInput);
+                row.appendChild(maxInput);
+                row.appendChild(label);
+                row.appendChild(score);
+                row.appendChild(maxLbl);
+                wrap.appendChild(row);
+            });
+            if (criteria.length) {
+                var hint = document.createElement('div');
+                hint.className = 'text-end';
+                hint.style.fontSize = '0.7rem';
+                hint.textContent = 'Criterion scores are saved with the grade';
+                wrap.appendChild(hint);
+            }
+        }
+        sel.addEventListener('change', render);
+        render();
+    })();
+    </script>

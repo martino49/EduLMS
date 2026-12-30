@@ -586,6 +586,15 @@ exports.viewCourse = async (req, res) => {
     );
     const certificate = certRows.length ? certRows[0] : null;
 
+    const [courseAnnouncements] = await db.query(`
+      SELECT an.title, an.content, an.type, an.created_at, u.name as author_name
+      FROM announcements an
+      LEFT JOIN users u ON an.created_by = u.id
+      WHERE an.course_id = ? AND an.is_active = 1 AND an.audience IN ('all', 'students')
+      ORDER BY an.created_at DESC
+      LIMIT 5
+    `, [courseId]);
+
     const [myEvalRows] = await db.query(
       'SELECT rating, comment FROM course_evaluations WHERE course_id = ? AND student_id = ?',
       [courseId, req.user.id]
@@ -604,6 +613,7 @@ exports.viewCourse = async (req, res) => {
       enrollmentStatus,
       certificateEligible,
       certificate,
+      courseAnnouncements: courseAnnouncements || [],
       myEvaluation: myEvalRows[0] || null,
       avgRating: avgEvalRows[0] ? avgEvalRows[0].avg_rating : null,
       ratingCount: avgEvalRows[0] ? Number(avgEvalRows[0].rating_count) : 0,

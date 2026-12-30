@@ -1,0 +1,113 @@
+<%
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function starRow(n) {
+    let out = '';
+    for (let s = 1; s <= 5; s++) {
+      out += `<i class="fas fa-star" style="color: ${s <= n ? '#f59e0b' : '#e2e8f0'}"></i>`;
+    }
+    return out;
+  }
+  const dist = distribution || [];
+  const maxDist = Math.max(1, ...dist.map(d => d.n));
+  const trendData = trend || [];
+  const maxTrend = Math.max(1, ...trendData.map(t => Number(t.avg_rating) || 0));
+%>
+<div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Rating Trends — <%= course.title %></h4>
+        <p class="text-muted mb-0"><%= course.course_code %> · student evaluations over time</p>
+    </div>
+    <a href="/instructor/courses/<%= course.id %>" class="btn btn-sm btn-light border">
+        <i class="fas fa-arrow-left me-1"></i>Back to course
+    </a>
+</div>
+
+<% if (ratingCount > 0) { %>
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body text-center py-4">
+                <div class="h0 fw-bold mb-0"><%= avgRating %></div>
+                <div class="mb-2"><%- starRow(Math.round(avgRating)) %></div>
+                <div class="text-muted small"><%= ratingCount %> evaluation<%= ratingCount === 1 ? '' : 's' %></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Rating Distribution</h6>
+            </div>
+            <div class="card-body">
+                <% dist.forEach(function (d) { %>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="small fw-bold" style="min-width: 42px;"><%= d.rating %> <i class="fas fa-star text-warning" style="font-size:.65rem"></i></span>
+                    <div class="progress flex-grow-1" style="height: 10px;">
+                        <div class="progress-bar" role="progressbar" style="width: <%= Math.round((d.n / maxDist) * 100) %>%;"></div>
+                    </div>
+                    <span class="small text-muted" style="min-width: 28px;"><%= d.n %></span>
+                </div>
+                <% }); %>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-3 mb-4">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Monthly Trend</h6>
+    </div>
+    <div class="card-body">
+        <% if (trendData.length > 0) { %>
+        <div class="d-flex align-items-end gap-3" style="height: 140px;">
+            <% trendData.forEach(function (t) { %>
+            <div class="text-center flex-grow-1">
+                <div class="small fw-bold"><%= t.avg_rating %></div>
+                <div class="bg-primary rounded-top mx-auto" style="width: 60%; height: <%= Math.max(6, Math.round((Number(t.avg_rating) / maxTrend) * 100)) %>px;"></div>
+                <div class="text-muted mt-1" style="font-size: .65rem;"><%= t.ym %></div>
+                <div class="text-muted" style="font-size: .65rem;">n=<%= t.n %></div>
+            </div>
+            <% }); %>
+        </div>
+        <% } else { %>
+        <p class="text-muted text-center mb-0">Not enough data for a trend yet.</p>
+        <% } %>
+    </div>
+</div>
+<% } %>
+
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="fas fa-comments me-2"></i>Recent Comments</h6>
+        <span class="badge bg-light text-dark border"><%= (comments || []).length %></span>
+    </div>
+    <div class="card-body">
+        <% if (comments && comments.length > 0) { %>
+        <ul class="list-group list-group-flush">
+            <% comments.forEach(function (c) { %>
+            <li class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <span class="fw-bold small"><%= c.student_name %></span>
+                        <span class="ms-1"><%- starRow(c.rating) %></span>
+                        <% if (c.comment) { %>
+                        <div class="text-muted small mt-1"><%= c.comment %></div>
+                        <% } %>
+                    </div>
+                    <span class="text-muted small flex-shrink-0"><%= fmtDate(c.created_at) %></span>
+                </div>
+            </li>
+            <% }); %>
+        </ul>
+        <% } else { %>
+        <p class="text-muted text-center py-3 mb-0">
+            <i class="fas fa-comment-slash fa-2x d-block mb-2 opacity-50"></i>
+            <% if (ratingCount === 0) { %>No evaluations yet — students rate the course from their course page.<% } else { %>No written comments yet.<% } %>
+        </p>
+        <% } %>
+    </div>
+</div>

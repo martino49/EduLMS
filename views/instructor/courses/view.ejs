@@ -112,6 +112,27 @@
 
         <!-- Sidebar Info -->
         <div class="col-md-4">
+            <!-- Course Tools -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <h6 class="mb-3">Course Tools</h6>
+                    <div class="d-grid gap-2">
+                        <a href="/instructor/courses/<%= course.id %>/announcements"
+                            class="btn btn-outline-primary btn-sm bg-white text-start">
+                            <i class="fas fa-bullhorn me-2"></i>Announcements
+                        </a>
+                        <a href="/instructor/courses/<%= course.id %>/progress"
+                            class="btn btn-outline-primary btn-sm bg-white text-start">
+                            <i class="fas fa-chart-simple me-2"></i>Student Progress
+                        </a>
+                        <a href="/instructor/courses/<%= course.id %>/ratings"
+                            class="btn btn-outline-primary btn-sm bg-white text-start">
+                            <i class="fas fa-star me-2"></i>Rating Trends
+                        </a>
+                    </div>
+                </div>
+            </div>
+
             <!-- Quick Stats -->
             <div class="card shadow-sm mb-4">
                 <div class="card-body">

@@ -1,0 +1,125 @@
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Grading Rubrics</h4>
+    <p class="text-muted mb-0">Reusable criteria templates — attach one when grading a submission to break the score down per criterion.</p>
+</div>
+
+<div class="row">
+    <div class="col-md-7">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 text-primary fw-bold text-uppercase small">Your Rubrics</h5>
+                <span class="badge bg-soft-primary text-primary"><%= (rubrics || []).length %></span>
+            </div>
+            <div class="card-body">
+                <% if (rubrics && rubrics.length > 0) { %>
+                    <ul class="list-group list-group-flush">
+                        <% rubrics.forEach(rb => { %>
+                            <li class="list-group-item px-0">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div>
+                                        <span class="fw-bold"><%= rb.title %></span>
+                                        <% if (Number(rb.usage_count) > 0) { %>
+                                            <span class="badge bg-light text-dark border ms-1">used <%= rb.usage_count %>×</span>
+                                        <% } %>
+                                        <% if (rb.description) { %>
+                                            <div class="text-muted small"><%= rb.description %></div>
+                                        <% } %>
+                                    </div>
+                                    <form method="POST" action="/instructor/rubrics/<%= rb.id %>/delete"
+                                        onsubmit="return confirm('Delete this rubric? Scores already saved with grades are kept.');">
+                                        <button type="submit" class="btn btn-sm btn-light border text-danger"
+                                            title="Delete"><i class="fas fa-trash"></i></button>
+                                    </form>
+                                </div>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <% (rb.criteria || []).forEach(c => { %>
+                                        <span class="badge bg-light text-dark border">
+                                            <%= c.label %> · <%= c.max %> pts
+                                        </span>
+                                    <% }); %>
+                                </div>
+                            </li>
+                        <% }); %>
+                    </ul>
+                <% } else { %>
+                    <p class="text-muted text-center py-4 mb-0">
+                        <i class="fas fa-list-check fa-2x d-block mb-2 opacity-50"></i>
+                        No rubrics yet. Create one on the right, then attach it from any grading screen.
+                    </p>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 text-primary fw-bold text-uppercase small">New Rubric</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="/instructor/rubrics/create">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Title</label>
+                        <input type="text" name="title" class="form-control" required maxlength="150"
+                            placeholder="e.g. Essay grading standard">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Description (optional)</label>
+                        <input type="text" name="description" class="form-control" maxlength="500"
+                            placeholder="When to use this rubric...">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Criteria</label>
+                        <div id="criteriaRows">
+                            <div class="row g-2 mb-2 criteria-row">
+                                <div class="col-7">
+                                    <input type="text" name="criteria_label" class="form-control form-control-sm"
+                                        maxlength="150" placeholder="Criterion (e.g. Structure)" required>
+                                </div>
+                                <div class="col-3">
+                                    <input type="number" name="criteria_max" class="form-control form-control-sm"
+                                        min="0.5" step="0.5" value="10" placeholder="Max" required>
+                                </div>
+                                <div class="col-2">
+                                    <button type="button" class="btn btn-sm btn-light border text-danger w-100"
+                                        onclick="removeCriterion(this)"><i class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="addCriterion()">
+                            <i class="fas fa-plus me-1"></i>Add criterion
+                        </button>
+                    </div>
+                    <div class="d-grid mt-3">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>Create Rubric
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .bg-soft-primary {
+        background-color: rgba(13, 110, 253, 0.1);
+    }
+</style>
+
+<script>
+function addCriterion() {
+    var row = document.createElement('div');
+    row.className = 'row g-2 mb-2 criteria-row';
+    row.innerHTML =
+        '<div class="col-7"><input type="text" name="criteria_label" class="form-control form-control-sm" maxlength="150" placeholder="Criterion" required></div>' +
+        '<div class="col-3"><input type="number" name="criteria_max" class="form-control form-control-sm" min="0.5" step="0.5" value="10" placeholder="Max" required></div>' +
+        '<div class="col-2"><button type="button" class="btn btn-sm btn-light border text-danger w-100" onclick="removeCriterion(this)"><i class="fas fa-times"></i></button></div>';
+    document.getElementById('criteriaRows').appendChild(row);
+}
+function removeCriterion(btn) {
+    var rows = document.querySelectorAll('#criteriaRows .criteria-row');
+    if (rows.length <= 1) return;
+    btn.closest('.criteria-row').remove();
+}
+</script>

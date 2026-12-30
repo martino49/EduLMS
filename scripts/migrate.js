@@ -2,6 +2,15 @@ require('dotenv').config();
 const { pool } = require('../config/database');
 
 const tablesToDrop = [
+  'rubric_scores',
+  'plan_installments',
+  'payment_plans',
+  'expenses',
+  'waivers',
+  'program_courses',
+  'programs',
+  'student_notes',
+  'grading_rubrics',
   'certificates',
   'timetable_entries',
   'cohorts',
@@ -256,6 +265,7 @@ const tables = [
     description TEXT,
     amount DECIMAL(10, 2) NOT NULL,
     fee_type VARCHAR(50),
+    department VARCHAR(100),
     academic_year VARCHAR(20),
     semester VARCHAR(20),
     due_date DATE,
@@ -284,6 +294,9 @@ const tables = [
     payer_phone VARCHAR(20),
     failure_reason TEXT,
     failed_at DATETIME,
+    reconciled TINYINT(1) DEFAULT 0,
+    reconciled_at DATETIME NULL,
+    plan_installment_id INT NULL,
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -493,6 +506,127 @@ const tables = [
     FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL,
     FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
+  )`,
+
+  // 26. Grading rubrics (instructor templates)
+  `CREATE TABLE IF NOT EXISTS grading_rubrics (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    instructor_id INT NOT NULL,
+    title VARCHAR(150) NOT NULL,
+    description TEXT,
+    criteria JSON,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (instructor_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+
+  // 27. Rubric scores (per-criterion breakdown of a grade)
+  `CREATE TABLE IF NOT EXISTS rubric_scores (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    grade_id INT NOT NULL,
+    rubric_id INT NULL,
+    criterion VARCHAR(150) NOT NULL,
+    score DECIMAL(6,2) NOT NULL,
+    max_score DECIMAL(6,2) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (grade_id) REFERENCES grades(id) ON DELETE CASCADE,
+    FOREIGN KEY (rubric_id) REFERENCES grading_rubrics(id) ON DELETE SET NULL,
+    INDEX idx_rubric_scores_grade (grade_id)
+  )`,
+
+  // 28. Student notes (instructor at-risk flags + private notes)
+  `CREATE TABLE IF NOT EXISTS student_notes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    instructor_id INT NOT NULL,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL DEFAULT 0,
+    note TEXT,
+    at_risk TINYINT(1) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_note_owner_student_course (instructor_id, student_id, course_id),
+    FOREIGN KEY (instructor_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+
+  // 29. Programs (course tracks bundled under a department)
+  `CREATE TABLE IF NOT EXISTS programs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL UNIQUE,
+    department VARCHAR(100),
+    description TEXT,
+    duration_weeks INT,
+    is_active TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  )`,
+
+  // 30. Program courses (join)
+  `CREATE TABLE IF NOT EXISTS program_courses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    program_id INT NOT NULL,
+    course_id INT NOT NULL,
+    UNIQUE KEY uq_program_course (program_id, course_id),
+    FOREIGN KEY (program_id) REFERENCES programs(id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+  )`,
+
+  // 31. Waivers (scholarships / discounts reducing outstanding balance)
+  `CREATE TABLE IF NOT EXISTS waivers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    reason VARCHAR(255),
+    status ENUM('active','revoked') DEFAULT 'active',
+    approved_by INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
+  )`,
+
+  // 32. Payment plans (installment schedules)
+  `CREATE TABLE IF NOT EXISTS payment_plans (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    fee_structure_id INT NULL,
+    total_amount DECIMAL(10,2) NOT NULL,
+    installments_count INT NOT NULL DEFAULT 1,
+    status ENUM('active','completed','cancelled') DEFAULT 'active',
+    created_by INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (fee_structure_id) REFERENCES fee_structures(id) ON DELETE SET NULL,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  )`,
+
+  // 33. Plan installments
+  `CREATE TABLE IF NOT EXISTS plan_installments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    plan_id INT NOT NULL,
+    installment_no INT NOT NULL,
+    due_date DATE,
+    amount DECIMAL(10,2) NOT NULL,
+    status ENUM('due','paid','cancelled') DEFAULT 'due',
+    paid_at DATETIME NULL,
+    payment_id INT NULL,
+    UNIQUE KEY uq_plan_installment (plan_id, installment_no),
+    FOREIGN KEY (plan_id) REFERENCES payment_plans(id) ON DELETE CASCADE,
+    FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE SET NULL
+  )`,
+
+  // 34. Expenses (finance outgoings)
+  `CREATE TABLE IF NOT EXISTS expenses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    expense_date DATE NOT NULL,
+    category VARCHAR(100),
+    description VARCHAR(255),
+    amount DECIMAL(10,2) NOT NULL,
+    recorded_by INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (recorded_by) REFERENCES users(id) ON DELETE SET NULL
   )`
 
 ];
