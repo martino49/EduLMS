@@ -668,7 +668,7 @@ exports.enrollInCourse = async (req, res) => {
     const studentId = req.user.id;
     const cohortId = parseInt(req.body.cohort_id, 10) || null;
 
-    const [courseRows] = await db.query('SELECT id FROM courses WHERE id = ?', [courseId]);
+    const [courseRows] = await db.query('SELECT id, title, fee_amount FROM courses WHERE id = ?', [courseId]);
     if (!courseRows.length) {
       req.flash('error', 'Course not found');
       return res.redirect('/student/courses/enroll');
@@ -705,7 +705,10 @@ exports.enrollInCourse = async (req, res) => {
       [studentId, courseId, cohortId, 'active']
     );
 
-    req.flash('success', 'Successfully enrolled in course');
+    const courseFee = Number(courseRows[0].fee_amount || 0);
+    req.flash('success', courseFee > 0
+      ? `Successfully enrolled in ${courseRows[0].title} — the course fee (KES ${courseFee.toLocaleString()}) is now part of your outstanding balance`
+      : 'Successfully enrolled in course');
     res.redirect(`/student/courses/${courseId}`);
   } catch (error) {
     console.error('Enroll in course error:', error);
@@ -1162,53 +1165,11 @@ exports.getCourseGrades = async (req, res) => {
 };
 
 async function computeFeeBalance(studentId) {
-  // Department-scoped fee structures only apply when the student is enrolled
-  // in a course of that department; NULL/empty department = applies to everyone.
-  const [fees] = await db.query(`
-    SELECT fs.id, fs.name, fs.fee_type, fs.department, fs.amount, fs.due_date, fs.academic_year, fs.semester,
-           COALESCE(paid.paid_total, 0) as paid_total,
-           (fs.amount - COALESCE(paid.paid_total, 0)) as balance
-    FROM fee_structures fs
-    LEFT JOIN (
-      SELECT fee_structure_id, SUM(amount) as paid_total
-      FROM payments
-      WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NOT NULL
-      GROUP BY fee_structure_id
-    ) paid ON paid.fee_structure_id = fs.id
-    WHERE fs.is_active = 1
-      AND (fs.department IS NULL OR fs.department = '' OR EXISTS (
-        SELECT 1 FROM enrollments e2
-        JOIN courses c2 ON e2.course_id = c2.id
-        WHERE e2.student_id = ? AND c2.department = fs.department
-      ))
-    ORDER BY balance DESC, fs.fee_type, fs.name
-  `, [studentId, studentId]);
-
-  const [unallocRows] = await db.query(`
-    SELECT COALESCE(SUM(amount), 0) as unallocated
-    FROM payments
-    WHERE student_id = ? AND status = 'completed' AND fee_structure_id IS NULL
-  `, [studentId]);
-  const unallocated = Number(unallocRows[0].unallocated || 0);
-
-  const [waiverRows] = await db.query(`
-    SELECT COALESCE(SUM(amount), 0) as waivers
-    FROM waivers
-    WHERE student_id = ? AND status = 'active'
-  `, [studentId]);
-  const waivers = Number(waiverRows[0].waivers || 0);
-
-  const summary = fees.reduce((acc, f) => {
-    acc.totalDue += Number(f.amount || 0);
-    acc.totalPaid += Number(f.paid_total || 0);
-    return acc;
-  }, { totalDue: 0, totalPaid: 0 });
-  summary.totalPaid += unallocated;
-  summary.unallocated = unallocated;
-  summary.waivers = waivers;
-  summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid - waivers);
-
-  return { fees, summary };
+  // Shared rules (fee structures, course fees, unallocated payments, waivers):
+  // see app/services/feeBalance.js — the same logic powers the finance aging
+  // report, reminders and the finance outstanding report.
+  const feeBalance = require('../../services/feeBalance');
+  return feeBalance.computeStudentBalance(studentId);
 }
 
 exports.getFeeStatement = async (req, res) => {
@@ -1307,6 +1268,72 @@ exports.getCertificate = async (req, res) => {
     console.error('Get certificate error:', error);
     req.flash('error_msg', 'Error generating certificate');
     res.redirect(`/student/courses/${req.params.courseId}`);
+  }
+};
+
+exports.attendanceCheckin = async (req, res) => {
+  const crypto = require('crypto');
+  const page = (ok, title, message) => {
+    res.status(ok ? 200 : 400).send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title} — EduLMS</title>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f1f5f9; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; }
+    .card { background: #fff; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,.08); padding: 32px; max-width: 420px; text-align: center; width: 100%; }
+    .icon { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; font-size: 30px; font-weight: 700; }
+    .icon.ok { background: #dcfce7; color: #15803d; }
+    .icon.bad { background: #fee2e2; color: #b91c1c; }
+    h1 { font-size: 1.15rem; margin: 0 0 8px; color: #1e293b; }
+    p { color: #64748b; font-size: .9rem; margin: 0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon ${ok ? 'ok' : 'bad'}">${ok ? '&#10003;' : '&#10007;'}</div>
+    <h1>${title}</h1>
+    <p>${message}</p>
+  </div>
+</body>
+</html>`);
+  };
+  try {
+    const { token, courseId, date } = req.query;
+    const studentId = req.user.id;
+
+    if (!token || !courseId || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) {
+      return page(false, 'Invalid check-in link', 'This QR code could not be read. Ask your instructor to show it again.');
+    }
+    const [courseRows] = await db.query('SELECT id, title, teacher_id FROM courses WHERE id = ?', [courseId]);
+    if (!courseRows.length) {
+      return page(false, 'Course not found', 'The course on this QR code no longer exists.');
+    }
+    const secret = process.env.SESSION_SECRET || 'edulms-attendance';
+    const expected = crypto.createHash('sha256')
+      .update(`${courseId}|${date}|${courseRows[0].teacher_id}|${secret}`)
+      .digest('hex').slice(0, 32);
+    if (expected !== String(token)) {
+      return page(false, 'Invalid QR code', 'This QR code is not valid for this course.');
+    }
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (date !== today) {
+      return page(false, 'Wrong date', `This QR code was for ${date}. Check-ins work on the session date only.`);
+    }
+    const [enrolled] = await db.query(
+      "SELECT id FROM enrollments WHERE course_id = ? AND student_id = ? AND status IN ('active', 'completed')",
+      [courseId, studentId]
+    );
+    if (!enrolled.length) {
+      return page(false, 'Not enrolled', 'You are not enrolled in this course.');
+    }
+    await Attendance.record(courseId, studentId, date, 'present', 'QR check-in', courseRows[0].teacher_id);
+    return page(true, 'Checked in!', `Your attendance for ${courseRows[0].title} on ${date} has been marked present.`);
+  } catch (error) {
+    console.error('Attendance check-in error:', error);
+    return page(false, 'Check-in failed', 'Something went wrong — please ask your instructor to record you manually.');
   }
 };
 

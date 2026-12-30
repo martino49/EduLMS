@@ -84,6 +84,8 @@ router.get('/attendance/take', instructorController.showTakeAttendance);
 router.post('/attendance/take', instructorController.takeAttendance);
 router.get('/attendance/view', instructorController.viewAttendance);
 router.get('/attendance/reports', instructorController.attendanceReports);
+router.get('/attendance/qr', instructorController.attendanceQr);
+router.get('/attendance/export.csv', instructorController.exportAttendanceCsv);
 
 // Profile Management
 router.get('/profile', instructorController.viewProfile);

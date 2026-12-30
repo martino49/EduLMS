@@ -30,6 +30,7 @@
                             <th>Email</th>
                             <th>Enrolled Date</th>
                             <th class="text-center">Performance</th>
+                            <th class="text-center">Attendance</th>
                             <th class="text-center">Certificate</th>
                             <th class="text-center">Notes</th>
                         </tr>
@@ -91,8 +92,22 @@
                                                     <i class="fas fa-award me-1"></i>Issue
                                                 </button>
                                             </form>
+                                            <% } else { %>
+                                                <small class="text-muted">No grades yet</small>
+                                                <% } %>
+                                    </td>
+                                    <td class="text-center">
+                                        <% if (student.attendance_rate != null) { %>
+                                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                                <div class="progress" style="height: 6px; width: 56px;">
+                                                    <div class="progress-bar <%= student.attendance_rate >= 75 ? 'bg-success' : (student.attendance_rate >= 50 ? 'bg-warning' : 'bg-danger') %>"
+                                                        role="progressbar" style="width: <%= student.attendance_rate %>%;"></div>
+                                                </div>
+                                                <span class="small fw-bold"><%= student.attendance_rate %>%</span>
+                                            </div>
+                                            <small class="text-muted"><%= student.attendance_sessions %> session<%= student.attendance_sessions === 1 ? '' : 's' %></small>
                                         <% } else { %>
-                                            <small class="text-muted">Not eligible</small>
+                                            <small class="text-muted">No sessions</small>
                                         <% } %>
                                     </td>
                                     <td class="text-center">
@@ -134,7 +149,7 @@
                                 <% }); %>
                                     <% } else { %>
                                         <tr>
-                                            <td colspan="7" class="text-center py-5 text-muted">
+                                            <td colspan="8" class="text-center py-5 text-muted">
                                                 <i class="fas fa-user-slash d-block mb-2 fa-2x"></i>
                                                 No students enrolled in this course yet.
                                             </td>

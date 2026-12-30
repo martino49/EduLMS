@@ -527,59 +527,50 @@ class FinanceOfficer {
 
   // Generate outstanding fees report
   static async generateOutstandingFeesReport(filters) {
-    const { department, min_balance } = filters;
+    const { department, min_balance } = filters || {};
+    const { computeAllOutstanding } = require('../services/feeBalance');
+    const rows = await computeAllOutstanding();
 
-    let query = `
-      SELECT
-        u.student_id,
-        u.name as student_name,
-        u.email,
-        u.phone,
-        MAX(c.department) as department,
-        SUM(fs.amount) as total_due,
-        COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as total_paid,
-        (SUM(fs.amount) - COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0)) as outstanding_balance,
-        COUNT(DISTINCT fs.id) as fee_types_count,
-        MAX(fs.due_date) as latest_due_date
-      FROM users u
-      CROSS JOIN fee_structures fs
-      LEFT JOIN payments p ON u.id = p.student_id AND p.fee_structure_id = fs.id
-      LEFT JOIN enrollments e ON u.id = e.student_id
-      LEFT JOIN courses c ON e.course_id = c.id
-      WHERE u.role_id = (SELECT id FROM roles WHERE name = 'student')
-        AND u.is_active = 1
-        AND fs.is_active = 1
-    `;
+    // Departments per student (from their enrolments — a student can span several)
+    const deptRows = await db.query(`
+      SELECT DISTINCT e.student_id, c.department
+      FROM enrollments e
+      JOIN courses c ON e.course_id = c.id
+      WHERE e.status IN ('active', 'completed') AND c.department IS NOT NULL AND c.department <> ''
+    `);
+    const deptMap = new Map();
+    (deptRows || []).forEach(r => {
+      const key = Number(r.student_id);
+      if (!deptMap.has(key)) deptMap.set(key, []);
+      deptMap.get(key).push(r.department);
+    });
 
-    const params = [];
-    const havingConditions = ['outstanding_balance > 0'];
+    let outstandingFees = rows.map(r => {
+      const depts = deptMap.get(Number(r.id)) || [];
+      return {
+        student_id: r.student_id,
+        student_name: r.name,
+        email: r.email,
+        phone: r.phone,
+        department: depts.length ? depts.join(', ') : null,
+        depts,
+        total_due: r.totalDue,
+        total_paid: r.paidAllocated + r.unallocated,
+        outstanding_balance: r.balance,
+        fee_types_count: r.feeCount,
+        latest_due_date: r.latestDueDate
+      };
+    });
 
-    if (department) {
-      query += ` AND c.department = ?`;
-      params.push(department);
-    }
-
-    if (min_balance) {
-      havingConditions.push('outstanding_balance >= ?');
-      params.push(min_balance);
-    }
-
-  query += ` GROUP BY u.id, u.student_id, u.name, u.email, u.phone`;
-
-    if (havingConditions.length > 0) {
-      query += ` HAVING ` + havingConditions.join(' AND ');
-    }
-
-    query += ` ORDER BY outstanding_balance DESC`;
-
-    const outstandingFees = await db.query(query, params);
+    if (department) outstandingFees = outstandingFees.filter(r => r.depts.includes(department));
+    if (min_balance) outstandingFees = outstandingFees.filter(r => Number(r.outstanding_balance) >= Number(min_balance));
 
     // Summary
     const summary = {
       total_students: outstandingFees.length,
-      total_outstanding: outstandingFees.reduce((sum, student) => sum + student.outstanding_balance, 0),
+      total_outstanding: outstandingFees.reduce((sum, student) => sum + Number(student.outstanding_balance || 0), 0),
       average_balance: outstandingFees.length > 0 ?
-        outstandingFees.reduce((sum, student) => sum + student.outstanding_balance, 0) / outstandingFees.length : 0
+        outstandingFees.reduce((sum, student) => sum + Number(student.outstanding_balance || 0), 0) / outstandingFees.length : 0
     };
 
     return {

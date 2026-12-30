@@ -297,6 +297,7 @@ const tables = [
     reconciled TINYINT(1) DEFAULT 0,
     reconciled_at DATETIME NULL,
     plan_installment_id INT NULL,
+    course_id INT NULL,
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

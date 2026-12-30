@@ -22,10 +22,37 @@
         </div>
     </form>
 
+    <% if (sessions && sessions.length > 0) { %>
+    <div class="card shadow-sm mb-4">
+        <div class="card-body py-3 d-flex flex-wrap gap-2 align-items-center">
+            <span class="small text-muted fw-bold text-uppercase me-2"><i class="fas fa-clock me-1"></i>Scheduled this day:</span>
+            <% sessions.forEach(s => { %>
+            <a href="/instructor/attendance/take?courseId=<%= s.course_id %>&date=<%= sessionDate %>"
+                class="btn btn-sm <%= String(s.course_id) === String(selectedCourseId) ? 'btn-primary' : 'btn-outline-primary' %>">
+                <%= s.course_code %> · <%= String(s.start_time).slice(0, 5) %>–<%= String(s.end_time).slice(0, 5) %><%= s.room ? ' · ' + s.room : '' %>
+            </a>
+            <% }); %>
+        </div>
+    </div>
+    <% } %>
+
     <% if (students && students.length > 0) { %>
     <form id="attendanceForm">
         <input type="hidden" name="courseId" value="<%= selectedCourseId %>">
         <input type="hidden" name="sessionDate" value="<%= sessionDate %>">
+
+        <div class="d-flex gap-2 mb-2 flex-wrap align-items-center">
+            <button type="button" class="btn btn-sm btn-outline-success" onclick="setStatus('present')">
+                <i class="fas fa-check-double me-1"></i>Mark all present
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="setStatus('absent')">
+                <i class="fas fa-user-slash me-1"></i>Mark all absent
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-auto"
+                data-bs-toggle="modal" data-bs-target="#qrModal" onclick="loadQr()">
+                <i class="fas fa-qrcode me-1"></i>Session QR
+            </button>
+        </div>
 
         <div class="card shadow-sm">
             <div class="table-responsive">
@@ -69,6 +96,49 @@
             <span id="saveStatus" class="ms-2 text-muted small"></span>
         </div>
     </form>
+
+    <div class="modal fade" id="qrModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title mb-0"><i class="fas fa-qrcode me-2"></i>Session QR Check-in</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <img id="qrImg" src="" alt="Session QR code" style="max-width: 280px; width: 100%;">
+                    <div id="qrMeta" class="small text-muted mt-2">Generating...</div>
+                    <code id="qrUrl" class="small d-block text-truncate mt-1"></code>
+                    <p class="text-muted small mt-3 mb-0">
+                        Students scan this with their phone (while signed in) to mark themselves present for this session.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+    function setStatus(v) {
+        document.querySelectorAll('#attendanceForm select').forEach(function (s) {
+            if (String(s.name).indexOf('[status]') !== -1) s.value = v;
+        });
+    }
+    function loadQr() {
+        var img = document.getElementById('qrImg');
+        var meta = document.getElementById('qrMeta');
+        var urlEl = document.getElementById('qrUrl');
+        img.src = '';
+        meta.textContent = 'Generating...';
+        urlEl.textContent = '';
+        fetch('/instructor/attendance/qr?courseId=<%= selectedCourseId %>&date=<%= sessionDate %>')
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (!d.success) throw new Error(d.message || 'failed');
+                img.src = d.qrDataUrl;
+                meta.textContent = d.course + ' · ' + d.date;
+                urlEl.textContent = d.url;
+            })
+            .catch(function (e) { meta.textContent = 'Error: ' + e.message; });
+    }
+    </script>
 
     <script>
     document.getElementById('attendanceForm').addEventListener('submit', async function (event) {

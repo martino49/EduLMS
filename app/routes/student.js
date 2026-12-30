@@ -13,8 +13,9 @@ router.use(hasRole('student'));
 // Dashboard
 router.get('/dashboard', studentController.dashboard);
 
-// Attendance (read-only for students)
+// Attendance (read-only for students + QR self check-in)
 router.get('/attendance', studentController.getAttendance);
+router.get('/attendance/checkin', studentController.attendanceCheckin);
 
 // Course routes
 router.get('/courses', studentController.getCourses);

@@ -104,62 +104,10 @@ const shapePayment = (payment) => ({
   }
 });
 
-// Per-student outstanding balances using the same rules as the student portal:
-// active global fees + department-matched fees − allocated/unallocated completed
-// payments − active waivers. Returned sorted by balance desc; zero balances dropped.
-const computeOutstanding = async () => {
-  const [rows] = await db.query(`
-    SELECT u.id, u.name, u.student_id, u.email,
-           fs.id as fee_id, fs.name as fee_name, fs.amount, fs.due_date,
-           COALESCE(pay.paid_total, 0) as paid_total,
-           (SELECT COALESCE(SUM(p2.amount), 0) FROM payments p2
-             WHERE p2.student_id = u.id AND p2.status = 'completed' AND p2.fee_structure_id IS NULL) as unallocated,
-           (SELECT COALESCE(SUM(w.amount), 0) FROM waivers w
-             WHERE w.student_id = u.id AND w.status = 'active') as waivers
-    FROM users u
-    JOIN fee_structures fs
-      ON fs.is_active = 1
-     AND (fs.department IS NULL OR fs.department = '' OR EXISTS (
-           SELECT 1 FROM enrollments e2
-           JOIN courses c2 ON e2.course_id = c2.id
-           WHERE e2.student_id = u.id AND c2.department = fs.department))
-    LEFT JOIN (
-      SELECT student_id, fee_structure_id, SUM(amount) as paid_total
-      FROM payments
-      WHERE status = 'completed' AND fee_structure_id IS NOT NULL
-      GROUP BY student_id, fee_structure_id
-    ) pay ON pay.student_id = u.id AND pay.fee_structure_id = fs.id
-    WHERE u.role_id = 2 AND u.is_active = 1
-  `);
-  const byStudent = new Map();
-  for (const r of rows) {
-    if (!byStudent.has(r.id)) {
-      byStudent.set(r.id, {
-        id: r.id, name: r.name, student_id: r.student_id, email: r.email,
-        totalDue: 0, paidAllocated: 0,
-        unallocated: Number(r.unallocated || 0),
-        waivers: Number(r.waivers || 0),
-        oldestAgeDays: null
-      });
-    }
-    const s = byStudent.get(r.id);
-    const amount = Number(r.amount || 0);
-    const paid = Number(r.paid_total || 0);
-    s.totalDue += amount;
-    s.paidAllocated += paid;
-    if (amount - paid > 0 && r.due_date) {
-      const age = Math.floor((Date.now() - new Date(r.due_date).getTime()) / 86400000);
-      if (s.oldestAgeDays === null || age > s.oldestAgeDays) s.oldestAgeDays = age;
-    }
-  }
-  const result = [];
-  for (const s of byStudent.values()) {
-    const balance = Math.max(0, s.totalDue - s.paidAllocated - s.unallocated - s.waivers);
-    if (balance <= 0) continue;
-    result.push({ ...s, balance, ageDays: s.oldestAgeDays });
-  }
-  return result.sort((a, b) => b.balance - a.balance);
-};
+// Per-student outstanding balances — shared rules live in
+// app/services/feeBalance.js (fee structures, course fees, unallocated
+// payments and waivers). Used by the aging report and payment reminders.
+const { computeAllOutstanding: computeOutstanding } = require('../../services/feeBalance');
 
 const agingBucket = (days) => {
   if (days === null || days === undefined) return 'unknown';

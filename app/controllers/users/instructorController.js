@@ -28,6 +28,14 @@ const parseJson = (v, fallback) => {
   try { return JSON.parse(v); } catch { return fallback; }
 };
 
+const fmtD = (d) => {
+  if (!d) return '';
+  if (d instanceof Date) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  return String(d).slice(0, 10);
+};
+
 const getDepartmentOptions = async () => {
   try {
     const [rows] = await db.query('SELECT name FROM departments WHERE is_active = 1 ORDER BY name');
@@ -402,6 +410,14 @@ module.exports = {
         [instructorId, courseId]
       );
       const noteMap = new Map(noteRows.map((row) => [Number(row.student_id), row]));
+      const [attRows] = await db.query(`
+        SELECT student_id, COUNT(*) as sessions,
+               SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) as attended
+        FROM attendance
+        WHERE course_id = ?
+        GROUP BY student_id
+      `, [courseId]);
+      const attMap = new Map(attRows.map((row) => [Number(row.student_id), row]));
       studentsData.students.forEach((student) => {
         student.certificate_status = certMap.get(Number(student.id)) || null;
         const published = Number(student.total_assignments) || 0;
@@ -410,6 +426,11 @@ module.exports = {
         const n = noteMap.get(Number(student.id));
         student.note = n ? n.note : null;
         student.at_risk = n ? !!Number(n.at_risk) : false;
+        const att = attMap.get(Number(student.id));
+        student.attendance_sessions = att ? Number(att.sessions) : 0;
+        student.attendance_rate = att && Number(att.sessions) > 0
+          ? Math.round((Number(att.attended) / Number(att.sessions)) * 100)
+          : null;
       });
 
       res.render('instructor/courses/students', {
@@ -1989,6 +2010,80 @@ module.exports = {
 
   // ---------- Attendance ----------
 
+  // Session QR for student self check-in (JSON: token + data-URL image)
+  attendanceQr: asyncHandler(async (req, res) => {
+    try {
+      const { courseId, date } = req.query;
+      const instructorId = req.user.id;
+      const sessionDate = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : new Date().toISOString().slice(0, 10);
+
+      const [courseRows] = await db.query(
+        'SELECT id, title, course_code, teacher_id FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, instructorId]
+      );
+      if (!courseRows.length) {
+        return res.status(404).json({ success: false, message: 'Course not found or access denied' });
+      }
+
+      const crypto = require('crypto');
+      const secret = process.env.SESSION_SECRET || 'edulms-attendance';
+      const token = crypto.createHash('sha256')
+        .update(`${courseId}|${sessionDate}|${courseRows[0].teacher_id}|${secret}`)
+        .digest('hex').slice(0, 32);
+
+      const origin = `${req.protocol}://${req.get('host')}`;
+      const url = `${origin}/student/attendance/checkin?token=${token}&courseId=${courseId}&date=${sessionDate}`;
+      const QRCode = require('qrcode');
+      const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 260, color: { dark: '#004289', light: '#ffffff' } });
+
+      res.json({
+        success: true,
+        token,
+        url,
+        qrDataUrl,
+        courseId: Number(courseId),
+        date: sessionDate,
+        course: courseRows[0].title
+      });
+    } catch (error) {
+      console.error('Attendance QR error:', error);
+      res.status(500).json({ success: false, message: 'Error generating QR code' });
+    }
+  }),
+
+  // CSV export of recorded attendance for a course (+ optional date range)
+  exportAttendanceCsv: asyncHandler(async (req, res) => {
+    try {
+      const { courseId, from, to } = req.query;
+      const [courseRows] = await db.query(
+        'SELECT id, title, course_code FROM courses WHERE id = ? AND teacher_id = ?',
+        [courseId, req.user.id]
+      );
+      if (!courseRows.length) {
+        req.flash('error_msg', 'Course not found or access denied');
+        return res.redirect('/instructor/attendance/view');
+      }
+      const rows = await Attendance.getByCourse(courseId, from || null, to || null);
+      const csvCell = (v) => {
+        const s = String(v == null ? '' : v);
+        return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const lines = [['session_date', 'student', 'student_number', 'status', 'remarks'].join(',')];
+      (rows || []).forEach(r => {
+        lines.push([
+          fmtD(r.session_date), r.student_name, r.student_number, r.status, r.remarks || ''
+        ].map(csvCell).join(','));
+      });
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="attendance-${courseRows[0].course_code || courseId}.csv"`);
+      res.send(lines.join('\r\n'));
+    } catch (error) {
+      console.error('Attendance export error:', error);
+      req.flash('error_msg', 'Error exporting attendance');
+      res.redirect('/instructor/attendance/view');
+    }
+  }),
+
   showTakeAttendance: asyncHandler(async (req, res) => {
     try {
       const instructorId = req.user.id;
@@ -2008,6 +2103,7 @@ module.exports = {
           currentPage: 'attendance',
           courses: [],
           students: [],
+          sessions: [],
           selectedCourseId: null,
           sessionDate,
           attendance: {}
@@ -2025,6 +2121,21 @@ module.exports = {
 
       const students = await Attendance.getSession(selectedCourseId, sessionDate);
 
+      // Timetable sessions on the selected date (quick-jump chips)
+      const dayNum = (new Date(sessionDate + 'T00:00:00').getDay() + 6) % 7 + 1; // 1=Mon..7=Sun
+      let sessions = [];
+      try {
+        const [tRows] = await db.query(`
+          SELECT t.id, t.course_id, t.start_time, t.end_time, t.room,
+                 c.title as course_title, c.course_code
+          FROM timetable_entries t
+          JOIN courses c ON t.course_id = c.id
+          WHERE (t.teacher_id = ? OR c.teacher_id = ?) AND t.day_of_week = ?
+          ORDER BY t.start_time
+        `, [instructorId, instructorId, dayNum]);
+        sessions = tRows || [];
+      } catch { /* timetable optional */ }
+
       res.render('instructor/attendance/take', {
         title: 'Take Attendance - EduLMS',
         layout: 'layouts/instructor-layout',
@@ -2032,6 +2143,7 @@ module.exports = {
         currentPage: 'attendance',
         courses,
         students,
+        sessions,
         selectedCourseId,
         sessionDate,
         attendance: students.reduce((map, row) => {
@@ -2080,6 +2192,24 @@ module.exports = {
         }));
 
       await Attendance.recordSession(courseId, sessionDate, sanitized, instructorId);
+
+      // Notify students marked absent (dedupe per course + date)
+      const absent = sanitized.filter(r => r.status === 'absent');
+      if (absent.length) {
+        const [cRows] = await db.query('SELECT title FROM courses WHERE id = ?', [courseId]);
+        const courseTitle = cRows.length ? cRows[0].title : 'the course';
+        const dateKey = Number(String(sessionDate).replace(/-/g, '').slice(0, 8));
+        for (const rec of absent) {
+          await db.query(
+            'DELETE FROM notifications WHERE user_id = ? AND related_type = ? AND related_id = ? AND title = ?',
+            [rec.student_id, 'attendance', dateKey, 'Marked absent']
+          ).catch(() => {});
+          await db.query(
+            'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+            [rec.student_id, 'Marked absent', `You were marked absent in ${courseTitle} on ${sessionDate}.`, 'warning', dateKey, 'attendance']
+          ).catch(() => {});
+        }
+      }
 
       res.json({ success: true, message: `Attendance recorded for ${sanitized.length} student(s)` });
     } catch (error) {
