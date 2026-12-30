@@ -3,6 +3,7 @@
    conflicts resolved by majority. Rebuild minified: npm run build:css */
 
 /* ===== auth/register.ejs ===== */
+
 .wizard-steps {
     display: flex;
     align-items: center;
@@ -79,6 +80,7 @@
     }
 
 /* ===== features.ejs ===== */
+
 .bg-primary-soft {
     background-color: rgba(13, 110, 253, 0.1);
 }
@@ -101,6 +103,7 @@
 }
 
 /* ===== index.ejs ===== */
+
 .hero-section {
     background: var(--surface-2); /* stained white, matches portal sidebar */
     color: var(--ink-strong);
@@ -556,6 +559,7 @@
 }
 
 /* ===== partials/admin-header.ejs ===== */
+
 .admin-header {
     background: var(--surface);
     border-bottom: 1px solid var(--hairline);
@@ -677,19 +681,6 @@
     position: relative;
 }
 
-.dropdown-menu {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    background: var(--surface);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-lg);
-    min-width: 200px;
-    display: none;
-    z-index: 1000;
-}
-
 .dropdown:hover .dropdown-menu {
     display: block;
 }
@@ -735,14 +726,9 @@
     }
 
 /* ===== partials/flash-messages.ejs ===== */
+
 .flash-messages-container {
     animation: slideInDown 0.5s ease;
-}
-
-.alert {
-    border: none;
-    border-left: 4px solid;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 .alert-success {
@@ -765,10 +751,6 @@
     background: var(--info-tint);
 }
 
-.btn-close:focus {
-    box-shadow: none;
-}
-
 @keyframes slideInDown {
             from {
                 transform: translate3d(0, -100%, 0);
@@ -781,6 +763,7 @@
         }
 
 /* ===== partials/footer.ejs ===== */
+
 .main-footer {
     background: var(--brand);
     border-top: 3px solid var(--accent-ui);
@@ -807,6 +790,7 @@
 }
 
 /* ===== partials/form-modal.ejs ===== */
+
 .modal-backdrop.show {
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -829,6 +813,7 @@
 }
 
 /* ===== partials/header.ejs ===== */
+
 .header {
     background: var(--surface);
     border-bottom: 1px solid var(--hairline);
@@ -1015,6 +1000,7 @@ section[id] {
 }
 
 /* ===== partials/notifications.ejs ===== */
+
 .notifications-panel {
     max-height: 400px;
     overflow-y: auto;

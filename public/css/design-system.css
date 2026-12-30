@@ -1154,6 +1154,78 @@ a:hover {
     outline-offset: 2px;
 }
 
+/* ============ Mobile / small screens ============ */
+@media (max-width: 991.98px) {
+
+    .header .container,
+    .header-logged .container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .header-content {
+        height: auto;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    body {
+        font-size: 0.95rem;
+    }
+
+    h1, .h1 { font-size: 1.5rem; }
+    h2, .h2 { font-size: 1.3rem; }
+    h3, .h3 { font-size: 1.15rem; }
+    h4, .h4 { font-size: 1.05rem; }
+
+    .container, .container-fluid {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .card-body { padding: 1rem; }
+    .card-header { padding: 0.75rem 1rem; }
+
+    .modal-dialog { margin: 0.5rem; }
+    .modal-lg { max-width: calc(100vw - 1rem); }
+
+    .table { font-size: 0.85rem; }
+    .table thead th {
+        padding: 0.5rem 0.75rem;
+        white-space: nowrap;
+    }
+    .table tbody td,
+    .table tbody th { padding: 0.5rem 0.75rem; }
+
+    .stat-card { padding: 1rem; }
+    .stat-card .stat-value { font-size: 1.3rem; }
+    .dashboard-card .card-body { padding: 1rem; }
+
+    .btn-group .btn { padding: 0.4rem 0.6rem; }
+
+    .alert {
+        font-size: 0.875rem;
+        padding: 0.75rem 1rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .hb-bell, .hb-theme {
+        width: 36px;
+        height: 36px;
+    }
+
+    .nav-links { gap: 0.9rem; }
+
+    .form-control, .form-select, .btn { font-size: 0.9rem; }
+
+    .stat-card .stat-value { font-size: 1.15rem; }
+
+    .badge { font-size: 0.7rem; }
+}
+
 @media print {
     .portal-sidebar,
     .header,

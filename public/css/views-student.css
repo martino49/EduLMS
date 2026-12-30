@@ -3,6 +3,7 @@
    conflicts resolved by majority. Rebuild minified: npm run build:css */
 
 /* ===== student/calendar.ejs ===== */
+
 .cal-scroll {
     overflow-x: auto;
 }
@@ -130,6 +131,7 @@
 }
 
 /* ===== student/dashboard.ejs ===== */
+
 .welcome-banner {
     background: var(--brand);
     border-radius: 15px;
@@ -267,6 +269,7 @@
 }
 
 /* ===== student/id-card.ejs ===== */
+
 .id-card-header {
     background: var(--brand);
     color: #fff;
@@ -302,6 +305,7 @@
     }
 
 /* ===== student/payments/invoice.ejs ===== */
+
 @media print {
         .portal-sidebar,
         .header,

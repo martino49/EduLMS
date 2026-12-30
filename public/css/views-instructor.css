@@ -3,6 +3,7 @@
    conflicts resolved by majority. Rebuild minified: npm run build:css */
 
 /* ===== instructor/analytics.ejs ===== */
+
 .smaller {
     font-size: 0.7rem;
 }
@@ -20,21 +21,25 @@
 }
 
 /* ===== instructor/assignments/grade.ejs ===== */
+
 .min-vh-25 {
     min-height: 200px;
 }
 
 /* ===== instructor/assignments/list.ejs ===== */
+
 .bg-soft-info {
     background-color: rgba(13, 202, 240, 0.1);
 }
 
 /* ===== instructor/assignments/view.ejs ===== */
+
 .font-outfit {
     font-family: 'Outfit', sans-serif;
 }
 
 /* ===== instructor/calendar.ejs ===== */
+
 .cal-scroll {
     overflow-x: auto;
 }
@@ -164,6 +169,7 @@
 /* ===== instructor/courses/announcements.ejs ===== */
 
 /* ===== instructor/courses/list.ejs ===== */
+
 .stat-chip {
     width: 44px;
     height: 44px;
@@ -180,6 +186,7 @@
 /* ===== instructor/courses/progress.ejs ===== */
 
 /* ===== instructor/courses/students.ejs ===== */
+
 .avatar-sm {
     width: 32px;
     height: 32px;
@@ -188,6 +195,7 @@
 }
 
 /* ===== instructor/courses/view.ejs ===== */
+
 .stats-icon {
     width: 40px;
     height: 40px;
@@ -200,6 +208,7 @@
 }
 
 /* ===== instructor/dashboard.ejs ===== */
+
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -462,6 +471,7 @@
         }
 
 /* ===== instructor/grades/gradebook.ejs ===== */
+
 .sticky-col {
     position: sticky;
     left: 0;

@@ -3,44 +3,6 @@
    conflicts resolved by majority. Rebuild minified: npm run build:css */
 
 /* ===== admin/courses/create.ejs ===== */
-.breadcrumb {
-    color: var(--ink-muted);
-    font-size: 0.875rem;
-}
-
-.breadcrumb a {
-    color: var(--primary);
-    text-decoration: none;
-}
-
-.breadcrumb a:hover {
-    text-decoration: underline;
-}
-
-.row {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 1.5rem;
-}
-
-.card {
-    background: var(--surface);
-    border-radius: 8px;
-    box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.1);
-    border: none;
-    margin-bottom: 1.25rem;
-}
-
-.card-title {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--dark);
-    margin: 0;
-}
-
-.card-body {
-    padding: 1.25rem;
-}
 
 .form-group {
     margin-bottom: 1.25rem;
@@ -52,17 +14,6 @@
     margin-bottom: 0.5rem;
     display: block;
     font-size: 0.875rem;
-}
-
-.form-control, .form-select, .form-textarea {
-    width: 100%;
-    padding: 0.75rem;
-    border: 1px solid var(--hairline-strong);
-    border-radius: 6px;
-    font-size: 0.875rem;
-    background: var(--surface);
-    transition: all 0.3s;
-    font-family: inherit;
 }
 
 .form-textarea {
@@ -108,22 +59,6 @@
     margin-top: 1.5rem;
     padding-top: 1rem;
     border-top: 1px solid var(--hairline);
-}
-
-.btn-primary {
-    background: var(--primary);
-    color: white;
-}
-
-.btn-secondary {
-    background: var(--ink-muted);
-    color: white;
-}
-
-.btn-secondary:hover {
-    background: var(--ink-muted);
-    color: white;
-    text-decoration: none;
 }
 
 .tips {
@@ -204,16 +139,11 @@
     }
 
 /* ===== admin/courses/edit.ejs ===== */
+
 .course-subtitle {
     color: var(--ink-muted);
     font-size: 0.875rem;
     margin: 0;
-}
-
-.btn-danger:hover {
-    background: var(--danger);
-    color: white;
-    text-decoration: none;
 }
 
 .course-stats h6 {
@@ -234,6 +164,7 @@
 }
 
 /* ===== admin/courses/list.ejs ===== */
+
 .page-header {
     display: flex;
     justify-content: space-between;
@@ -251,25 +182,6 @@
 .header-actions {
     display: flex;
     gap: 0.75rem;
-}
-
-.btn {
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-weight: 500;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    transition: all 0.3s;
-    border: none;
-    cursor: pointer;
-}
-
-.btn-primary:hover {
-    background: var(--primary-dark);
-    color: white;
-    text-decoration: none;
 }
 
 .btn-outline-primary {
@@ -305,27 +217,10 @@
     margin: 0;
 }
 
-.card-header {
-    background: var(--surface);
-    border-bottom: 1px solid var(--hairline);
-    padding: 1rem 1.25rem;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
 .filters {
     display: flex;
     gap: 0.75rem;
     align-items: center;
-}
-
-.form-control, .form-select {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--hairline-strong);
-    border-radius: 6px;
-    font-size: 0.875rem;
-    background: var(--surface);
 }
 
 .form-control:focus, .form-select:focus {
@@ -409,30 +304,6 @@
     gap: 0.5rem;
 }
 
-.btn-sm {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
-    border-radius: 4px;
-}
-
-.btn-info {
-    background: var(--info);
-    color: white;
-    border: none;
-}
-
-.btn-warning {
-    background: var(--warning);
-    color: white;
-    border: none;
-}
-
-.btn-danger {
-    background: var(--danger);
-    color: white;
-    border: none;
-}
-
 .text-center {
     text-align: center;
 }
@@ -502,6 +373,7 @@
 }
 
 /* ===== admin/courses/manage.ejs ===== */
+
 .course-header {
     background: var(--surface);
     border-radius: 8px;
@@ -595,18 +467,6 @@
     margin-top: 1rem;
 }
 
-.btn-success:hover {
-    background: var(--accent-dark);
-    color: white;
-    text-decoration: none;
-}
-
-.btn-warning:hover {
-    background: var(--warning);
-    color: white;
-    text-decoration: none;
-}
-
 .recent-activity {
     background: var(--surface);
     border-radius: 8px;
@@ -670,6 +530,7 @@
     }
 
 /* ===== admin/courses/view.ejs ===== */
+
 .course-overview {
     display: grid;
     grid-template-columns: 1fr 2fr;
@@ -914,6 +775,7 @@
     }
 
 /* ===== admin/dashboard.ejs ===== */
+
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -1133,6 +995,7 @@
     }
 
 /* ===== admin/finance/overview.ejs ===== */
+
 .page-description {
     color: var(--ink-muted);
     font-size: 0.875rem;
@@ -1301,6 +1164,7 @@
     }
 
 /* ===== admin/finance/payments.ejs ===== */
+
 .bg-success-light {
     background-color: rgba(28, 200, 138, 0.1);
 }
@@ -1317,12 +1181,6 @@
     font-family: 'Courier New', Courier, monospace;
 }
 
-.btn-icon {
-    color: var(--ink-subtle);
-    border: none;
-    background: transparent;
-}
-
 .hover-primary:hover {
     color: var(--brand-ui);
 }
@@ -1336,6 +1194,7 @@
 }
 
 /* ===== admin/finance/revenue-reports.ejs ===== */
+
 .stat-card .stat-label {
     font-size: 0.7rem;
     font-weight: 700;
@@ -1362,6 +1221,7 @@
 }
 
 /* ===== admin/profile/view.ejs ===== */
+
 .admin-profile-container {
     padding: 2rem;
 }
@@ -1497,6 +1357,7 @@
 /* ===== admin/reports/financial-reports.ejs ===== */
 
 /* ===== admin/system/audit-logs.ejs ===== */
+
 .text-xs {
     font-size: 0.7rem;
 }
@@ -1506,6 +1367,7 @@
 /* ===== admin/users/change-password.ejs ===== */
 
 /* ===== admin/users/create.ejs ===== */
+
 .role-specific-fields {
     padding: 1rem;
     background: var(--surface-2);
@@ -1521,6 +1383,7 @@
 }
 
 /* ===== admin/users/edit.ejs ===== */
+
 .user-subtitle {
     color: var(--ink-muted);
     font-size: 0.875rem;
@@ -1540,6 +1403,7 @@
 }
 
 /* ===== admin/users/instructors.ejs ===== */
+
 .user-info {
     display: flex;
     align-items: center;
@@ -1571,6 +1435,7 @@
 }
 
 /* ===== admin/users/list.ejs ===== */
+
 .user-avatar {
     width: 40px;
     height: 40px;
@@ -1594,15 +1459,10 @@
     color: white;
 }
 
-.btn-success {
-    background: var(--success);
-    color: white;
-    border: none;
-}
-
 /* ===== admin/users/students.ejs ===== */
 
 /* ===== admin/users/view.ejs ===== */
+
 .user-profile {
     display: grid;
     grid-template-columns: 1fr 2fr;

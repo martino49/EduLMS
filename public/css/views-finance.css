@@ -3,6 +3,7 @@
    conflicts resolved by majority. Rebuild minified: npm run build:css */
 
 /* ===== finance/dashboard.ejs ===== */
+
 .stat-card {
     display: flex;
     align-items: center;
@@ -37,6 +38,7 @@
 }
 
 /* ===== finance/invoices/generate.ejs ===== */
+
 .invoice-preview {
     font-size: 0.9rem;
 }
@@ -58,18 +60,15 @@
     font-size: 0.8rem;
 }
 
-.card-header {
-    background-color: var(--surface-2);
-    border-bottom: 1px solid var(--hairline-strong);
-}
-
 /* ===== finance/invoices/view.ejs ===== */
+
 @media print {
         .invoice-actions, .breadcrumb, nav, aside, .sidebar, footer, .btn { display: none !important; }
         .invoice-doc { box-shadow: none !important; border: 1px solid var(--hairline-strong) !important; }
     }
 
 /* ===== finance/payments/records.ejs ===== */
+
 #recordsTable tbody tr:hover {
     background-color: rgba(0, 66, 137, 0.05);
 }
@@ -83,6 +82,7 @@
 }
 
 /* ===== finance/reports/financial.ejs ===== */
+
 @media print {
         .portal-sidebar,
         .header,
