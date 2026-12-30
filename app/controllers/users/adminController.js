@@ -512,6 +512,34 @@ const AdminController = {
         }
       }
 
+      // Protect records tied to this person: never delete an account
+      // with enrolments, submissions, payments or owned teaching content.
+      const [enr] = await pool.execute('SELECT COUNT(*) as n FROM enrollments WHERE student_id = ?', [userId]);
+      if (Number(enr[0].n) > 0) {
+        req.flash('error', 'Cannot delete: this user has course enrolments. Deactivate the account instead.');
+        return res.redirect('/admin/users');
+      }
+      const [subs] = await pool.execute('SELECT COUNT(*) as n FROM submissions WHERE student_id = ?', [userId]);
+      if (Number(subs[0].n) > 0) {
+        req.flash('error', 'Cannot delete: this user has submission history. Deactivate the account instead.');
+        return res.redirect('/admin/users');
+      }
+      const [pays] = await pool.execute('SELECT COUNT(*) as n FROM payments WHERE student_id = ?', [userId]);
+      if (Number(pays[0].n) > 0) {
+        req.flash('error', 'Cannot delete: this user has payment records. Deactivate the account instead.');
+        return res.redirect('/admin/users');
+      }
+      const [asgs] = await pool.execute('SELECT COUNT(*) as n FROM assignments WHERE teacher_id = ?', [userId]);
+      const [crses] = await pool.execute('SELECT COUNT(*) as n FROM courses WHERE teacher_id = ? OR instructor_id = ?', [userId, userId]);
+      if (Number(asgs[0].n) > 0 || Number(crses[0].n) > 0) {
+        req.flash('error', 'Cannot delete: this instructor still owns courses or assignments. Reassign or remove them first.');
+        return res.redirect('/admin/users');
+      }
+
+      // Safe to remove — clear this person's own activity data first
+      await pool.execute('DELETE FROM notifications WHERE user_id = ?', [userId]);
+      await pool.execute('UPDATE audit_logs SET user_id = NULL WHERE user_id = ?', [userId]);
+      await pool.execute('DELETE FROM students WHERE user_id = ?', [userId]);
       await pool.execute('DELETE FROM users WHERE id = ?', [userId]);
 
       req.flash('success', 'User deleted successfully');
@@ -950,6 +978,33 @@ const AdminController = {
         return res.redirect('/admin/courses');
       }
 
+      // Protect student data: never delete a course with enrolled
+      // students or submitted work.
+      const [enrolled] = await pool.execute(
+        'SELECT COUNT(*) as n FROM enrollments WHERE course_id = ?',
+        [courseId]
+      );
+      if (Number(enrolled[0].n) > 0) {
+        req.flash('error', `Cannot delete: ${enrolled[0].n} student(s) are enrolled in this course. Deactivate it instead, or remove the enrolments first.`);
+        return res.redirect('/admin/courses');
+      }
+
+      const [subs] = await pool.execute(
+        `SELECT COUNT(*) as n FROM submissions s
+         JOIN assignments a ON s.assignment_id = a.id
+         WHERE a.course_id = ?`,
+        [courseId]
+      );
+      if (Number(subs[0].n) > 0) {
+        req.flash('error', `Cannot delete: students have ${subs[0].n} submission(s) recorded in this course. Deactivate it instead.`);
+        return res.redirect('/admin/courses');
+      }
+
+      // No students involved — remove the course's own records, then the course
+      await pool.execute('DELETE FROM course_evaluations WHERE course_id = ?', [courseId]);
+      await pool.execute('DELETE FROM course_materials WHERE course_id = ?', [courseId]);
+      await pool.execute('DELETE FROM timetable_entries WHERE course_id = ?', [courseId]);
+      await pool.execute('DELETE FROM assignments WHERE course_id = ?', [courseId]);
       await pool.execute('DELETE FROM courses WHERE id = ?', [courseId]);
 
       req.flash('success', 'Course deleted successfully');
