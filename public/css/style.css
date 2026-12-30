@@ -146,7 +146,6 @@ a:hover {
 /* Navigation & Sidebar Softening */
 .sidebar, .dashboard-sidebar {
     background: var(--surface-1);
-    border-right: 1px solid var(--surface-3);
     box-shadow: var(--shadow-sm);
 }
 
