@@ -1910,15 +1910,26 @@ const AdminController = {
 
   async backupManagement(req, res) {
     try {
+      // Real database footprint stats — no fake backup state
+      const [sizeRows] = await pool.execute(`
+        SELECT COALESCE(SUM(data_length + index_length), 0) as bytes, COUNT(*) as tables
+        FROM information_schema.TABLES
+        WHERE table_schema = DATABASE()
+      `);
+      const [auditCount] = await pool.execute('SELECT COUNT(*) as n FROM audit_logs');
+      const bytes = Number(sizeRows[0]?.bytes || 0);
+      const sizeLabel = bytes >= 1048576
+        ? (bytes / 1048576).toFixed(1) + ' MB'
+        : (bytes / 1024).toFixed(1) + ' KB';
       res.render('admin/system/backup', {
         title: 'Backup & Restore - EduLMS',
         layout: 'layouts/admin-layout',
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'system',
         backupInfo: {
-          lastBackup: '2024-01-01 12:00:00',
-          backupSize: '2.5 GB',
-          backupStatus: 'Completed'
+          dbSize: sizeLabel,
+          tableCount: Number(sizeRows[0]?.tables || 0),
+          auditEvents: Number(auditCount[0]?.n || 0)
         }
       });
     } catch (error) {

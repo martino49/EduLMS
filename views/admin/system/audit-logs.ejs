@@ -103,14 +103,38 @@
                 </table>
             </div>
         </div>
-        <div class="card-footer bg-white border-0 py-3">
-            <nav aria-label="Audit log pagination">
-                <ul class="pagination pagination-sm m-0 justify-content-center">
-                    <li class="page-item disabled"><a class="page-item link" href="#">Previous</a></li>
-                    <li class="page-item active"><a class="page-item link" href="#">1</a></li>
-                    <li class="page-item"><a class="page-item link" href="#">Next</a></li>
-                </ul>
-            </nav>
+        <div class="card-footer bg-white border-0 py-3 text-center">
+            <% if (typeof pagination !== 'undefined' && pagination && pagination.totalPages > 1) { %>
+                <%
+                    const qf = [];
+                    if (typeof filters !== 'undefined' && filters) {
+                        if (filters.action) qf.push('action=' + encodeURIComponent(filters.action));
+                        if (filters.search) qf.push('search=' + encodeURIComponent(filters.search));
+                    }
+                    const qs = qf.length ? qf.join('&') + '&' : '';
+                    const maxPages = Math.min(pagination.totalPages, 7);
+                %>
+                <nav aria-label="Audit log pagination">
+                    <ul class="pagination pagination-sm m-0 justify-content-center">
+                        <li class="page-item <%= pagination.current <= 1 ? 'disabled' : '' %>">
+                            <a class="page-link" href="/system/audit-logs?<%= qs %>page=<%= Math.max(1, pagination.current - 1) %>">Previous</a>
+                        </li>
+                        <% for (let p = 1; p <= maxPages; p++) { %>
+                        <li class="page-item <%= p === pagination.current ? 'active' : '' %>">
+                            <a class="page-link" href="/system/audit-logs?<%= qs %>page=<%= p %>"><%= p %></a>
+                        </li>
+                        <% } %>
+                        <li class="page-item <%= pagination.current >= pagination.totalPages ? 'disabled' : '' %>">
+                            <a class="page-link" href="/system/audit-logs?<%= qs %>page=<%= Math.min(pagination.totalPages, pagination.current + 1) %>">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+            <% } else { %>
+                <span class="text-muted small">
+                    Showing the <%= (auditLogs || []).length %> most recent entries ·
+                    <a href="/system/audit-logs/export" class="text-decoration-none">export CSV</a>
+                </span>
+            <% } %>
         </div>
     </div>
 </div>
