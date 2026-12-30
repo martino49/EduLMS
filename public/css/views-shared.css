@@ -773,20 +773,18 @@
     color: var(--accent-ui);
 }
 
-<% if (isSlim) {
-    %>
-    .main-footer-slim {
+.main-footer-slim {
     background: transparent;
     border-top: 1px solid var(--hairline);
     color: var(--ink-muted);
-    }
-    .main-footer-slim a {
+}
+
+.main-footer-slim a {
     color: var(--ink-muted);
-    }
-    .main-footer-slim a:hover {
+}
+
+.main-footer-slim a:hover {
     color: var(--brand-ui);
-    }
-    <%
 }
 
 /* ===== partials/form-modal.ejs ===== */
