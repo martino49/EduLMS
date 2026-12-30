@@ -163,6 +163,35 @@ const AdminController = {
       `);
       const ms = monthStats[0] || {};
 
+      // Real recent-activity feed for the dashboard card
+      const [feedRows] = await pool.execute(`
+        SELECT * FROM (
+          (SELECT 'signup' as type, u.created_at as at,
+                  CONCAT(u.name, ' joined as ', r.name) as txt
+           FROM users u JOIN roles r ON u.role_id = r.id)
+          UNION ALL
+          (SELECT 'payment', p.created_at,
+                  CONCAT(u.name, ' paid KES ', FORMAT(p.amount, 0))
+           FROM payments p JOIN users u ON p.student_id = u.id
+           WHERE p.status = 'completed')
+          UNION ALL
+          (SELECT 'enrollment', e.enrolled_at,
+                  CONCAT(u.name, ' enrolled in ', c.title)
+           FROM enrollments e
+           JOIN users u ON e.student_id = u.id
+           JOIN courses c ON e.course_id = c.id)
+          UNION ALL
+          (SELECT 'submission', s.submitted_at,
+                  CONCAT(u.name, ' submitted ', a.title)
+           FROM submissions s
+           JOIN users u ON s.student_id = u.id
+           JOIN assignments a ON s.assignment_id = a.id
+           WHERE s.status <> 'draft')
+        ) feed
+        ORDER BY at DESC
+        LIMIT 6
+      `);
+
       // Safely get current user with initials
       const currentUser = getUserWithInitials(req.user || {});
 
@@ -188,7 +217,8 @@ const AdminController = {
         kpi: {
           funnel: funnelRows[0] || {},
           monthly: (monthlyRows || []).slice().reverse()
-        }
+        },
+        recentActivity: feedRows || []
       });
     } catch (error) {
       console.error('Admin dashboard error:', error);

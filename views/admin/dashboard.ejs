@@ -204,34 +204,41 @@
                 <a href="/notifications/" class="btn btn-sm btn-outline-primary">View All</a>
             </div>
             <div class="card-body">
+                <%
+                    const ago = (d) => {
+                        if (!d) return '';
+                        const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
+                        if (isNaN(s)) return '';
+                        if (s < 60) return 'just now';
+                        if (s < 3600) return Math.floor(s / 60) + 'm ago';
+                        if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+                        return Math.floor(s / 86400) + 'd ago';
+                    };
+                    const evIcons = {
+                        signup: ['user', 'fa-user-plus'],
+                        payment: ['payment', 'fa-money-bill-wave'],
+                        enrollment: ['user', 'fa-user-graduate'],
+                        submission: ['course', 'fa-inbox']
+                    };
+                %>
                 <div class="activity-list">
-                    <div class="activity-item">
-                        <div class="activity-icon user">
-                            <i class="fas fa-user-plus"></i>
+                    <% if (typeof recentActivity !== 'undefined' && recentActivity && recentActivity.length > 0) { %>
+                        <% recentActivity.forEach(function (ev) {
+                            const ic = evIcons[ev.type] || ['system', 'fa-circle'];
+                        %>
+                        <div class="activity-item">
+                            <div class="activity-icon <%= ic[0] %>">
+                                <i class="fas <%= ic[1] %>"></i>
+                            </div>
+                            <div class="activity-content">
+                                <div class="activity-text"><%= ev.txt %></div>
+                                <div class="activity-time"><%= ago(ev.at) %></div>
+                            </div>
                         </div>
-                        <div class="activity-content">
-                            <div class="activity-text">New student registration</div>
-                            <div class="activity-time">2 minutes ago</div>
-                        </div>
-                    </div>
-                    <div class="activity-item">
-                        <div class="activity-icon payment">
-                            <i class="fas fa-money-bill-wave"></i>
-                        </div>
-                        <div class="activity-content">
-                            <div class="activity-text">Payment processed</div>
-                            <div class="activity-time">1 hour ago</div>
-                        </div>
-                    </div>
-                    <div class="activity-item">
-                        <div class="activity-icon course">
-                            <i class="fas fa-book"></i>
-                        </div>
-                        <div class="activity-content">
-                            <div class="activity-text">Course material updated</div>
-                            <div class="activity-time">3 hours ago</div>
-                        </div>
-                    </div>
+                        <% }); %>
+                    <% } else { %>
+                        <p class="text-muted small text-center py-3 mb-0">No platform activity yet.</p>
+                    <% } %>
                 </div>
             </div>
         </div>

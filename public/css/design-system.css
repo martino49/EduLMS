@@ -822,11 +822,20 @@ a:hover {
     color: var(--brand-ui);
 }
 
-/* Logos are navy-on-transparent — invert in dark so they stay visible */
-[data-theme='dark'] .sb-logo,
-[data-theme='dark'] .header .logo {
-    filter: brightness(0) invert(1);
-    opacity: 0.92;
+/* Logos: swap to the dark wordmark variant in dark theme */
+.sb-logo-dark,
+.logo-dark {
+    display: none;
+}
+
+[data-theme='dark'] .sb-logo:not(.sb-logo-dark),
+[data-theme='dark'] .header .logo:not(.logo-dark) {
+    display: none;
+}
+
+[data-theme='dark'] .sb-logo-dark,
+[data-theme='dark'] .logo-dark {
+    display: block;
 }
 
 /* ============ Dark-theme utility corrections ============
