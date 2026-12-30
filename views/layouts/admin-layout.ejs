@@ -158,6 +158,16 @@
 
     <!-- Portal Sidebar -->
     <link rel="stylesheet" href="/css/sidebar.css">
+    <script>
+        // EduLMS theme: apply persisted/system theme before first paint
+        try {
+            var __edulmsTheme = localStorage.getItem('edulms-theme');
+            if (__edulmsTheme === 'dark' || (!__edulmsTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        } catch (e) { }
+    </script>
+    <link rel="stylesheet" href="/css/design-system.css">
 </head>
 
 <body>
@@ -193,6 +203,7 @@
             sidebar.classList.toggle('show');
         }
     </script>
+    <script src="/js/theme.js"></script>
 </body>
 
 </html>
