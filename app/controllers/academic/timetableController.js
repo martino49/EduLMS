@@ -58,37 +58,156 @@ function localDateStr(d) {
 
 
 
-const timetableController = {
-  // GET /instructor/timetable
-  instructorTimetable: async (req, res) => {
-    try {
-      const [entries] = await db.query(
-        ENTRY_SELECT + ' WHERE c.teacher_id = ? ORDER BY t.day_of_week, t.start_time',
-        [req.user.id]
-      );
-      const [courses] = await db.query(
-        "SELECT id, title, course_code FROM courses WHERE teacher_id = ? AND status = 'active' ORDER BY title",
-        [req.user.id]
-      );
-      const [cohortRows] = await db.query(
-        COHORT_FORM_QUERY + ' AND c.teacher_id = ? ORDER BY c.title, co.name',
-        [req.user.id]
-      );
-      res.render('instructor/timetable', {
-        title: 'My Timetable - EduLMS',
-        layout: 'layouts/instructor-layout',
-        currentUser: req.user,
-        currentPage: 'timetable',
-        entries,
-        courses,
-        cohortsByCourse: groupCohortsByCourse(cohortRows),
-        days: DAY_NAMES
+// Combined instructor schedule: weekly timetable + month calendar on one page
+const renderInstructorSchedule = async (req, res, forcedTab) => {
+  try {
+    const instructorId = req.user.id;
+    const tab = forcedTab || (req.query.tab === 'calendar' ? 'calendar' : 'timetable');
+
+    const [entries] = await db.query(
+      ENTRY_SELECT + ' WHERE c.teacher_id = ? ORDER BY t.day_of_week, t.start_time',
+      [instructorId]
+    );
+    const [courses] = await db.query(
+      "SELECT id, title, course_code FROM courses WHERE teacher_id = ? AND status = 'active' ORDER BY title",
+      [instructorId]
+    );
+    const [cohortRows] = await db.query(
+      COHORT_FORM_QUERY + ' AND c.teacher_id = ? ORDER BY c.title, co.name',
+      [instructorId]
+    );
+
+    const now = new Date();
+    let year = parseInt(req.query.year, 10);
+    let month = parseInt(req.query.month, 10);
+    if (!year || year < 2000 || year > 2100) year = now.getFullYear();
+    if (!month || month < 1 || month > 12) month = now.getMonth() + 1;
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const monthStart = `${year}-${pad(month)}-01`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const monthEnd = `${year}-${pad(month)}-${pad(lastDay)}`;
+
+    const [deadlines] = await db.query(`
+      SELECT a.id, a.title, a.status,
+             DATE_FORMAT(a.due_date, '%Y-%m-%d') as due_str,
+             DATE_FORMAT(a.due_date, '%H:%i') as due_time,
+             c.title as course_title, c.course_code, c.id as course_id
+      FROM assignments a
+      JOIN courses c ON a.course_id = c.id
+      WHERE a.teacher_id = ? AND a.due_date IS NOT NULL
+        AND DATE(a.due_date) BETWEEN ? AND ?
+      ORDER BY a.due_date ASC
+    `, [instructorId, monthStart, monthEnd]);
+    const [cohorts] = await db.query(`
+      SELECT co.id, co.name, co.intake_period, co.start_date, co.end_date, co.status,
+             DATE_FORMAT(co.start_date, '%Y-%m-%d') as start_str,
+             DATE_FORMAT(co.end_date, '%Y-%m-%d') as end_str,
+             c.title as course_title, c.course_code,
+             (SELECT COUNT(*) FROM enrollments e WHERE e.cohort_id = co.id) as enrollment_count
+      FROM cohorts co
+      JOIN courses c ON co.course_id = c.id
+      WHERE c.teacher_id = ?
+      ORDER BY c.title, co.name
+    `, [instructorId]);
+
+    const eventsByDate = {};
+    const pushEvent = (date, ev) => {
+      if (!date) return;
+      (eventsByDate[date] = eventsByDate[date] || []).push(ev);
+    };
+    const inMonth = (dateStr) => dateStr >= monthStart && dateStr <= monthEnd;
+
+    for (let day = 1; day <= lastDay; day++) {
+      const d = new Date(year, month - 1, day);
+      const dow = d.getDay() === 0 ? 7 : d.getDay();
+      const dateStr = localDateStr(d);
+      entries.forEach(e => {
+        if (Number(e.day_of_week) !== dow) return;
+        pushEvent(dateStr, {
+          type: 'class',
+          title: e.course_title,
+          time: String(e.start_time).slice(0, 5) + ' - ' + String(e.end_time).slice(0, 5),
+          detail: [e.room, e.cohort_name].filter(Boolean).join(' · '),
+          url: '/instructor/courses/' + e.course_id
+        });
       });
-    } catch (error) {
-      console.error('Instructor timetable error:', error);
-      req.flash('error_msg', 'Error loading timetable');
-      res.redirect('/instructor/dashboard');
     }
+    deadlines.forEach(a => {
+      pushEvent(a.due_str, {
+        type: 'deadline',
+        title: a.title,
+        time: a.due_time,
+        detail: a.course_code + (a.status === 'published' ? '' : ' · ' + a.status),
+        url: '/instructor/assignments/' + a.id
+      });
+    });
+    cohorts.forEach(co => {
+      const startStr = co.start_str;
+      const endStr = co.end_str;
+      if (startStr && inMonth(startStr)) {
+        pushEvent(startStr, { type: 'period', title: co.course_title + ' — ' + co.name + ' starts', time: '', detail: co.intake_period || '', url: null });
+      }
+      if (endStr && inMonth(endStr)) {
+        pushEvent(endStr, { type: 'period', title: co.course_title + ' — ' + co.name + ' ends', time: '', detail: co.intake_period || '', url: null });
+      }
+    });
+
+    const typeOrder = { class: 0, deadline: 1, period: 2 };
+    Object.values(eventsByDate).forEach(list => {
+      list.sort((a, b) => (typeOrder[a.type] - typeOrder[b.type]) || String(a.time).localeCompare(String(b.time)));
+    });
+
+    const firstDow = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+    const todayStr = localDateStr(now);
+    const cells = [];
+    for (let i = 0; i < firstDow; i++) cells.push(null);
+    for (let day = 1; day <= lastDay; day++) {
+      const dateStr = `${year}-${pad(month)}-${pad(day)}`;
+      cells.push({ day, dateStr, isToday: dateStr === todayStr, events: eventsByDate[dateStr] || [] });
+    }
+    while (cells.length % 7 !== 0) cells.push(null);
+
+    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const prev = month === 1 ? { y: year - 1, m: 12 } : { y: year, m: month - 1 };
+    const next = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
+
+    res.render('instructor/schedule', {
+      title: 'Schedule - EduLMS',
+      layout: 'layouts/instructor-layout',
+      currentUser: req.user,
+      currentPage: tab === 'calendar' ? 'calendar' : 'timetable',
+      tab,
+      entries,
+      courses,
+      cohortsByCourse: groupCohortsByCourse(cohortRows),
+      days: DAY_NAMES,
+      year,
+      month,
+      monthLabel: MONTH_NAMES[month - 1] + ' ' + year,
+      cells,
+      prevUrl: '/instructor/schedule?tab=calendar&year=' + prev.y + '&month=' + prev.m,
+      nextUrl: '/instructor/schedule?tab=calendar&year=' + next.y + '&month=' + next.m,
+      isCurrentMonth: year === now.getFullYear() && month === now.getMonth() + 1,
+      cohorts,
+      eventCount: Object.values(eventsByDate).reduce((sum, list) => sum + list.length, 0)
+    });
+  } catch (error) {
+    console.error('Instructor schedule error:', error);
+    req.flash('error_msg', 'Error loading schedule');
+    res.redirect('/instructor/dashboard');
+  }
+};
+
+const timetableController = {
+  // GET /instructor/schedule — combined weekly timetable + month calendar (?tab=timetable|calendar)
+  instructorSchedule: async (req, res) => {
+    await renderInstructorSchedule(req, res, req.query.tab === 'calendar' ? 'calendar' : 'timetable');
+  },
+
+  // GET /instructor/timetable — legacy URL; renders the merged page on the timetable tab
+  instructorTimetable: async (req, res) => {
+    await renderInstructorSchedule(req, res, 'timetable');
   },
 
   // POST /instructor/timetable/create
@@ -384,127 +503,9 @@ const timetableController = {
   },
 
   // GET /instructor/calendar — full month grid (?year=&month=)
+  // GET /instructor/calendar — legacy URL; renders the merged page on the calendar tab
   instructorCalendar: async (req, res) => {
-    try {
-      const now = new Date();
-      let year = parseInt(req.query.year, 10);
-      let month = parseInt(req.query.month, 10);
-      if (!year || year < 2000 || year > 2100) year = now.getFullYear();
-      if (!month || month < 1 || month > 12) month = now.getMonth() + 1;
-
-      const pad = (n) => String(n).padStart(2, '0');
-      const monthStart = `${year}-${pad(month)}-01`;
-      const lastDay = new Date(year, month, 0).getDate();
-      const monthEnd = `${year}-${pad(month)}-${pad(lastDay)}`;
-
-      const [entries] = await db.query(
-        ENTRY_SELECT + ' WHERE c.teacher_id = ? ORDER BY t.day_of_week, t.start_time',
-        [req.user.id]
-      );
-      const [deadlines] = await db.query(`
-        SELECT a.id, a.title, a.status,
-               DATE_FORMAT(a.due_date, '%Y-%m-%d') as due_str,
-               DATE_FORMAT(a.due_date, '%H:%i') as due_time,
-               c.title as course_title, c.course_code, c.id as course_id
-        FROM assignments a
-        JOIN courses c ON a.course_id = c.id
-        WHERE a.teacher_id = ? AND a.due_date IS NOT NULL
-          AND DATE(a.due_date) BETWEEN ? AND ?
-        ORDER BY a.due_date ASC
-      `, [req.user.id, monthStart, monthEnd]);
-      const [cohorts] = await db.query(`
-        SELECT co.id, co.name, co.intake_period, co.start_date, co.end_date, co.status,
-               DATE_FORMAT(co.start_date, '%Y-%m-%d') as start_str,
-               DATE_FORMAT(co.end_date, '%Y-%m-%d') as end_str,
-               c.title as course_title, c.course_code,
-               (SELECT COUNT(*) FROM enrollments e WHERE e.cohort_id = co.id) as enrollment_count
-        FROM cohorts co
-        JOIN courses c ON co.course_id = c.id
-        WHERE c.teacher_id = ?
-        ORDER BY c.title, co.name
-      `, [req.user.id]);
-
-      const eventsByDate = {};
-      const pushEvent = (date, ev) => {
-        if (!date) return;
-        (eventsByDate[date] = eventsByDate[date] || []).push(ev);
-      };
-      const inMonth = (dateStr) => dateStr >= monthStart && dateStr <= monthEnd;
-
-      for (let day = 1; day <= lastDay; day++) {
-        const d = new Date(year, month - 1, day);
-        const dow = d.getDay() === 0 ? 7 : d.getDay();
-        const dateStr = localDateStr(d);
-        entries.forEach(e => {
-          if (Number(e.day_of_week) !== dow) return;
-          pushEvent(dateStr, {
-            type: 'class',
-            title: e.course_title,
-            time: String(e.start_time).slice(0, 5) + ' - ' + String(e.end_time).slice(0, 5),
-            detail: [e.room, e.cohort_name].filter(Boolean).join(' · '),
-            url: '/instructor/courses/' + e.course_id
-          });
-        });
-      }
-      deadlines.forEach(a => {
-        pushEvent(a.due_str, {
-          type: 'deadline',
-          title: a.title,
-          time: a.due_time,
-          detail: a.course_code + (a.status === 'published' ? '' : ' · ' + a.status),
-          url: '/instructor/assignments/' + a.id
-        });
-      });
-      cohorts.forEach(co => {
-        const startStr = co.start_str;
-        const endStr = co.end_str;
-        if (startStr && inMonth(startStr)) {
-          pushEvent(startStr, { type: 'period', title: co.course_title + ' — ' + co.name + ' starts', time: '', detail: co.intake_period || '', url: null });
-        }
-        if (endStr && inMonth(endStr)) {
-          pushEvent(endStr, { type: 'period', title: co.course_title + ' — ' + co.name + ' ends', time: '', detail: co.intake_period || '', url: null });
-        }
-      });
-
-      const typeOrder = { class: 0, deadline: 1, period: 2 };
-      Object.values(eventsByDate).forEach(list => {
-        list.sort((a, b) => (typeOrder[a.type] - typeOrder[b.type]) || String(a.time).localeCompare(String(b.time)));
-      });
-
-      const firstDow = (new Date(year, month - 1, 1).getDay() + 6) % 7;
-      const todayStr = localDateStr(now);
-      const cells = [];
-      for (let i = 0; i < firstDow; i++) cells.push(null);
-      for (let day = 1; day <= lastDay; day++) {
-        const dateStr = `${year}-${pad(month)}-${pad(day)}`;
-        cells.push({ day, dateStr, isToday: dateStr === todayStr, events: eventsByDate[dateStr] || [] });
-      }
-      while (cells.length % 7 !== 0) cells.push(null);
-
-      const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-      const prev = month === 1 ? { y: year - 1, m: 12 } : { y: year, m: month - 1 };
-      const next = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
-
-      res.render('instructor/calendar', {
-        title: 'My Calendar - EduLMS',
-        layout: 'layouts/instructor-layout',
-        currentUser: req.user,
-        currentPage: 'calendar',
-        year,
-        month,
-        monthLabel: MONTH_NAMES[month - 1] + ' ' + year,
-        cells,
-        prevUrl: '/instructor/calendar?year=' + prev.y + '&month=' + prev.m,
-        nextUrl: '/instructor/calendar?year=' + next.y + '&month=' + next.m,
-        isCurrentMonth: year === now.getFullYear() && month === now.getMonth() + 1,
-        cohorts,
-        eventCount: Object.values(eventsByDate).reduce((sum, list) => sum + list.length, 0)
-      });
-    } catch (error) {
-      console.error('Instructor calendar error:', error);
-      req.flash('error_msg', 'Error loading calendar');
-      res.redirect('/instructor/dashboard');
-    }
+    await renderInstructorSchedule(req, res, 'calendar');
   },
 
   // GET /instructor/calendar/export.ics — downloadable calendar (weekly classes + deadlines)

@@ -1,0 +1,24 @@
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link <%= tab === 'timetable' ? 'active' : '' %>" data-bs-toggle="tab"
+            data-bs-target="#pane-timetable" type="button" role="tab"
+            title="Your weekly class schedule across all courses">
+            <i class="fas fa-calendar-alt me-1"></i>Weekly Timetable
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link <%= tab === 'calendar' ? 'active' : '' %>" data-bs-toggle="tab"
+            data-bs-target="#pane-calendar" type="button" role="tab"
+            title="Classes, assignment deadlines and cohort dates by month">
+            <i class="fas fa-calendar-days me-1"></i>Month Calendar
+        </button>
+    </li>
+</ul>
+<div class="tab-content">
+    <div class="tab-pane fade <%= tab === 'timetable' ? 'show active' : '' %>" id="pane-timetable" role="tabpanel">
+        <%- include('./timetable') %>
+    </div>
+    <div class="tab-pane fade <%= tab === 'calendar' ? 'show active' : '' %>" id="pane-calendar" role="tabpanel">
+        <%- include('./calendar') %>
+    </div>
+</div>

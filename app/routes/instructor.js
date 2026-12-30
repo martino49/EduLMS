@@ -119,7 +119,8 @@ router.post('/upload/grades', instructorController.uploadGrades);
 router.get('/communication/students', instructorController.studentCommunication);
 router.post('/communication/send-message', instructorController.sendMessageToStudents);
 
-// Timetable Management
+// Schedule (combined timetable + calendar) and legacy timetable/calendar URLs
+router.get('/schedule', timetableController.instructorSchedule);
 router.get('/timetable', timetableController.instructorTimetable);
 router.post('/timetable/create', timetableController.createEntry);
 router.post('/timetable/delete/:id', timetableController.deleteEntry);

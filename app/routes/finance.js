@@ -33,7 +33,7 @@ router.post('/fees/delete/:id', financeController.deleteFee);
 // Student routes
 router.get('/students', financeController.groupedStudents);
 router.get('/students/fee-statements', financeController.studentFeeStatements);
-router.get('/students/outstanding', financeController.outstandingFees);
+router.get('/students/outstanding', financeController.outstandingReminders);
 router.get('/students/payment-history/:id', financeController.viewStudentPayments);
 
 // Reports routes

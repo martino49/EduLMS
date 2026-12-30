@@ -43,11 +43,8 @@
             <a class="sb-item <%= cp === '/instructor/attendance/view' ? 'active' : '' %>" href="/instructor/attendance/view">
                 <i class="fas fa-user-check"></i><span class="sb-item-text">Attendance</span>
             </a>
-            <a class="sb-item <%= cp === '/instructor/timetable' ? 'active' : '' %>" href="/instructor/timetable">
-                <i class="fas fa-calendar-alt"></i><span class="sb-item-text">Timetable</span>
-            </a>
-            <a class="sb-item <%= cp === '/instructor/calendar' ? 'active' : '' %>" href="/instructor/calendar">
-                <i class="fas fa-calendar-days"></i><span class="sb-item-text">Calendar</span>
+            <a class="sb-item <%= (cp === '/instructor/schedule' || cp === '/instructor/timetable' || cp === '/instructor/calendar') ? 'active' : '' %>" href="/instructor/schedule" title="Weekly timetable and month calendar">
+                <i class="fas fa-calendar-days"></i><span class="sb-item-text">Schedule</span>
             </a>
         </div>
     </nav>

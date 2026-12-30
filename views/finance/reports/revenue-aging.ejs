@@ -1,0 +1,24 @@
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link <%= tab === 'revenue' ? 'active' : '' %>" data-bs-toggle="tab"
+            data-bs-target="#pane-revenue" type="button" role="tab"
+            title="Revenue charts and report generation">
+            <i class="fas fa-chart-pie me-1"></i>Revenue Analysis
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link <%= tab === 'aging' ? 'active' : '' %>" data-bs-toggle="tab"
+            data-bs-target="#pane-aging" type="button" role="tab"
+            title="Outstanding balances bucketed by age">
+            <i class="fas fa-hourglass-half me-1"></i>Aging Report
+        </button>
+    </li>
+</ul>
+<div class="tab-content">
+    <div class="tab-pane fade <%= tab === 'revenue' ? 'show active' : '' %>" id="pane-revenue" role="tabpanel">
+        <%- include('./export') %>
+    </div>
+    <div class="tab-pane fade <%= tab === 'aging' ? 'show active' : '' %>" id="pane-aging" role="tabpanel">
+        <%- include('../reports-aging') %>
+    </div>
+</div>

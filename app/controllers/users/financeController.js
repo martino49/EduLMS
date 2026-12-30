@@ -19,7 +19,7 @@ const localToday = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-const renderReportsForm = async (req, res, oldFilters = {}) => {
+const renderReportsForm = async (req, res, oldFilters = {}, tab = 'revenue') => {
   let departments = [];
   let academicYears = [];
   let semesters = [];
@@ -60,9 +60,27 @@ const renderReportsForm = async (req, res, oldFilters = {}) => {
     byDept = dRows || [];
   } catch { /* charts are optional */ }
 
-  res.render('finance/reports/export', {
-    title: 'Generate Reports - EduLMS',
+  // Aging locals (the combined page hosts both the Revenue and Aging tabs)
+  let buckets = {}, totals = {}, grandTotal = 0, studentCount = 0;
+  try {
+    const rows = await computeOutstanding();
+    buckets = { '0-30': [], '31-60': [], '61-90': [], '90+': [], unknown: [] };
+    rows.forEach(r => { buckets[agingBucket(r.ageDays)].push(r); });
+    Object.keys(buckets).forEach(k => {
+      totals[k] = buckets[k].reduce((s, r) => s + Number(r.balance || 0), 0);
+    });
+    grandTotal = rows.reduce((s, r) => s + Number(r.balance || 0), 0);
+    studentCount = rows.length;
+  } catch (agingError) {
+    console.error('Aging locals error:', agingError.message);
+  }
+
+  res.render('finance/reports/revenue-aging', {
+    title: 'Revenue & Aging - EduLMS',
     layout: 'layouts/finance-layout',
+    currentUser: req.user,
+    currentPage: 'reports',
+    tab,
     reportTypes: REPORT_TYPES,
     feeTypes: Object.values(FEE_TYPES),
     departments,
@@ -72,7 +90,12 @@ const renderReportsForm = async (req, res, oldFilters = {}) => {
     oldFilters,
     monthly,
     byDept,
-    currentPage: 'reports'
+    buckets,
+    totals,
+    grandTotal,
+    studentCount,
+    pageTitle: tab === 'aging' ? 'Aging / Arrears Report' : 'Revenue Analysis',
+    breadcrumbs: [{ title: 'Revenue & Aging', url: '/finance/reports', active: true }]
   });
 };
 
@@ -891,10 +914,10 @@ const financeController = {
   },
 
   // Outstanding fees
-  outstandingFees: async (req, res) => {
+  // Combined Outstanding + Reminders page (?tab=reminders selects the Reminders tab)
+  outstandingReminders: async (req, res) => {
+    const tab = req.query.tab === 'reminders' ? 'reminders' : 'outstanding';
     try {
-      const page = parseInt(req.query.page) || 1;
-      const limit = parseInt(req.query.limit) || 20;
       const department = req.query.department || '';
       const min_balance = req.query.min_balance || '';
 
@@ -912,26 +935,46 @@ const financeController = {
         ORDER BY c.department
       `);
 
-      res.render('finance/students/outstanding', {
-        title: 'Outstanding Fees - EduLMS',
+      const debtors = await computeOutstanding();
+      const [lastRows] = await db.query(
+        "SELECT MAX(created_at) as last_sent FROM notifications WHERE related_type = 'reminder'"
+      );
+      const [recent] = await db.query(`
+        SELECT related_id FROM notifications
+        WHERE related_type = 'reminder' AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+      `);
+      const recentSet = new Set(recent.map(r => Number(r.related_id)));
+
+      res.render('finance/students/outstanding-reminders', {
+        title: 'Outstanding & Reminders - EduLMS',
         layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: tab === 'reminders' ? 'reminders' : 'students',
+        tab,
         outstandingFees: outstandingData.outstandingFees,
         summary: outstandingData.summary,
         filters,
         departments: departments.map(row => row.department),
-        currentPage: 'students'
+        debtors,
+        eligibleCount: debtors.filter(r => !recentSet.has(Number(r.id))).length,
+        lastSent: lastRows[0] ? lastRows[0].last_sent : null
       });
     } catch (error) {
-      console.error('Outstanding fees error:', error);
+      console.error('Outstanding/reminders error:', error);
       req.flash('error_msg', 'Error loading outstanding fees');
-      res.render('finance/students/outstanding', {
-        title: 'Outstanding Fees - EduLMS',
+      res.render('finance/students/outstanding-reminders', {
+        title: 'Outstanding & Reminders - EduLMS',
         layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'students',
+        tab: 'outstanding',
         outstandingFees: [],
         summary: {},
         filters: {},
         departments: [],
-        currentPage: 'students'
+        debtors: [],
+        eligibleCount: 0,
+        lastSent: null
       });
     }
   },
@@ -1461,27 +1504,10 @@ const financeController = {
 
   // ==================== AGING (ARREARS) REPORT ====================
 
+  // GET /finance/reports/aging — legacy URL; renders the combined Revenue & Aging page on the aging tab
   agingReport: async (req, res) => {
     try {
-      const rows = await computeOutstanding();
-      const buckets = { '0-30': [], '31-60': [], '61-90': [], '90+': [], unknown: [] };
-      rows.forEach(r => { buckets[agingBucket(r.ageDays)].push(r); });
-      const totals = {};
-      Object.keys(buckets).forEach(k => {
-        totals[k] = buckets[k].reduce((s, r) => s + Number(r.balance || 0), 0);
-      });
-      res.render('finance/reports-aging', {
-        title: 'Aging Report - EduLMS',
-        layout: 'layouts/finance-layout',
-        currentUser: req.user,
-        currentPage: 'reports',
-        buckets,
-        totals,
-        grandTotal: rows.reduce((s, r) => s + Number(r.balance || 0), 0),
-        studentCount: rows.length,
-        pageTitle: 'Aging / Arrears Report',
-        breadcrumbs: [{ title: 'Aging Report', url: '/finance/reports/aging', active: true }]
-      });
+      await renderReportsForm(req, res, {}, 'aging');
     } catch (error) {
       console.error('Aging report error:', error);
       req.flash('error_msg', 'Error loading aging report');
@@ -1625,33 +1651,10 @@ const financeController = {
 
   // ==================== PAYMENT REMINDERS ====================
 
+  // GET /finance/reminders — legacy URL; renders the combined Outstanding page on the Reminders tab
   remindersPage: async (req, res) => {
-    try {
-      const rows = await computeOutstanding();
-      const [lastRows] = await db.query(
-        "SELECT MAX(created_at) as last_sent FROM notifications WHERE related_type = 'reminder'"
-      );
-      const [recent] = await db.query(`
-        SELECT related_id FROM notifications
-        WHERE related_type = 'reminder' AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-      `);
-      const recentSet = new Set(recent.map(r => Number(r.related_id)));
-      res.render('finance/reminders', {
-        title: 'Payment Reminders - EduLMS',
-        layout: 'layouts/finance-layout',
-        currentUser: req.user,
-        currentPage: 'reminders',
-        debtors: rows,
-        eligibleCount: rows.filter(r => !recentSet.has(Number(r.id))).length,
-        lastSent: lastRows[0] ? lastRows[0].last_sent : null,
-        pageTitle: 'Payment Reminders',
-        breadcrumbs: [{ title: 'Reminders', url: '/finance/reminders', active: true }]
-      });
-    } catch (error) {
-      console.error('Reminders page error:', error);
-      req.flash('error_msg', 'Error loading reminders');
-      res.redirect('/finance/dashboard');
-    }
+    req.query.tab = 'reminders';
+    return financeController.outstandingReminders(req, res);
   },
 
   sendReminders: async (req, res) => {

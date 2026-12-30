@@ -1,0 +1,24 @@
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link <%= tab === 'outstanding' ? 'active' : '' %>" data-bs-toggle="tab"
+            data-bs-target="#pane-outstanding" type="button" role="tab"
+            title="Students with outstanding balances">
+            <i class="fas fa-exclamation-triangle me-1"></i>Outstanding
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link <%= tab === 'reminders' ? 'active' : '' %>" data-bs-toggle="tab"
+            data-bs-target="#pane-reminders" type="button" role="tab"
+            title="Notify students with balances (7-day dedupe)">
+            <i class="fas fa-bell me-1"></i>Reminders
+        </button>
+    </li>
+</ul>
+<div class="tab-content">
+    <div class="tab-pane fade <%= tab === 'outstanding' ? 'show active' : '' %>" id="pane-outstanding" role="tabpanel">
+        <%- include('./outstanding') %>
+    </div>
+    <div class="tab-pane fade <%= tab === 'reminders' ? 'show active' : '' %>" id="pane-reminders" role="tabpanel">
+        <%- include('../reminders') %>
+    </div>
+</div>

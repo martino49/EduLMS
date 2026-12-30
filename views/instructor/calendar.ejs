@@ -1,18 +1,14 @@
 <%
   const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 %>
-<div class="container-fluid py-2">
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
             <h4 class="fw-bold mb-1">My Calendar</h4>
             <p class="text-muted mb-0">Your monthly teaching schedule, assignment deadlines and cohort dates.</p>
         </div>
         <div class="d-flex gap-2">
-            <a href="/instructor/calendar/export.ics" class="btn btn-sm btn-outline-success">
+            <a href="/instructor/calendar/export.ics" class="btn btn-sm btn-outline-success" title="Download classes and deadlines as an .ics calendar">
                 <i class="fas fa-calendar-download me-1"></i>Export .ics
-            </a>
-            <a href="/instructor/timetable" class="btn btn-sm btn-outline-primary">
-                <i class="fas fa-clock me-1"></i>Full Timetable
             </a>
         </div>
     </div>
@@ -112,4 +108,3 @@
             <% } %>
         </div>
     </div>
-</div>
