@@ -21,4 +21,15 @@
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeAll();
     });
+
+    // After navigation, keep the sidebar parked on the active item so the
+    // current section stays visible without re-scrolling on every page.
+    document.addEventListener('DOMContentLoaded', function () {
+        try {
+            var active = document.querySelector('.portal-sidebar .sb-item.active');
+            if (active && typeof active.scrollIntoView === 'function') {
+                active.scrollIntoView({ block: 'center', inline: 'nearest' });
+            }
+        } catch (e) { /* non-fatal */ }
+    });
 })();
