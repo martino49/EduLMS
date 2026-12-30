@@ -107,7 +107,7 @@ module.exports = {
     try {
       const instructorId = req.user.id;
 
-      const [profile, recentSubmissions, coursesForGrading, loadRowsRaw] = await Promise.all([
+      const [profile, recentSubmissions, coursesForGrading, loadRowsRaw, gradeRows, enrollRows] = await Promise.all([
         Instructor.getProfile(instructorId),
         db.query(`
           SELECT s.*, u.name as student_name, a.title as assignment_title, c.title as course_title
@@ -129,8 +129,39 @@ module.exports = {
           WHERE t.teacher_id = ? OR c.teacher_id = ?
           GROUP BY c.id
           ORDER BY c.title
-        `, [instructorId, instructorId]).then(([r]) => r)
+        `, [instructorId, instructorId]).then(([r]) => r),
+        db.query(`
+          SELECT 'grade' as kind, g.graded_at as at, u.name as student_name,
+                 a.title as assignment_title, c.title as course_title
+          FROM grades g
+          JOIN submissions s ON g.submission_id = s.id
+          JOIN users u ON s.student_id = u.id
+          JOIN assignments a ON s.assignment_id = a.id
+          JOIN courses c ON a.course_id = c.id
+          WHERE c.teacher_id = ? AND g.graded_at IS NOT NULL
+          ORDER BY g.graded_at DESC
+          LIMIT 5
+        `, [instructorId]).then(([r]) => r),
+        db.query(`
+          SELECT 'enrollment' as kind, e.enrolled_at as at, u.name as student_name,
+                 c.title as course_title
+          FROM enrollments e
+          JOIN users u ON e.student_id = u.id
+          JOIN courses c ON e.course_id = c.id
+          WHERE c.teacher_id = ?
+          ORDER BY e.enrolled_at DESC
+          LIMIT 5
+        `, [instructorId]).then(([r]) => r)
       ]);
+
+      const activity = [
+        ...(recentSubmissions || []).map((s) => ({
+          kind: 'submission', at: s.submitted_at, student_name: s.student_name,
+          detail: s.assignment_title, course_title: s.course_title
+        })),
+        ...(gradeRows || []),
+        ...(enrollRows || [])
+      ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 8);
 
       const teachingLoad = loadRowsRaw || [];
       const totalHours = Math.round(
@@ -146,7 +177,8 @@ module.exports = {
         recentSubmissions,
         coursesForGrading: coursesForGrading.assignments || [],
         teachingLoad,
-        totalHours
+        totalHours,
+        activity
       });
     } catch (error) {
       console.error('Instructor dashboard error:', error);
@@ -2615,6 +2647,45 @@ const instructorId = req.user.id;
         GROUP BY letter_grade
       `, [instructorId]);
 
+// Real quality metrics (these replace the old hardcoded badges)
+  const [metrics] = await db.query(`
+    SELECT
+      (SELECT COUNT(*) FROM submissions s
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        WHERE c.teacher_id = ? AND s.status <> 'draft' AND s.is_late = 0) as on_time,
+      (SELECT COUNT(*) FROM submissions s
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        WHERE c.teacher_id = ? AND s.status <> 'draft') as graded_base,
+      (SELECT COUNT(*) FROM grades g
+        JOIN submissions s ON g.submission_id = s.id
+        JOIN assignments a ON s.assignment_id = a.id
+        JOIN courses c ON a.course_id = c.id
+        WHERE c.teacher_id = ?) as graded_count,
+      (SELECT ROUND(AVG(ce.rating), 1) FROM course_evaluations ce
+        JOIN courses c ON ce.course_id = c.id
+        WHERE c.teacher_id = ?) as avg_rating,
+      (SELECT COUNT(*) FROM course_evaluations ce
+        JOIN courses c ON ce.course_id = c.id
+        WHERE c.teacher_id = ?) as rating_count
+  `, [instructorId, instructorId, instructorId, instructorId, instructorId]);
+
+  // Per-course breakdown (right column of the distribution card)
+  const [courseRows] = await db.query(`
+    SELECT c.id, c.title, c.course_code,
+           (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'active') as enrolled,
+           (SELECT COUNT(*) FROM submissions s JOIN assignments a ON s.assignment_id = a.id
+             WHERE a.course_id = c.id AND s.status <> 'draft') as submissions,
+           (SELECT ROUND(AVG(g.points_earned / a.max_points * 100), 1) FROM grades g
+             JOIN submissions s ON g.submission_id = s.id
+             JOIN assignments a ON s.assignment_id = a.id
+             WHERE a.course_id = c.id) as avg_percent
+    FROM courses c
+    WHERE c.teacher_id = ?
+    ORDER BY c.title
+  `, [instructorId]);
+
 res.render('instructor/analytics', {
       title: 'Analytics - EduLMS',
       layout: 'layouts/instructor-layout',
@@ -2622,6 +2693,8 @@ res.render('instructor/analytics', {
       currentPage: 'analytics',
       stats: stats[0],
       grades: gradeDistribution,
+      metrics: metrics[0] || {},
+      courseRows: courseRows || [],
       pageTitle: 'Performance Analytics',
         breadcrumbs: [
           { title: 'Analytics', url: '/instructor/analytics', active: true }

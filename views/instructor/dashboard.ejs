@@ -144,46 +144,44 @@
                     <h5 class="card-title mb-0">
                         <i class="fas fa-history me-2"></i>Recent Activity
                     </h5>
-                    <a href="/instructor/notifications" class="btn btn-sm btn-outline-primary">View All</a>
+                    <a href="/instructor/submissions" class="btn btn-sm btn-outline-primary" title="View all submissions">View All</a>
                 </div>
                 <div class="card-body">
+                    <%
+                        const timeAgo = (d) => {
+                            if (!d) return '';
+                            const mins = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 60000));
+                            if (mins < 1) return 'just now';
+                            if (mins < 60) return mins + ' min ago';
+                            const hrs = Math.round(mins / 60);
+                            if (hrs < 24) return hrs + (hrs === 1 ? ' hr ago' : ' hrs ago');
+                            const days = Math.round(hrs / 24);
+                            return days + (days === 1 ? ' day ago' : ' days ago');
+                        };
+                    %>
                     <div class="activity-list">
+                        <% if (typeof activity !== 'undefined' && activity.length > 0) {
+                            activity.forEach(function (ev) {
+                                const icon = ev.kind === 'grade' ? 'award' : (ev.kind === 'enrollment' ? 'user-plus' : 'file-upload');
+                                const iconClass = ev.kind === 'grade' ? 'payment' : (ev.kind === 'enrollment' ? 'user' : 'course');
+                                const text = ev.kind === 'enrollment'
+                                    ? ev.student_name + ' enrolled in ' + ev.course_title
+                                    : ev.student_name + (ev.kind === 'grade' ? ' received a grade on ' : ' submitted ') + ev.detail;
+                        %>
                         <div class="activity-item">
-                            <div class="activity-icon user">
-                                <i class="fas fa-user-plus"></i>
+                            <div class="activity-icon <%= iconClass %>">
+                                <i class="fas fa-<%= icon %>"></i>
                             </div>
                             <div class="activity-content">
-                                <div class="activity-text">New student registration completed</div>
-                                <div class="activity-time">2 minutes ago</div>
+                                <div class="activity-text"><%= text %></div>
+                                <div class="activity-time"><%= timeAgo(ev.at) %></div>
                             </div>
                         </div>
-                        <div class="activity-item">
-                            <div class="activity-icon payment">
-                                <i class="fas fa-money-bill-wave"></i>
-                            </div>
-                            <div class="activity-content">
-                                <div class="activity-text">Payment processed successfully</div>
-                                <div class="activity-time">1 hour ago</div>
-                            </div>
-                        </div>
-                        <div class="activity-item">
-                            <div class="activity-icon course">
-                                <i class="fas fa-book"></i>
-                            </div>
-                            <div class="activity-content">
-                                <div class="activity-text">New course material uploaded</div>
-                                <div class="activity-time">3 hours ago</div>
-                            </div>
-                        </div>
-                        <div class="activity-item">
-                            <div class="activity-icon system">
-                                <i class="fas fa-cog"></i>
-                            </div>
-                            <div class="activity-content">
-                                <div class="activity-text">System backup completed</div>
-                                <div class="activity-time">5 hours ago</div>
-                            </div>
-                        </div>
+                        <% });
+                        } else { %>
+                        <p class="text-muted small mb-0">No recent activity yet. Submissions, grades and new
+                            enrollments will appear here.</p>
+                        <% } %>
                     </div>
                 </div>
             </div>
