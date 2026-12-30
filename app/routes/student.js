@@ -21,6 +21,7 @@ router.get('/courses', studentController.getCourses);
 router.get('/courses/enroll', studentController.showAvailableCourses);
 router.get('/courses/:courseId', studentController.viewCourse);
 router.post('/courses/:courseId/enroll', studentController.enrollInCourse);
+router.post('/programs/:programId/enroll', studentController.enrollInProgram);
 router.get('/courses/:courseId/certificate', studentController.getCertificate);
 router.post('/courses/:courseId/evaluate', studentController.evaluateCourse);
 

@@ -111,4 +111,11 @@
         </div>
     </div>
     <% } %>
+    <% if (Number(summary.waivers || 0) > 0) { %>
+    <div class="card-footer bg-white py-3 border-top">
+        <div class="small text-muted">
+            <i class="fas fa-graduation-cap me-1"></i>Scholarships / waivers of <%= kes(summary.waivers) %> are applied to your outstanding balance.
+        </div>
+    </div>
+    <% } %>
 </div>

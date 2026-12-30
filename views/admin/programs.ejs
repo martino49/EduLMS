@@ -1,0 +1,201 @@
+<%
+  function deptOptions(selected) {
+    let out = '<option value="">No department</option>';
+    ((typeof departments !== 'undefined' && departments) ? departments : []).forEach(function (d) {
+      out += '<option value="' + d + '"' + (d === selected ? ' selected' : '') + '>' + d + '</option>';
+    });
+    return out;
+  }
+%>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h1 class="h3 mb-1" style="color:#004289"><i class="fas fa-sitemap me-2"></i>Programs &amp; Tracks</h1>
+            <p class="text-muted mb-0 small">Bundle related courses into tracks (e.g. App Development → Kotlin, Swift, React Native). Students can enrol into a whole program at once.</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Programs
+                        <span class="badge bg-secondary ms-2"><%= (typeof programs !== 'undefined' && programs) ? programs.length : 0 %></span>
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Program</th>
+                                    <th>Department</th>
+                                    <th class="text-center">Duration</th>
+                                    <th>Courses</th>
+                                    <th>Status</th>
+                                    <th class="text-end pe-4">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof programs !== 'undefined' && programs && programs.length > 0) { %>
+                                    <% programs.forEach(function (p) { %>
+                                <tr id="program-<%= p.id %>">
+                                    <td class="ps-4">
+                                        <div class="fw-semibold"><%= p.name %></div>
+                                        <% if (p.description) { %><small class="text-muted"><%= p.description %></small><% } %>
+                                    </td>
+                                    <td><%= p.department || '—' %></td>
+                                    <td class="text-center"><%= p.duration_weeks ? p.duration_weeks + ' wks' : '—' %></td>
+                                    <td>
+                                        <% if (p.courses && p.courses.length > 0) { %>
+                                            <% p.courses.forEach(function (c) { %>
+                                                <span class="badge bg-light text-dark border mb-1"><%= c.course_code %></span>
+                                            <% }); %>
+                                        <% } else { %>
+                                            <span class="text-muted small">No courses yet</span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <span class="badge <%= p.is_active ? 'bg-success' : 'bg-secondary' %>"><%= p.is_active ? 'Active' : 'Inactive' %></span>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary" type="button"
+                                                data-bs-toggle="collapse" data-bs-target="#editProgram<%= p.id %>"
+                                                title="Edit"><i class="fas fa-edit"></i></button>
+                                            <form method="POST" action="/admin/programs/<%= p.id %>/delete" class="d-inline ms-1"
+                                                onsubmit="return confirm('Delete this program? Enrolled students keep their course enrolments.');">
+                                                <button type="submit" class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="6" class="border-0 p-0">
+                                        <div class="collapse" id="editProgram<%= p.id %>">
+                                            <div class="card card-body bg-light border-0 rounded-0 p-3">
+                                                <form method="POST" action="/admin/programs/<%= p.id %>/edit" class="row g-2">
+                                                    <div class="col-md-4">
+                                                        <label class="form-label small" for="pg_name_<%= p.id %>">Name *</label>
+                                                        <input type="text" class="form-control form-control-sm" id="pg_name_<%= p.id %>"
+                                                            name="name" required maxlength="150" value="<%= p.name %>">
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <label class="form-label small" for="pg_dept_<%= p.id %>">Department</label>
+                                                        <select class="form-select form-select-sm" id="pg_dept_<%= p.id %>" name="department">
+                                                            <% (departments || []).forEach(function (d) { %>
+                                                            <option value="<%= d %>" <%= p.department === d ? 'selected' : '' %>><%= d %></option>
+                                                            <% }); %>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <label class="form-label small" for="pg_dur_<%= p.id %>">Duration (weeks)</label>
+                                                        <input type="number" class="form-control form-control-sm" id="pg_dur_<%= p.id %>"
+                                                            name="duration_weeks" min="1" max="200" value="<%= p.duration_weeks || '' %>">
+                                                    </div>
+                                                    <div class="col-md-3 d-flex align-items-end">
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="checkbox" name="is_active" id="pg_active_<%= p.id %>" <%= p.is_active ? 'checked' : '' %>>
+                                                            <label class="form-check-label small" for="pg_active_<%= p.id %>">Active</label>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-12">
+                                                        <label class="form-label small" for="pg_desc_<%= p.id %>">Description</label>
+                                                        <input type="text" class="form-control form-control-sm" id="pg_desc_<%= p.id %>"
+                                                            name="description" maxlength="1000" value="<%= p.description || '' %>">
+                                                    </div>
+                                                    <div class="col-12">
+                                                        <label class="form-label small">Courses in this program</label>
+                                                        <div class="border rounded bg-white p-2" style="max-height: 180px; overflow-y: auto;">
+                                                            <% (courses || []).forEach(function (c) { %>
+                                                            <div class="form-check">
+                                                                <input class="form-check-input" type="checkbox" name="courses" value="<%= c.id %>"
+                                                                    id="pgc_<%= p.id %>_<%= c.id %>"
+                                                                    <%= (p.courses || []).some(x => Number(x.id) === Number(c.id)) ? 'checked' : '' %>>
+                                                                <label class="form-check-label small" for="pgc_<%= p.id %>_<%= c.id %>">
+                                                                    <%= c.course_code %> — <%= c.title %> <span class="text-muted">(<%= c.department || 'No dept' %>)</span>
+                                                                </label>
+                                                            </div>
+                                                            <% }); %>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-12">
+                                                        <button type="submit" class="btn btn-sm btn-primary mt-1">
+                                                            <i class="fas fa-save me-1"></i>Update Program
+                                                        </button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="6" class="text-center py-5 text-muted">
+                                        <i class="fas fa-sitemap fa-2x mb-2 opacity-50 d-block"></i>
+                                        No programs yet. Create one to bundle courses into enrol-able tracks.
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>New Program</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="/admin/programs/create">
+                        <div class="mb-3">
+                            <label class="form-label" for="pg_new_name">Name *</label>
+                            <input type="text" class="form-control" id="pg_new_name" name="name" required maxlength="150"
+                                placeholder="e.g. Software Engineering Track">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="pg_new_dept">Department</label>
+                            <select class="form-select" id="pg_new_dept" name="department">
+                                <option value="">No department</option>
+                                <% (departments || []).forEach(function (d) { %>
+                                <option value="<%= d %>"><%= d %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="pg_new_dur">Duration (weeks)</label>
+                            <input type="number" class="form-control" id="pg_new_dur" name="duration_weeks" min="1" max="200"
+                                placeholder="e.g. 24">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="pg_new_desc">Description</label>
+                            <textarea class="form-control" id="pg_new_desc" name="description" rows="2" maxlength="1000"
+                                placeholder="What this program covers..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Courses</label>
+                            <div class="border rounded p-2" style="max-height: 220px; overflow-y: auto;">
+                                <% (courses || []).forEach(function (c) { %>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="courses" value="<%= c.id %>"
+                                        id="pgnew_<%= c.id %>">
+                                    <label class="form-check-label small" for="pgnew_<%= c.id %>">
+                                        <%= c.course_code %> — <%= c.title %> <span class="text-muted">(<%= c.department || 'No dept' %>)</span>
+                                    </label>
+                                </div>
+                                <% }); %>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-save me-1"></i>Create Program
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

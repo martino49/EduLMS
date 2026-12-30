@@ -184,6 +184,19 @@ exports.dashboard = async (req, res) => {
       ? Math.round(coursesWithProgress.reduce((sum, course) => sum + course.progress, 0) / coursesWithProgress.length)
       : 0;
 
+    // School-wide announcements (course-scoped ones live on the course page)
+    let schoolAnnouncements = [];
+    try {
+      const [annRows] = await db.query(`
+        SELECT an.title, an.content, an.type, an.created_at
+        FROM announcements an
+        WHERE an.course_id IS NULL AND an.is_active = 1 AND an.audience IN ('all', 'students')
+        ORDER BY an.created_at DESC
+        LIMIT 3
+      `);
+      schoolAnnouncements = annRows || [];
+    } catch { /* announcements optional */ }
+
     // Get certificates count (placeholder - implement based on your logic)
     const certificatesCount = completedCourses;
 
@@ -206,7 +219,8 @@ exports.dashboard = async (req, res) => {
         averageProgress: averageProgress,
         certificates: certificatesCount
       },
-      achievements: achievements
+      achievements: achievements,
+      schoolAnnouncements
     });
 
   } catch (error) {
@@ -527,10 +541,32 @@ exports.showAvailableCourses = async (req, res) => {
       return c.cohortOptions.length > 0;
     });
 
+    const enrolledIds = new Set(activeRows.map(r => Number(r.course_id)));
+    let programs = [];
+    try {
+      const [programRows] = await db.query(
+        'SELECT id, name, department, description, duration_weeks FROM programs WHERE is_active = 1 ORDER BY name'
+      );
+      for (const p of programRows) {
+        const [pc] = await db.query(`
+          SELECT c.id, c.title, c.course_code
+          FROM program_courses pc
+          JOIN courses c ON pc.course_id = c.id
+          WHERE pc.program_id = ?
+          ORDER BY c.title
+        `, [p.id]);
+        p.courses = pc;
+        p.enrolledCount = pc.filter(c => enrolledIds.has(Number(c.id))).length;
+        p.complete = pc.length > 0 && p.enrolledCount === pc.length;
+      }
+      programs = programRows;
+    } catch { /* programs are optional */ }
+
     res.render('student/courses/enroll', {
       title: 'Available Courses',
       user: { ...req.user, initials: Helpers.generateInitials(req.user) },
       courses: visible,
+      programs,
       currentPage: 'enroll'
     });
   } catch (error) {
@@ -674,6 +710,54 @@ exports.enrollInCourse = async (req, res) => {
   } catch (error) {
     console.error('Enroll in course error:', error);
     req.flash('error', 'Error enrolling in course');
+    res.redirect('/student/courses/enroll');
+  }
+};
+
+exports.enrollInProgram = async (req, res) => {
+  try {
+    const { programId } = req.params;
+    const studentId = req.user.id;
+
+    const [pRows] = await db.query('SELECT id, name FROM programs WHERE id = ? AND is_active = 1', [programId]);
+    if (!pRows.length) {
+      req.flash('error', 'Program not found');
+      return res.redirect('/student/courses/enroll');
+    }
+
+    const [pc] = await db.query('SELECT course_id FROM program_courses WHERE program_id = ?', [programId]);
+    if (!pc.length) {
+      req.flash('error', 'This program has no courses yet');
+      return res.redirect('/student/courses/enroll');
+    }
+
+    let added = 0;
+    let skipped = 0;
+    for (const row of pc) {
+      const [existing] = await db.query(
+        "SELECT id FROM enrollments WHERE student_id = ? AND course_id = ? AND status IN ('active', 'completed')",
+        [studentId, row.course_id]
+      );
+      if (existing.length) {
+        skipped++;
+        continue;
+      }
+      await db.query(
+        "INSERT INTO enrollments (student_id, course_id, cohort_id, status) VALUES (?, ?, NULL, 'active')",
+        [studentId, row.course_id]
+      );
+      added++;
+    }
+
+    if (added === 0) {
+      req.flash('error', 'You are already enrolled in all courses of this program');
+    } else {
+      req.flash('success', `Enrolled in ${added} course${added === 1 ? '' : 's'} of "${pRows[0].name}"${skipped ? ` (${skipped} already enrolled)` : ''}`);
+    }
+    res.redirect('/student/courses/enroll');
+  } catch (error) {
+    console.error('Enroll in program error:', error);
+    req.flash('error', 'Error enrolling in program');
     res.redirect('/student/courses/enroll');
   }
 };
@@ -1078,8 +1162,10 @@ exports.getCourseGrades = async (req, res) => {
 };
 
 async function computeFeeBalance(studentId) {
+  // Department-scoped fee structures only apply when the student is enrolled
+  // in a course of that department; NULL/empty department = applies to everyone.
   const [fees] = await db.query(`
-    SELECT fs.id, fs.name, fs.fee_type, fs.amount, fs.due_date, fs.academic_year, fs.semester,
+    SELECT fs.id, fs.name, fs.fee_type, fs.department, fs.amount, fs.due_date, fs.academic_year, fs.semester,
            COALESCE(paid.paid_total, 0) as paid_total,
            (fs.amount - COALESCE(paid.paid_total, 0)) as balance
     FROM fee_structures fs
@@ -1090,8 +1176,13 @@ async function computeFeeBalance(studentId) {
       GROUP BY fee_structure_id
     ) paid ON paid.fee_structure_id = fs.id
     WHERE fs.is_active = 1
+      AND (fs.department IS NULL OR fs.department = '' OR EXISTS (
+        SELECT 1 FROM enrollments e2
+        JOIN courses c2 ON e2.course_id = c2.id
+        WHERE e2.student_id = ? AND c2.department = fs.department
+      ))
     ORDER BY balance DESC, fs.fee_type, fs.name
-  `, [studentId]);
+  `, [studentId, studentId]);
 
   const [unallocRows] = await db.query(`
     SELECT COALESCE(SUM(amount), 0) as unallocated
@@ -1100,6 +1191,13 @@ async function computeFeeBalance(studentId) {
   `, [studentId]);
   const unallocated = Number(unallocRows[0].unallocated || 0);
 
+  const [waiverRows] = await db.query(`
+    SELECT COALESCE(SUM(amount), 0) as waivers
+    FROM waivers
+    WHERE student_id = ? AND status = 'active'
+  `, [studentId]);
+  const waivers = Number(waiverRows[0].waivers || 0);
+
   const summary = fees.reduce((acc, f) => {
     acc.totalDue += Number(f.amount || 0);
     acc.totalPaid += Number(f.paid_total || 0);
@@ -1107,7 +1205,8 @@ async function computeFeeBalance(studentId) {
   }, { totalDue: 0, totalPaid: 0 });
   summary.totalPaid += unallocated;
   summary.unallocated = unallocated;
-  summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid);
+  summary.waivers = waivers;
+  summary.outstanding = Math.max(0, summary.totalDue - summary.totalPaid - waivers);
 
   return { fees, summary };
 }
@@ -1183,9 +1282,23 @@ exports.getCertificate = async (req, res) => {
     }
 
     const pdfService = require('../../services/pdfService');
+    let certSettings = {};
+    try {
+      const [setRows] = await db.query(`
+        SELECT setting_key, setting_value FROM system_settings
+        WHERE setting_key IN ('cert_school_name', 'cert_motto', 'cert_signatory_1', 'cert_signatory_2')
+      `);
+      (setRows || []).forEach(r => { certSettings[r.setting_key] = r.setting_value; });
+    } catch { /* settings are optional */ }
     const buffer = await pdfService.generateCertificate(
       { first_name: req.user.name, last_name: '', student_id: req.user.student_id },
-      courseRows[0]
+      courseRows[0],
+      {
+        schoolName: certSettings.cert_school_name || process.env.SITE_NAME || 'EduLMS',
+        motto: certSettings.cert_motto || '',
+        signatory1: certSettings.cert_signatory_1 || '',
+        signatory2: certSettings.cert_signatory_2 || ''
+      }
     );
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="certificate-${courseRows[0].course_code}.pdf"`);

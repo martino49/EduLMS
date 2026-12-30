@@ -122,6 +122,15 @@ router.post('/users/create', (req, res) => {
     safeHandler(adminController.createUser, 'createUser')(req, res);
 });
 
+// Bulk user import (CSV) — must be registered before /users/:id
+router.get('/users/import', (req, res) => {
+    res.locals.pageTitle = 'Bulk User Import';
+    safeHandler(adminController.showImportUsers, 'showImportUsers')(req, res);
+});
+router.post('/users/import', upload.handleUploadErrors(upload.uploadDisk({ folder: 'documents', field: 'import_file', maxSize: 2 * 1024 * 1024, extensions: ['.csv'] }).single('import_file')), (req, res) => {
+    safeHandler(adminController.importUsers, 'importUsers')(req, res);
+});
+
 router.get('/users/:id', (req, res) => {
     res.locals.pageTitle = 'User Details';
     safeHandler(adminController.showUser, 'showUser')(req, res);
@@ -285,6 +294,17 @@ router.post('/departments/create', departmentController.createDepartment);
 router.post('/departments/:id/edit', departmentController.updateDepartment);
 router.post('/departments/:id/delete', departmentController.deleteDepartment);
 
+// Programs (course tracks bundled under departments; enrol-able as a whole)
+const programController = require('../controllers/academic/programController');
+
+router.get('/programs', (req, res, next) => {
+    res.locals.pageTitle = 'Programs & Tracks';
+    next();
+}, programController.adminPrograms);
+router.post('/programs/create', programController.createProgram);
+router.post('/programs/:id/edit', programController.updateProgram);
+router.post('/programs/:id/delete', programController.deleteProgram);
+
 // Certificate approvals (instructor-issued, admin sign-off)
 router.get('/certificates', (req, res) => {
     res.locals.pageTitle = 'Certificates';
@@ -295,6 +315,54 @@ router.post('/certificates/:id/approve', (req, res) => {
 });
 router.post('/certificates/:id/decline', (req, res) => {
     safeHandler(adminController.declineCertificate, 'declineCertificate')(req, res);
+});
+
+// Announcements center (school-wide / audience-targeted)
+router.get('/announcements', (req, res) => {
+    res.locals.pageTitle = 'Announcements';
+    safeHandler(adminController.listAnnouncements, 'listAnnouncements')(req, res);
+});
+router.post('/announcements/create', (req, res) => {
+    safeHandler(adminController.createAnnouncement, 'createAnnouncement')(req, res);
+});
+router.post('/announcements/:id/toggle', (req, res) => {
+    safeHandler(adminController.toggleAnnouncement, 'toggleAnnouncement')(req, res);
+});
+router.post('/announcements/:id/delete', (req, res) => {
+    safeHandler(adminController.deleteAnnouncement, 'deleteAnnouncement')(req, res);
+});
+
+// CSV export center
+router.get('/export', (req, res) => {
+    res.locals.pageTitle = 'Export Center';
+    safeHandler(adminController.exportHub, 'exportHub')(req, res);
+});
+router.get('/export/students.csv', (req, res) => {
+    safeHandler(adminController.exportStudents, 'exportStudents')(req, res);
+});
+router.get('/export/courses.csv', (req, res) => {
+    safeHandler(adminController.exportCourses, 'exportCourses')(req, res);
+});
+router.get('/export/enrollments.csv', (req, res) => {
+    safeHandler(adminController.exportEnrollments, 'exportEnrollments')(req, res);
+});
+router.get('/export/payments.csv', (req, res) => {
+    safeHandler(adminController.exportPayments, 'exportPayments')(req, res);
+});
+
+// Scholarships & waivers
+router.get('/waivers', (req, res) => {
+    res.locals.pageTitle = 'Scholarships & Waivers';
+    safeHandler(adminController.listWaivers, 'listWaivers')(req, res);
+});
+router.post('/waivers/create', (req, res) => {
+    safeHandler(adminController.createWaiver, 'createWaiver')(req, res);
+});
+router.post('/waivers/:id/revoke', (req, res) => {
+    safeHandler(adminController.revokeWaiver, 'revokeWaiver')(req, res);
+});
+router.post('/waivers/:id/delete', (req, res) => {
+    safeHandler(adminController.deleteWaiver, 'deleteWaiver')(req, res);
 });
 
 // Revenue Reports

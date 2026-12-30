@@ -168,10 +168,10 @@ class PDFService {
         this.addCertificateBackground(doc);
         
         // Certificate content
-        this.addCertificateContent(doc, student, course);
+        this.addCertificateContent(doc, student, course, options);
         
         // Signatures
-        this.addCertificateSignatures(doc);
+        this.addCertificateSignatures(doc, options);
         
         doc.end();
       } catch (error) {
@@ -496,12 +496,24 @@ class PDFService {
        .stroke();
   }
 
-  addCertificateContent(doc, student, course) {
+  addCertificateContent(doc, student, course, options = {}) {
     const centerX = doc.page.width / 2;
-    
+    const opts = options || {};
+
+    // School branding (configured under admin system settings)
+    const hasBrand = !!(opts.schoolName || opts.motto);
+    if (opts.schoolName) {
+      doc.font(this.fonts.bold).fontSize(16).fillColor('#004289')
+         .text(opts.schoolName, centerX, 52, { align: 'center' });
+    }
+    if (opts.motto) {
+      doc.font(this.fonts.normal).fontSize(11).fillColor('#7f8c8d')
+         .text(opts.motto, centerX, 76, { align: 'center' });
+    }
+
     // Title
     doc.font(this.fonts.bold).fontSize(28).fillColor('#2c3e50')
-       .text('CERTIFICATE OF COMPLETION', centerX, 100, { align: 'center' });
+       .text('CERTIFICATE OF COMPLETION', centerX, hasBrand ? 104 : 100, { align: 'center' });
     
     // Subtitle
     doc.font(this.fonts.normal).fontSize(16).fillColor('#7f8c8d')
@@ -528,22 +540,29 @@ class PDFService {
        .text(`Completed on: ${Helpers.formatDate(new Date())}`, centerX, 370, { align: 'center' });
   }
 
-  addCertificateSignatures(doc) {
+  addCertificateSignatures(doc, options = {}) {
     const centerX = doc.page.width / 2;
-    
+    const opts = options || {};
+    const schoolName = opts.schoolName || process.env.SITE_NAME || 'EduLMS';
+
     doc.y = 450;
-    
-    // Institution signature
+
+    // Left signatory
     doc.font(this.fonts.bold).fontSize(12).fillColor('#2c3e50')
        .text('_________________________', centerX - 150, doc.y, { align: 'center' });
-    doc.text('Academic Director', centerX - 150, doc.y + 20, { align: 'center' });
-    doc.text(process.env.SITE_NAME || 'EduLMS', centerX - 150, doc.y + 40, { align: 'center' });
-    
-    // Date
+    doc.text(opts.signatory1 || 'Academic Director', centerX - 150, doc.y + 20, { align: 'center' });
+    doc.text(schoolName, centerX - 150, doc.y + 40, { align: 'center' });
+
+    // Right signatory (falls back to the date block)
     doc.font(this.fonts.bold).fontSize(12).fillColor('#2c3e50')
        .text('_________________________', centerX + 150, doc.y, { align: 'center' });
-    doc.text('Date', centerX + 150, doc.y + 20, { align: 'center' });
-    doc.text(Helpers.formatDate(new Date()), centerX + 150, doc.y + 40, { align: 'center' });
+    if (opts.signatory2) {
+      doc.text(opts.signatory2, centerX + 150, doc.y + 20, { align: 'center' });
+      doc.text(schoolName, centerX + 150, doc.y + 40, { align: 'center' });
+    } else {
+      doc.text('Date', centerX + 150, doc.y + 20, { align: 'center' });
+      doc.text(Helpers.formatDate(new Date()), centerX + 150, doc.y + 40, { align: 'center' });
+    }
   }
 
   addAssignmentInfo(doc, assignment) {

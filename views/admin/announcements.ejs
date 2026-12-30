@@ -1,0 +1,123 @@
+<%
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+%>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h1 class="h3 mb-1" style="color:#004289"><i class="fas fa-bullhorn me-2"></i>Announcements</h1>
+            <p class="text-muted mb-0 small">School-wide or audience-targeted notices — active ones appear on the student dashboard and notify the audience in-app.</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Announcements
+                        <span class="badge bg-secondary ms-2"><%= (typeof announcements !== 'undefined' && announcements) ? announcements.length : 0 %></span>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <% if (typeof announcements !== 'undefined' && announcements && announcements.length > 0) { %>
+                        <ul class="list-group list-group-flush">
+                            <% announcements.forEach(function (an) { %>
+                            <li class="list-group-item px-0">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div>
+                                        <% if (an.type === 'urgent') { %><span class="badge bg-danger-subtle text-danger me-1">Urgent</span><% } %>
+                                        <% if (an.type && an.type !== 'general' && an.type !== 'urgent') { %><span class="badge bg-light text-dark border text-capitalize me-1"><%= an.type %></span><% } %>
+                                        <span class="fw-bold"><%= an.title %></span>
+                                        <% if (!Number(an.is_active)) { %><span class="badge bg-secondary ms-1">Hidden</span><% } %>
+                                    </div>
+                                    <div class="btn-group btn-group-sm flex-shrink-0">
+                                        <form method="POST" action="/admin/announcements/<%= an.id %>/toggle">
+                                            <button type="submit" class="btn btn-outline-secondary" title="<%= Number(an.is_active) ? 'Hide' : 'Show' %>">
+                                                <i class="fas fa-eye<%= Number(an.is_active) ? '' : '-slash' %>"></i>
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="/admin/announcements/<%= an.id %>/delete" class="ms-1"
+                                            onsubmit="return confirm('Delete this announcement?');">
+                                            <button type="submit" class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <div class="text-muted small" style="white-space: pre-line;"><%= an.content %></div>
+                                <div class="text-muted small mt-2">
+                                    <span class="badge bg-light text-dark border me-1"><%= an.audience %></span>
+                                    <%= an.course_id ? 'Course: ' + (an.course_title || an.course_code) : 'School-wide' %>
+                                    · <%= an.author_name || 'Admin' %> · <%= fmtDateTime(an.created_at) %>
+                                </div>
+                            </li>
+                            <% }); %>
+                        </ul>
+                    <% } else { %>
+                        <p class="text-muted text-center py-4 mb-0">
+                            <i class="fas fa-bullhorn fa-2x d-block mb-2 opacity-50"></i>
+                            No announcements yet. Post one on the right.
+                        </p>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>New Announcement</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="/admin/announcements/create">
+                        <div class="mb-3">
+                            <label class="form-label" for="an_title">Title *</label>
+                            <input type="text" class="form-control" id="an_title" name="title" required maxlength="255"
+                                placeholder="e.g. Term 2 begins Monday">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="an_content">Content *</label>
+                            <textarea class="form-control" id="an_content" name="content" rows="4" required
+                                placeholder="Write the announcement..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="an_type">Type</label>
+                            <select class="form-select" id="an_type" name="type">
+                                <option value="general">General</option>
+                                <option value="academic">Academic</option>
+                                <option value="financial">Financial</option>
+                                <option value="urgent">Urgent</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="an_audience">Audience</label>
+                            <select class="form-select" id="an_audience" name="audience">
+                                <option value="all">Everyone</option>
+                                <option value="students">Students</option>
+                                <option value="instructors">Instructors</option>
+                                <option value="staff">Staff (admins + instructors + finance)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="an_course">Course (optional)</label>
+                            <select class="form-select" id="an_course" name="course_id">
+                                <option value="">School-wide</option>
+                                <% (courses || []).forEach(function (c) { %>
+                                <option value="<%= c.id %>"><%= c.course_code %> — <%= c.title %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="is_active" id="an_active" value="1" checked>
+                            <label class="form-check-label" for="an_active">Active (visible + notifies audience)</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-bullhorn me-1"></i>Post Announcement
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

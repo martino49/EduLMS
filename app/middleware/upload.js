@@ -33,7 +33,8 @@ const ALLOWED = {
   '.png': ['image/png'],
   '.jpg': ['image/jpeg'],
   '.jpeg': ['image/jpeg'],
-  '.zip': ['application/zip', 'application/x-zip-compressed', 'application/octet-stream']
+  '.zip': ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
+  '.csv': ['text/csv', 'text/plain', 'application/vnd.ms-excel', 'application/csv', 'application/octet-stream']
 };
 
 const defaultFileFilter = (req, file, cb) => {

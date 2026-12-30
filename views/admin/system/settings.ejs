@@ -41,6 +41,76 @@
                     </form>
                 </div>
             </div>
+
+            <div class="card shadow-sm border-0 rounded-3 mt-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-award me-2"></i>Certificate Branding</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST" action="/admin/system/settings" class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="cert_school_name">School Name (certificate header)</label>
+                            <input type="text" class="form-control" id="cert_school_name" name="cert_school_name"
+                                maxlength="100" value="<%= settingVal('cert_school_name', 'EduLMS') %>">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="cert_motto">Motto</label>
+                            <input type="text" class="form-control" id="cert_motto" name="cert_motto"
+                                maxlength="200" value="<%= settingVal('cert_motto', '') %>"
+                                placeholder="e.g. Growing digital skills in Africa">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="cert_signatory_1">Left Signatory (title or name)</label>
+                            <input type="text" class="form-control" id="cert_signatory_1" name="cert_signatory_1"
+                                maxlength="100" value="<%= settingVal('cert_signatory_1', '') %>"
+                                placeholder="e.g. Academic Director">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="cert_signatory_2">Right Signatory (title or name)</label>
+                            <input type="text" class="form-control" id="cert_signatory_2" name="cert_signatory_2"
+                                maxlength="100" value="<%= settingVal('cert_signatory_2', '') %>"
+                                placeholder="e.g. Principal — leave blank for the date block">
+                        </div>
+                        <div class="col-12 mt-2">
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="fas fa-save me-1"></i>Save Branding
+                            </button>
+                        </div>
+                    </form>
+                    <p class="text-muted small mb-0 mt-3">
+                        <i class="fas fa-info-circle me-1"></i>Applied to every generated certificate PDF.
+                    </p>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 rounded-3 mt-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-wrench me-2"></i>System Maintenance</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST" action="/admin/system/settings">
+                        <div class="form-check form-switch mb-3">
+                            <input type="hidden" name="maintenance_mode" value="0">
+                            <input class="form-check-input" type="checkbox" name="maintenance_mode" value="1"
+                                id="maintenance_mode" <%= settingVal('maintenance_mode', '0') === '1' ? 'checked' : '' %>>
+                            <label class="form-check-label" for="maintenance_mode">Maintenance mode ON</label>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="maintenance_banner">Banner text</label>
+                            <input type="text" class="form-control" id="maintenance_banner" name="maintenance_banner"
+                                maxlength="300" value="<%= settingVal('maintenance_banner', '') %>"
+                                placeholder="Shown at the top of the student, instructor and finance portals">
+                        </div>
+                        <button type="submit" class="btn btn-warning px-4">
+                            <i class="fas fa-save me-1"></i>Save Maintenance Settings
+                        </button>
+                    </form>
+                    <p class="text-muted small mb-0 mt-3">
+                        <i class="fas fa-info-circle me-1"></i>When ON, a banner appears on the student, instructor and finance
+                        portals (not the admin console). All features keep working.
+                    </p>
+                </div>
+            </div>
         </div>
     </div>
 </div>

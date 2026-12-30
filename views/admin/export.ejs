@@ -1,0 +1,65 @@
+<div class="container-fluid py-4">
+    <div class="mb-4">
+        <h1 class="h3 mb-1" style="color:#004289"><i class="fas fa-file-csv me-2"></i>Export Center</h1>
+        <p class="text-muted mb-0 small">Download platform data as CSV — opens directly in Excel, Sheets or any spreadsheet tool.</p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 rounded-3 h-100">
+                <div class="card-body text-center p-4">
+                    <div class="stats-icon mx-auto mb-3" style="width:56px;height:56px;border-radius:12px;background:#eef2f7;color:#475569;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">
+                        <i class="fas fa-user-graduate"></i>
+                    </div>
+                    <h6 class="fw-bold">Students</h6>
+                    <p class="text-muted small">Name, email, student ID, phone, department, status and join date for every student account.</p>
+                    <a href="/admin/export/students.csv" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-download me-1"></i>students.csv
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 rounded-3 h-100">
+                <div class="card-body text-center p-4">
+                    <div class="mx-auto mb-3" style="width:56px;height:56px;border-radius:12px;background:#eef2f7;color:#475569;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">
+                        <i class="fas fa-book"></i>
+                    </div>
+                    <h6 class="fw-bold">Courses</h6>
+                    <p class="text-muted small">Course code, title, department, teacher, status, credits and enrolment counts.</p>
+                    <a href="/admin/export/courses.csv" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-download me-1"></i>courses.csv
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 rounded-3 h-100">
+                <div class="card-body text-center p-4">
+                    <div class="mx-auto mb-3" style="width:56px;height:56px;border-radius:12px;background:#eef2f7;color:#475569;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">
+                        <i class="fas fa-user-plus"></i>
+                    </div>
+                    <h6 class="fw-bold">Enrollments</h6>
+                    <p class="text-muted small">Every enrolment with student, course, status, enrolment date and final grade.</p>
+                    <a href="/admin/export/enrollments.csv" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-download me-1"></i>enrollments.csv
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 rounded-3 h-100">
+                <div class="card-body text-center p-4">
+                    <div class="mx-auto mb-3" style="width:56px;height:56px;border-radius:12px;background:#eef2f7;color:#475569;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">
+                        <i class="fas fa-money-bill-wave"></i>
+                    </div>
+                    <h6 class="fw-bold">Payments</h6>
+                    <p class="text-muted small">All payment records: student, amount, status, method, reference, date and reconciliation flag.</p>
+                    <a href="/admin/export/payments.csv" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-download me-1"></i>payments.csv
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

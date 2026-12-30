@@ -311,6 +311,67 @@
     </div>
 </div>
 
+<!-- KPI Charts -->
+<%
+    const k = (typeof kpi !== 'undefined' && kpi) ? kpi : {};
+    const fn = k.funnel || {};
+    const mo = k.monthly || [];
+    const funnelMax = Math.max(1, Number(fn.courses || 0), Number(fn.enrollments || 0), Number(fn.active_enrollments || 0), Number(fn.completed_enrollments || 0));
+    const revMax = Math.max(1, ...mo.map(m => Number(m.total || 0)));
+%>
+<div class="row">
+    <div class="col-lg-6">
+        <div class="dashboard-card">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-filter me-2"></i>Enrollment Funnel</h5>
+            </div>
+            <div class="card-body">
+                <% [['Courses', fn.courses], ['Enrolments', fn.enrollments], ['Active', fn.active_enrollments], ['Completed', fn.completed_enrollments]].forEach(function (row) {
+                    const v = Number(row[1] || 0);
+                    const pct = Math.round((v / funnelMax) * 100);
+                %>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="fw-bold"><%= row[0] %></span>
+                        <span class="text-muted"><%= v.toLocaleString() %></span>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div class="progress-bar" role="progressbar" style="width: <%= pct %>%;"
+                            aria-valuenow="<%= v %>" aria-valuemin="0" aria-valuemax="<%= funnelMax %>"></div>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="dashboard-card">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-chart-column me-2"></i>Monthly Revenue (KES)</h5>
+            </div>
+            <div class="card-body">
+                <% if (mo.length > 0) { %>
+                <div class="d-flex align-items-end gap-2" style="height: 150px;">
+                    <% mo.forEach(function (m) {
+                        const t = Number(m.total || 0);
+                        const h = Math.max(6, Math.round((t / revMax) * 120));
+                    %>
+                    <div class="text-center flex-grow-1">
+                        <div class="small fw-bold" style="font-size: .6rem;"><%= Math.round(t).toLocaleString() %></div>
+                        <div class="bg-success rounded-top mx-auto" style="width: 70%; height: <%= h %>px;"></div>
+                        <div class="text-muted mt-1" style="font-size: .6rem;"><%= m.ym %></div>
+                        <div class="text-muted" style="font-size: .6rem;">n=<%= m.n %></div>
+                    </div>
+                    <% }); %>
+                </div>
+                <% } else { %>
+                <p class="text-muted text-center mb-0 py-4">No completed payments yet — revenue will appear here.</p>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Quick Actions and Recent Activity -->
 <div class="row">
     <div class="col-lg-8">

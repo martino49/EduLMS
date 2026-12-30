@@ -46,6 +46,16 @@
                         </select>
                     </div>
                     <div class="col-md-4">
+                        <label class="form-label" for="fee_department">Department</label>
+                        <select class="form-select" id="fee_department" name="department">
+                            <option value="">All departments (global)</option>
+                            <% (typeof departments !== 'undefined' ? departments || [] : []).forEach(function (d) { %>
+                            <option value="<%= d %>"><%= d %></option>
+                            <% }); %>
+                        </select>
+                        <div class="form-text">When set, only students enrolled in a course of this department are charged this fee.</div>
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label" for="fee_academic_year">Academic Year</label>
                         <input type="text" class="form-control" id="fee_academic_year" name="academic_year"
                             maxlength="20" placeholder="e.g. 2025/2026">
@@ -84,6 +94,7 @@
                         <tr>
                             <th>Name</th>
                             <th>Type</th>
+                            <th>Department</th>
                             <th>Amount</th>
                             <th>Academic Year</th>
                             <th>Semester</th>
@@ -103,6 +114,7 @@
                             <td>
                                 <span class="badge bg-info text-capitalize"><%= fee.fee_type || 'General' %></span>
                             </td>
+                            <td><%= fee.department || 'Global' %></td>
                             <td class="fw-bold text-success">KES <%= parseFloat(fee.amount || 0).toLocaleString() %></td>
                             <td><%= fee.academic_year || 'N/A' %></td>
                             <td class="text-capitalize"><%= fee.semester || 'N/A' %></td>
@@ -131,7 +143,7 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="9" class="border-0 p-0">
+                            <td colspan="10" class="border-0 p-0">
                                 <div class="collapse" id="editFee<%= fee.id %>">
                                     <div class="card card-body bg-light border-0 rounded-0 p-3">
                                         <form method="POST" action="/admin/finance/fee-structure/edit/<%= fee.id %>"
@@ -152,6 +164,15 @@
                                                     <option value="">None</option>
                                                     <% ['tuition', 'registration', 'library', 'laboratory', 'other'].forEach(function (t) { %>
                                                     <option value="<%= t %>" <%= fee.fee_type === t ? 'selected' : '' %>><%= t %></option>
+                                                    <% }); %>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label small" for="edit_dept_<%= fee.id %>">Department</label>
+                                                <select class="form-select form-select-sm" id="edit_dept_<%= fee.id %>" name="department">
+                                                    <option value="">Global</option>
+                                                    <% (typeof departments !== 'undefined' ? departments || [] : []).forEach(function (d) { %>
+                                                    <option value="<%= d %>" <%= fee.department === d ? 'selected' : '' %>><%= d %></option>
                                                     <% }); %>
                                                 </select>
                                             </div>

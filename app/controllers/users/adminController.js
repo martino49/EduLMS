@@ -1,7 +1,21 @@
 // app/controllers/users/adminController.js - UPDATED WITH ALL MISSING METHODS
 const { pool } = require('../../../config/database');
 const bcrypt = require('bcryptjs');
+const fs = require('fs');
 const idGeneratorService = require('../../services/idGeneratorService');
+
+const csvCell = (v) => {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+const sendCsv = (res, filename, header, rows) => {
+  const lines = [header.map(csvCell).join(',')];
+  (rows || []).forEach(r => lines.push(r.map(csvCell).join(',')));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(lines.join('\r\n'));
+};
 
 // Letter grade + grade points from a percentage (aligned with the grading model)
 const letterFor = (points, max) => {
@@ -119,6 +133,21 @@ const AdminController = {
       const [payments] = await pool.execute('SELECT COUNT(*) as total FROM payments WHERE status = "completed"');
       const [revenue] = await pool.execute('SELECT SUM(amount) as total FROM payments WHERE status = "completed"');
 
+      const [funnelRows] = await pool.execute(`
+        SELECT (SELECT COUNT(*) FROM courses) as courses,
+               (SELECT COUNT(*) FROM enrollments) as enrollments,
+               (SELECT COUNT(*) FROM enrollments WHERE status = 'active') as active_enrollments,
+               (SELECT COUNT(*) FROM enrollments WHERE status = 'completed') as completed_enrollments
+      `);
+      const [monthlyRows] = await pool.execute(`
+        SELECT DATE_FORMAT(payment_date, '%Y-%m') as ym, SUM(amount) as total, COUNT(*) as n
+        FROM payments
+        WHERE status = 'completed' AND payment_date IS NOT NULL
+        GROUP BY ym
+        ORDER BY ym DESC
+        LIMIT 6
+      `);
+
       // Safely get current user with initials
       const currentUser = getUserWithInitials(req.user || {});
 
@@ -136,6 +165,10 @@ const AdminController = {
           totalCourses: courses[0]?.total || 0,
           totalPayments: payments[0]?.total || 0,
           totalRevenue: revenue[0]?.total || 0
+        },
+        kpi: {
+          funnel: funnelRows[0] || {},
+          monthly: (monthlyRows || []).slice().reverse()
         }
       });
     } catch (error) {
@@ -517,8 +550,20 @@ const AdminController = {
       const entries = [
         ['system_name', String(system_name || '').trim().slice(0, 100), 'Platform display name'],
         ['support_email', String(support_email || '').trim().slice(0, 255), 'Support contact email'],
-        ['timezone', String(timezone || '').trim().slice(0, 50), 'Default timezone']
+        ['timezone', String(timezone || '').trim().slice(0, 50), 'Default timezone'],
+        ['cert_school_name', String(req.body.cert_school_name || '').trim().slice(0, 100), 'Certificate header school name'],
+        ['cert_motto', String(req.body.cert_motto || '').trim().slice(0, 200), 'Certificate motto line'],
+        ['cert_signatory_1', String(req.body.cert_signatory_1 || '').trim().slice(0, 100), 'Certificate left signatory title'],
+        ['cert_signatory_2', String(req.body.cert_signatory_2 || '').trim().slice(0, 100), 'Certificate right signatory title'],
+        ['maintenance_banner', String(req.body.maintenance_banner || '').trim().slice(0, 300), 'Maintenance banner text']
       ];
+      // Only touch the maintenance flag when its form was submitted
+      // (the general-settings form does not carry the field). The checkbox
+      // posts alongside a hidden "0", so extended urlencoded yields an array.
+      if (req.body.maintenance_mode !== undefined) {
+        const mm = [].concat(req.body.maintenance_mode);
+        entries.push(['maintenance_mode', mm.includes('1') ? '1' : '0', 'Maintenance mode flag (1 = on)']);
+      }
       for (const [key, value, description] of entries) {
         if (!value) continue;
         const [existing] = await pool.execute('SELECT id FROM system_settings WHERE setting_key = ?', [key]);
@@ -1100,6 +1145,357 @@ const AdminController = {
     }
   },
 
+  // ==================== ANNOUNCEMENT METHODS ====================
+
+  async listAnnouncements(req, res) {
+    try {
+      const [announcements] = await pool.execute(`
+        SELECT an.*, u.name as author_name, c.title as course_title, c.course_code
+        FROM announcements an
+        LEFT JOIN users u ON an.created_by = u.id
+        LEFT JOIN courses c ON an.course_id = c.id
+        ORDER BY an.created_at DESC
+        LIMIT 200
+      `);
+      const [courses] = await pool.execute("SELECT id, title, course_code FROM courses ORDER BY title");
+      res.render('admin/announcements', {
+        title: 'Announcements - EduLMS',
+        layout: 'layouts/admin-layout',
+        currentUser: getUserWithInitials(req.user || {}),
+        currentPage: 'announcements',
+        announcements: announcements || [],
+        courses: courses || []
+      });
+    } catch (error) {
+      console.error('List announcements error:', error);
+      req.flash('error', 'Error loading announcements');
+      res.redirect('/admin/dashboard');
+    }
+  },
+
+  async createAnnouncement(req, res) {
+    try {
+      const title = String(req.body.title || '').trim().slice(0, 255);
+      const content = String(req.body.content || '').trim();
+      const type = ['general', 'academic', 'financial', 'urgent'].includes(req.body.type) ? req.body.type : 'general';
+      const audience = ['all', 'students', 'instructors', 'staff'].includes(req.body.audience) ? req.body.audience : 'all';
+      const courseId = parseInt(req.body.course_id, 10) || null;
+      const isActive = req.body.is_active ? 1 : 0;
+      if (!title || !content) {
+        req.flash('error', 'Title and content are required');
+        return res.redirect('/admin/announcements');
+      }
+      if (courseId) {
+        const [cRows] = await pool.execute('SELECT id FROM courses WHERE id = ?', [courseId]);
+        if (!cRows.length) {
+          req.flash('error', 'Selected course not found');
+          return res.redirect('/admin/announcements');
+        }
+      }
+      const [result] = await pool.execute(
+        'INSERT INTO announcements (title, content, type, audience, course_id, created_by, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [title, content, type, audience, courseId, req.user.id, isActive]
+      );
+      if (isActive) {
+        const roleIds = audience === 'students' ? [2]
+          : audience === 'instructors' ? [3]
+          : audience === 'staff' ? [1, 3, 4]
+          : [1, 2, 3, 4];
+        const placeholders = roleIds.map(() => '?').join(',');
+        await pool.execute(
+          `INSERT INTO notifications (user_id, title, message, type, related_id, related_type)
+           SELECT id, ?, ?, 'info', ?, 'announcement' FROM users WHERE role_id IN (${placeholders})`,
+          [`School announcement: ${title}`, content.slice(0, 180), result.insertId, ...roleIds]
+        ).catch(() => {});
+      }
+      req.flash('success', 'Announcement posted');
+    } catch (error) {
+      console.error('Create announcement error:', error);
+      req.flash('error', 'Error posting announcement');
+    }
+    res.redirect('/admin/announcements');
+  },
+
+  async toggleAnnouncement(req, res) {
+    try {
+      await pool.execute('UPDATE announcements SET is_active = 1 - is_active WHERE id = ?', [req.params.id]);
+      req.flash('success', 'Announcement visibility toggled');
+    } catch (error) {
+      console.error('Toggle announcement error:', error);
+      req.flash('error', 'Error toggling announcement');
+    }
+    res.redirect('/admin/announcements');
+  },
+
+  async deleteAnnouncement(req, res) {
+    try {
+      await pool.execute('DELETE FROM announcements WHERE id = ?', [req.params.id]);
+      req.flash('success', 'Announcement deleted');
+    } catch (error) {
+      console.error('Delete announcement error:', error);
+      req.flash('error', 'Error deleting announcement');
+    }
+    res.redirect('/admin/announcements');
+  },
+
+  // ==================== CSV EXPORT METHODS ====================
+
+  async exportHub(req, res) {
+    res.render('admin/export', {
+      title: 'Export Center - EduLMS',
+      layout: 'layouts/admin-layout',
+      currentUser: getUserWithInitials(req.user || {}),
+      currentPage: 'export'
+    });
+  },
+
+  async exportStudents(req, res) {
+    try {
+      const [rows] = await pool.execute(`
+        SELECT id, name, email, student_id, phone, department, status, is_active, created_at
+        FROM users WHERE role_id = 2 ORDER BY name
+      `);
+      sendCsv(res, 'students.csv',
+        ['id', 'name', 'email', 'student_id', 'phone', 'department', 'status', 'active', 'created_at'],
+        rows.map(r => [r.id, r.name, r.email, r.student_id, r.phone, r.department, r.status, r.is_active, r.created_at]));
+    } catch (error) {
+      console.error('Export students error:', error);
+      req.flash('error', 'Error exporting students');
+      res.redirect('/admin/export');
+    }
+  },
+
+  async exportCourses(req, res) {
+    try {
+      const [rows] = await pool.execute(`
+        SELECT c.id, c.course_code, c.title, c.department, u.name as teacher, c.status, c.credits,
+               (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) as enrollments
+        FROM courses c
+        LEFT JOIN users u ON c.teacher_id = u.id
+        ORDER BY c.course_code
+      `);
+      sendCsv(res, 'courses.csv',
+        ['id', 'course_code', 'title', 'department', 'teacher', 'status', 'credits', 'enrollments'],
+        rows.map(r => [r.id, r.course_code, r.title, r.department, r.teacher, r.status, r.credits, r.enrollments]));
+    } catch (error) {
+      console.error('Export courses error:', error);
+      req.flash('error', 'Error exporting courses');
+      res.redirect('/admin/export');
+    }
+  },
+
+  async exportEnrollments(req, res) {
+    try {
+      const [rows] = await pool.execute(`
+        SELECT e.id, u.name as student, u.student_id, c.course_code, c.title as course,
+               e.status, e.enrolled_at, e.grade
+        FROM enrollments e
+        JOIN users u ON e.student_id = u.id
+        JOIN courses c ON e.course_id = c.id
+        ORDER BY e.enrolled_at DESC
+      `);
+      sendCsv(res, 'enrollments.csv',
+        ['id', 'student', 'student_id', 'course_code', 'course', 'status', 'enrolled_at', 'grade'],
+        rows.map(r => [r.id, r.student, r.student_id, r.course_code, r.course, r.status, r.enrolled_at, r.grade]));
+    } catch (error) {
+      console.error('Export enrollments error:', error);
+      req.flash('error', 'Error exporting enrollments');
+      res.redirect('/admin/export');
+    }
+  },
+
+  async exportPayments(req, res) {
+    try {
+      const [rows] = await pool.execute(`
+        SELECT p.id, u.name as student, u.student_id, p.amount, p.status, p.payment_method,
+               p.transaction_reference, p.payment_date, p.reconciled
+        FROM payments p
+        JOIN users u ON p.student_id = u.id
+        ORDER BY p.created_at DESC
+      `);
+      sendCsv(res, 'payments.csv',
+        ['id', 'student', 'student_id', 'amount', 'status', 'method', 'reference', 'payment_date', 'reconciled'],
+        rows.map(r => [r.id, r.student, r.student_id, r.amount, r.status, r.payment_method, r.transaction_reference, r.payment_date, r.reconciled]));
+    } catch (error) {
+      console.error('Export payments error:', error);
+      req.flash('error', 'Error exporting payments');
+      res.redirect('/admin/export');
+    }
+  },
+
+  // ==================== BULK USER IMPORT ====================
+
+  async showImportUsers(req, res) {
+    res.render('admin/users/import', {
+      title: 'Bulk User Import - EduLMS',
+      layout: 'layouts/admin-layout',
+      currentUser: getUserWithInitials(req.user || {}),
+      currentPage: 'users'
+    });
+  },
+
+  async importUsers(req, res) {
+    try {
+      if (!req.file) {
+        req.flash('error', 'Choose a CSV file to import');
+        return res.redirect('/admin/users/import');
+      }
+      const text = fs.readFileSync(req.file.path, 'utf8');
+      fs.unlink(req.file.path, () => {});
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) {
+        req.flash('error', 'The CSV file is empty');
+        return res.redirect('/admin/users/import');
+      }
+      const parseLine = (line) => {
+        const out = [];
+        let cur = '';
+        let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQ) {
+            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQ = false;
+            else cur += ch;
+          } else if (ch === '"') inQ = true;
+          else if (ch === ',') { out.push(cur); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur);
+        return out.map(v => v.trim());
+      };
+      const first = parseLine(lines[0]).map(v => v.toLowerCase());
+      const hasHeader = first.includes('name') && first.includes('email');
+      const dataLines = hasHeader ? lines.slice(1) : lines;
+
+      const created = [];
+      const errors = [];
+      for (const line of dataLines) {
+        const [name, email, role] = parseLine(line);
+        if (!name || !email) {
+          errors.push(`${line.slice(0, 40)}: missing name/email`);
+          continue;
+        }
+        const roleMap = { student: 2, instructor: 3, finance: 4, finance_officer: 4 };
+        const roleId = roleMap[String(role || '').toLowerCase()];
+        if (!roleId) {
+          errors.push(`${email}: role must be student, instructor or finance`);
+          continue;
+        }
+        try {
+          const tempPassword = Generators.generatePassword();
+          const hashedPassword = await bcrypt.hash(tempPassword, 12);
+          let studentId = null;
+          let teacherId = null;
+          let employeeId = null;
+          if (roleId === 2) studentId = idGeneratorService.generateId('STU', 6);
+          if (roleId === 3) { teacherId = idGeneratorService.generateId('INS', 6); employeeId = idGeneratorService.generateId('EMP', 6); }
+          if (roleId === 4) employeeId = idGeneratorService.generateId('EMP', 6);
+          await pool.execute(
+            `INSERT INTO users (name, email, password, role_id, student_id, teacher_id, employee_id, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+            [name, email.toLowerCase(), hashedPassword, roleId, studentId, teacherId, employeeId]
+          );
+          created.push(`${email} (${tempPassword})`);
+        } catch (e) {
+          errors.push(`${email}: ${e.code === 'ER_DUP_ENTRY' ? 'email already exists' : e.message}`);
+        }
+      }
+      if (created.length) {
+        req.flash('success', `Imported ${created.length} user(s). Temporary passwords — ${created.slice(0, 10).join(', ')}${created.length > 10 ? ` and ${created.length - 10} more` : ''}`);
+      }
+      if (errors.length) {
+        req.flash('error', `Import issues (${errors.length}): ${errors.slice(0, 5).join(' | ')}${errors.length > 5 ? ' | ...' : ''}`);
+      }
+      if (!created.length && !errors.length) {
+        req.flash('error', 'No rows found in the CSV');
+      }
+      res.redirect('/admin/users');
+    } catch (error) {
+      console.error('Import users error:', error);
+      req.flash('error', 'Error importing users: ' + error.message);
+      res.redirect('/admin/users/import');
+    }
+  },
+
+  // ==================== WAIVER METHODS ====================
+
+  async listWaivers(req, res) {
+    try {
+      const [waivers] = await pool.execute(`
+        SELECT w.*, u.name as student_name, u.student_id as student_code, u.email as student_email,
+               a.name as approved_by_name
+        FROM waivers w
+        JOIN users u ON w.student_id = u.id
+        LEFT JOIN users a ON w.approved_by = a.id
+        ORDER BY (w.status = 'active') DESC, w.created_at DESC
+      `);
+      const [students] = await pool.execute(
+        'SELECT id, name, student_id FROM users WHERE role_id = 2 ORDER BY name'
+      );
+      res.render('admin/waivers', {
+        title: 'Scholarships & Waivers - EduLMS',
+        layout: 'layouts/admin-layout',
+        currentUser: getUserWithInitials(req.user || {}),
+        currentPage: 'waivers',
+        waivers: waivers || [],
+        students: students || []
+      });
+    } catch (error) {
+      console.error('List waivers error:', error);
+      req.flash('error', 'Error loading waivers');
+      res.redirect('/admin/dashboard');
+    }
+  },
+
+  async createWaiver(req, res) {
+    try {
+      const studentId = parseInt(req.body.student_id, 10);
+      const amount = parseFloat(req.body.amount);
+      const reason = String(req.body.reason || '').trim().slice(0, 255) || null;
+      if (!studentId || isNaN(amount) || amount <= 0) {
+        req.flash('error', 'Student and a positive amount are required');
+        return res.redirect('/admin/waivers');
+      }
+      const [sRows] = await pool.execute('SELECT id FROM users WHERE id = ? AND role_id = 2', [studentId]);
+      if (!sRows.length) {
+        req.flash('error', 'Student not found');
+        return res.redirect('/admin/waivers');
+      }
+      await pool.execute(
+        'INSERT INTO waivers (student_id, amount, reason, approved_by) VALUES (?, ?, ?, ?)',
+        [studentId, amount, reason, req.user.id]
+      );
+      req.flash('success', 'Waiver approved — it now reduces the student\'s outstanding balance');
+    } catch (error) {
+      console.error('Create waiver error:', error);
+      req.flash('error', 'Error creating waiver');
+    }
+    res.redirect('/admin/waivers');
+  },
+
+  async revokeWaiver(req, res) {
+    try {
+      await pool.execute("UPDATE waivers SET status = 'revoked' WHERE id = ?", [req.params.id]);
+      req.flash('success', 'Waiver revoked');
+    } catch (error) {
+      console.error('Revoke waiver error:', error);
+      req.flash('error', 'Error revoking waiver');
+    }
+    res.redirect('/admin/waivers');
+  },
+
+  async deleteWaiver(req, res) {
+    try {
+      await pool.execute('DELETE FROM waivers WHERE id = ?', [req.params.id]);
+      req.flash('success', 'Waiver deleted');
+    } catch (error) {
+      console.error('Delete waiver error:', error);
+      req.flash('error', 'Error deleting waiver');
+    }
+    res.redirect('/admin/waivers');
+  },
+
   // ==================== CERTIFICATE METHODS ====================
 
   async listCertificates(req, res) {
@@ -1239,12 +1635,19 @@ const AdminController = {
         ORDER BY fs.created_at DESC
       `);
 
+      let deptNames = [];
+      try {
+        const [deptRows] = await pool.execute('SELECT name FROM departments WHERE is_active = 1 ORDER BY name');
+        deptNames = deptRows.map(r => r.name);
+      } catch (e) { /* departments table optional */ }
+
       res.render('admin/finance/fee-structure', {
         title: 'Fee Structure - EduLMS',
         layout: 'layouts/admin-layout',
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'finance',
-        feeStructures: feeStructures || []
+        feeStructures: feeStructures || [],
+        departments: deptNames
       });
     } catch (error) {
       console.error('List fee structures error:', error);
@@ -1255,7 +1658,7 @@ const AdminController = {
 
   async createFeeStructure(req, res) {
     try {
-      const { name, description, amount, fee_type, academic_year, semester, due_date } = req.body;
+      const { name, description, amount, fee_type, academic_year, semester, due_date, department } = req.body;
       const parsedAmount = parseFloat(amount);
       if (!name || !String(name).trim()) {
         req.flash('error', 'Fee name is required');
@@ -1266,9 +1669,10 @@ const AdminController = {
         return res.redirect('/admin/finance/fee-structure');
       }
       await pool.execute(
-        `INSERT INTO fee_structures (name, description, amount, fee_type, academic_year, semester, due_date, created_by, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO fee_structures (name, description, amount, fee_type, department, academic_year, semester, due_date, created_by, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         [String(name).trim(), description || null, parsedAmount, fee_type || null,
+         department ? String(department).trim().slice(0, 100) : null,
          academic_year || null, semester || null, due_date || null, req.user.id]
       );
       req.flash('success', 'Fee structure created');
@@ -1282,7 +1686,7 @@ const AdminController = {
 
   async updateFeeStructure(req, res) {
     try {
-      const { name, description, amount, fee_type, academic_year, semester, due_date, is_active } = req.body;
+      const { name, description, amount, fee_type, academic_year, semester, due_date, is_active, department } = req.body;
       const parsedAmount = parseFloat(amount);
       if (!name || !String(name).trim() || isNaN(parsedAmount) || parsedAmount <= 0) {
         req.flash('error', 'Name and a positive amount are required');
@@ -1290,9 +1694,10 @@ const AdminController = {
       }
       await pool.execute(
         `UPDATE fee_structures
-         SET name = ?, description = ?, amount = ?, fee_type = ?, academic_year = ?, semester = ?, due_date = ?, is_active = ?
+         SET name = ?, description = ?, amount = ?, fee_type = ?, department = ?, academic_year = ?, semester = ?, due_date = ?, is_active = ?
          WHERE id = ?`,
         [String(name).trim(), description || null, parsedAmount, fee_type || null,
+         department ? String(department).trim().slice(0, 100) : null,
          academic_year || null, semester || null, due_date || null, is_active ? 1 : 0, req.params.id]
       );
       req.flash('success', 'Fee structure updated');

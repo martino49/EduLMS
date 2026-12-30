@@ -171,6 +171,22 @@ app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
+// Maintenance-mode banner (portal layouts render res.locals.siteBanner; admin is exempt)
+app.use(async (req, res, next) => {
+  try {
+    const { pool } = require('./config/database');
+    const [rows] = await pool.execute(
+      "SELECT setting_key, setting_value FROM system_settings WHERE setting_key IN ('maintenance_mode', 'maintenance_banner')"
+    );
+    const map = {};
+    rows.forEach(r => { map[r.setting_key] = r.setting_value; });
+    if (map.maintenance_mode === '1') {
+      res.locals.siteBanner = map.maintenance_banner || 'The system is under maintenance — some features may be temporarily unavailable.';
+    }
+  } catch { /* non-fatal */ }
+  next();
+});
+
 // Session configuration
 const SESSION_FALLBACK_SECRET = 'edu-lms-session-secret-key-2024';
 if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
