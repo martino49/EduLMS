@@ -1,32 +1,6 @@
 <%
   const isSlim = (typeof slim !== 'undefined' && slim);
 %>
-<style>
-    .main-footer {
-        background: #004289;
-        border-top: 3px solid #3ecd27;
-    }
-
-    .main-footer a:hover {
-        color: #3ecd27;
-    }
-
-    <% if (isSlim) { %>
-    .main-footer-slim {
-        background: transparent;
-        border-top: 1px solid #e4ebf3;
-        color: #64748b;
-    }
-
-    .main-footer-slim a {
-        color: #64748b;
-    }
-
-    .main-footer-slim a:hover {
-        color: #004289;
-    }
-    <% } %>
-</style>
 
 <% if (isSlim) { %>
 <footer class="main-footer main-footer-slim py-3 mt-4">

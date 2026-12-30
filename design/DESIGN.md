@@ -123,8 +123,16 @@
 
 - NEVER write hex colors in views/inline styles — use tokens or existing
   utility classes (they are tokenized).
-- Legacy inline colors (`style="color:#004289"`) are being swept portal by
-  portal; when touching a view, replace inline hex with classes/tokens.
+- NEVER add `<style>` blocks to views. All page styles live in the external
+  per-portal stylesheets (`public/css/views-{admin,instructor,finance,student,
+  shared}.css` — sources; `.min.css` are generated). After editing a source,
+  run `npm run build:css` and commit both.
+  Exceptions (inline styles allowed): `views/finance/payments/receipt.ejs`
+  (standalone print page, `layout: false`) and the six layout shells.
+- Inline `style="..."` attributes are only allowed with `var(--token)` values.
+- View style conflicts from the old per-page blocks were resolved by majority
+  during extraction; when a page needs different styling, scope it with a new
+  unique class rather than redefining a shared one.
 - Print stylesheet hides chrome (sidebar/header/toggles) — receipt and
   invoice prints rely on it.
 - Logos are navy-on-transparent; dark theme inverts them via CSS filter until
@@ -136,6 +144,10 @@
 ## 8. Status
 
 - v2.0 shell phase: tokens + dark theme + toggle + shell/component skin — DONE.
-- Next: per-portal inline-color sweeps (student → instructor → finance →
-  admin → auth/public), portal-specific components (calendar cells, finance
-  stat cards, admin KPI charts) onto tokens, dark logo asset.
+- v2.1 performance phase: all 52 view `<style>` blocks extracted into
+  `views-{portal}.css` (tokenized, deduped, conflicts resolved by majority);
+  every public CSS minified via `npm run build:css`
+  (`scripts/minify-css.js`); layouts link `.min.css` only — DONE.
+  CSS payload: ~113 KB → ~80 KB minified, cached across pages instead of
+  re-sent inline per page view.
+- Remaining polish: dark logo asset, visual QA pass over portal pages.

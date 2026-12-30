@@ -18,25 +18,6 @@
         ? { label: 'FAILED', color: '#dc3545', icon: 'fa-times-circle' }
         : { label: (p.status || '—').toUpperCase(), color: '#64748b', icon: 'fa-ban' };
 %>
-<style>
-    @media print {
-        .portal-sidebar,
-        .header,
-        .sb-mobile-toggle,
-        .no-print {
-            display: none !important;
-        }
-
-        .student-main {
-            margin-left: 0 !important;
-        }
-
-        .invoice-card {
-            box-shadow: none !important;
-            border: 1px solid #e4ebf3 !important;
-        }
-    }
-</style>
 
 <div class="row justify-content-center">
     <div class="col-lg-9">
