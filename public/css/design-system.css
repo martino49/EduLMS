@@ -970,6 +970,31 @@ a:hover {
     background: var(--surface-2);
 }
 
+/* ============ Dark overrides for legacy soft-badge classes (style.css) ============ */
+[data-theme='dark'] .bg-success-soft {
+    background-color: var(--success-tint);
+    color: var(--success-ink);
+}
+
+[data-theme='dark'] .bg-primary-soft {
+    background-color: var(--brand-tint);
+    color: var(--brand-ui);
+}
+
+[data-theme='dark'] .bg-warning-soft {
+    background-color: var(--warning-tint);
+    color: var(--warning-ink);
+}
+
+[data-theme='dark'] .bg-sky-soft {
+    background-color: var(--info-tint);
+    color: var(--info-ink);
+}
+
+[data-theme='dark'] .text-sky {
+    color: var(--sky-ui);
+}
+
 /* ============ Dark overrides for portal <style>-block classes ============
    Views carry their own scoped <style> blocks with light-only hexes;
    these centralized rules re-token them in dark mode. */
@@ -1035,6 +1060,48 @@ a:hover {
 
 [data-theme='dark'] .cal-grid {
     border-color: var(--hairline);
+}
+
+[data-theme='dark'] .cal-cell.today {
+    background: var(--surface-2);
+}
+
+[data-theme='dark'] .cal-chip {
+    background: var(--surface-2);
+}
+
+[data-theme='dark'] .cal-chip.class {
+    background: var(--brand-tint);
+    color: var(--brand-ui-hover);
+    border-left-color: var(--brand-ui);
+}
+
+[data-theme='dark'] .cal-chip.deadline {
+    background: var(--warning-tint);
+    color: var(--warning-ink);
+    border-left-color: var(--warning);
+}
+
+[data-theme='dark'] .cal-chip.period {
+    background: var(--success-tint);
+    color: var(--success-ink);
+    border-left-color: var(--accent-ui);
+}
+
+[data-theme='dark'] .cal-chip-time {
+    color: var(--ink-subtle);
+}
+
+[data-theme='dark'] .cal-more {
+    color: var(--ink-subtle);
+}
+
+[data-theme='dark'] .stat-label {
+    color: var(--ink-muted);
+}
+
+[data-theme='dark'] .activity-time {
+    color: var(--ink-subtle);
 }
 
 /* Brand-navy buttons/panels stay readable: keep navy, lift the border */

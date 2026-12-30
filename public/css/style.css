@@ -17,13 +17,15 @@
     --accent-hue: 199;
     --accent: #019ce2;
 
-    --surface-1: #ffffff;
+    /* v2: surfaces/ink now resolve through the design-system tokens
+       (design-system.css loads after this file and flips them in dark mode) */
+    --surface-1: var(--surface, #ffffff);
     --surface-2: #f8fafc;
     --surface-3: #f1f5f9;
 
-    --text-main: #1e293b;
-    --text-muted: #64748b;
-    --text-light: #94a3b8;
+    --text-main: var(--ink, #1e293b);
+    --text-muted: var(--ink-muted, #64748b);
+    --text-light: var(--ink-subtle, #94a3b8);
 
     /* --- Geometry: Soft & Friendly --- */
     --radius-sm: 0.5rem;   /* 8px */

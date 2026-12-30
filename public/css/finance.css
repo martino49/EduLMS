@@ -1,21 +1,23 @@
 /* ==================================
    EduLMS Finance Portal — shared styles
-   Brand: navy #004289 · sky #019ce2 · green #35A321
+   Tokenized on the design system (public/css/design-system.css).
+   Brand: navy --brand · sky --sky-ui · green --accent-ui
    ================================== */
 
 .fin-heading {
-    color: #004289;
+    color: var(--brand-ui);
 }
 
 .fin-card {
-    border: none;
+    border: 1px solid var(--hairline);
     border-radius: 12px;
-    box-shadow: 0 2px 10px rgba(0, 66, 137, 0.06);
+    box-shadow: var(--shadow-sm);
+    background: var(--surface);
 }
 
 .fin-card .card-header {
-    background: #fff;
-    border-bottom: 1px solid #f1f5f9;
+    background: var(--surface);
+    border-bottom: 1px solid var(--hairline);
     font-weight: 600;
     padding: 1rem 1.5rem;
 }
@@ -25,35 +27,35 @@
 }
 
 .btn-brand {
-    background: #004289;
-    border-color: #004289;
+    background: var(--brand);
+    border-color: var(--brand);
     color: #fff;
 }
 
 .btn-brand:hover,
 .btn-brand:focus {
-    background: #002E5E;
-    border-color: #002E5E;
+    background: var(--brand-dark);
+    border-color: var(--brand-dark);
     color: #fff;
 }
 
 .btn-brand-outline {
-    border: 1px solid #004289;
-    color: #004289;
+    border: 1px solid var(--brand-ui);
+    color: var(--brand-ui);
     background: transparent;
 }
 
 .btn-brand-outline:hover {
-    background: rgba(0, 66, 137, 0.06);
-    color: #002E5E;
+    background: var(--brand-tint);
+    color: var(--brand-ui-hover);
 }
 
 .stat-card {
-    background: #fff;
-    border: none;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
     border-radius: 12px;
     padding: 1.25rem 1.5rem;
-    box-shadow: 0 2px 10px rgba(0, 66, 137, 0.06);
+    box-shadow: var(--shadow-sm);
     height: 100%;
 }
 
@@ -62,7 +64,7 @@
     font-weight: 700;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: #64748b;
+    color: var(--ink-muted);
     margin-bottom: 0.35rem;
 }
 
@@ -70,39 +72,39 @@
     font-size: 1.6rem;
     font-weight: 800;
     font-family: 'Outfit', sans-serif;
-    color: #002852;
+    color: var(--brand-deep);
     line-height: 1.1;
 }
 
 .stat-card .stat-value.positive {
-    color: #35A321;
+    color: var(--accent-ui);
 }
 
 .stat-card .stat-value.negative {
-    color: #dc3545;
+    color: var(--danger);
 }
 
 .stat-card .stat-value.sky {
-    color: #0177B4;
+    color: var(--sky-ui);
 }
 
 .table thead th {
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #64748b;
+    color: var(--ink-muted);
     font-weight: 600;
 }
 
 .amount-cell {
     font-weight: 700;
-    color: #002852;
+    color: var(--brand-deep);
     white-space: nowrap;
 }
 
 .fee-type-badge {
-    background: rgba(1, 156, 226, 0.12);
-    color: #0177B4;
+    background: var(--info-tint);
+    color: var(--info-ink);
     font-weight: 600;
     font-size: 0.7rem;
     text-transform: capitalize;
@@ -111,5 +113,5 @@
 .form-label {
     font-weight: 500;
     font-size: 0.9rem;
-    color: #334155;
+    color: var(--ink);
 }

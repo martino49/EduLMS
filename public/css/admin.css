@@ -1,3 +1,5 @@
+/* Admin portal styles — tokenized on the design system */
+
 /* Notification Styles */
 .notification-item {
     border-left: 4px solid transparent;
@@ -5,27 +7,27 @@
 }
 
 .notification-item.system {
-    border-left-color: #dc3545;
+    border-left-color: var(--danger);
 }
 
 .notification-item.academic {
-    border-left-color: #17a2b8;
+    border-left-color: var(--info);
 }
 
 .notification-item.financial {
-    border-left-color: #ffc107;
+    border-left-color: var(--warning);
 }
 
 .notification-item.announcement {
-    border-left-color: #28a745;
+    border-left-color: var(--accent-ui);
 }
 
 .notification-item.emergency {
-    border-left-color: #343a40;
+    border-left-color: var(--ink-subtle);
 }
 
 .notification-item:hover {
-    background-color: #f8f9fa;
+    background-color: var(--surface-2);
     transform: translateX(5px);
 }
 
@@ -42,7 +44,7 @@
     top: 0;
     bottom: 0;
     width: 2px;
-    background-color: #dee2e6;
+    background-color: var(--hairline-strong);
 }
 
 .timeline-item {
@@ -57,17 +59,17 @@
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background-color: #dee2e6;
-    border: 2px solid #fff;
+    background-color: var(--hairline-strong);
+    border: 2px solid var(--surface);
     z-index: 1;
 }
 
 .timeline-item.completed .timeline-marker {
-    background-color: #28a745;
+    background-color: var(--accent-ui);
 }
 
 .timeline-item.current .timeline-marker {
-    background-color: #ffc107;
+    background-color: var(--warning);
     animation: pulse 2s infinite;
 }
 
@@ -90,8 +92,8 @@
 
 /* Custom checkboxes */
 .form-check-input:checked {
-    background-color: #0d6efd;
-    border-color: #0d6efd;
+    background-color: var(--brand-ui);
+    border-color: var(--brand-ui);
 }
 
 /* Responsive tables */
@@ -99,7 +101,7 @@
     .table-responsive {
         font-size: 0.875rem;
     }
-    
+
     .btn-group .btn {
         padding: 0.25rem 0.5rem;
         font-size: 0.75rem;
@@ -113,16 +115,17 @@
 }
 
 .notification-content pre {
-    background-color: #f8f9fa;
+    background-color: var(--surface-2);
     padding: 1rem;
     border-radius: 0.375rem;
     overflow-x: auto;
+    color: var(--ink);
 }
 
 .notification-content blockquote {
-    border-left: 4px solid #dee2e6;
+    border-left: 4px solid var(--hairline-strong);
     padding-left: 1rem;
     margin-left: 0;
     font-style: italic;
-    color: #6c757d;
+    color: var(--ink-muted);
 }
