@@ -84,17 +84,8 @@
 
         <div class="sb-section">
             <div class="sb-sec-label">Reports</div>
-            <a class="sb-item <%= cp === '/admin/reports/generate' ? 'active' : '' %>" href="/admin/reports/generate">
-                <i class="fas fa-file-alt"></i><span class="sb-item-text">Report Builder</span>
-            </a>
-            <a class="sb-item <%= cp === '/admin/reports/student-reports' ? 'active' : '' %>" href="/admin/reports/student-reports">
-                <i class="fas fa-user-graduate"></i><span class="sb-item-text">Student Reports</span>
-            </a>
-            <a class="sb-item <%= cp === '/admin/reports/academic-reports' ? 'active' : '' %>" href="/admin/reports/academic-reports">
-                <i class="fas fa-book-open"></i><span class="sb-item-text">Academic Reports</span>
-            </a>
-            <a class="sb-item <%= cp === '/admin/reports/financial-reports' ? 'active' : '' %>" href="/admin/reports/financial-reports">
-                <i class="fas fa-coins"></i><span class="sb-item-text">Financial Reports</span>
+            <a class="sb-item <%= cp.indexOf('/admin/reports') === 0 ? 'active' : '' %>" href="/admin/reports/generate">
+                <i class="fas fa-chart-pie"></i><span class="sb-item-text">Report Center</span>
             </a>
             <a class="sb-item <%= cp === '/admin/export' ? 'active' : '' %>" href="/admin/export">
                 <i class="fas fa-file-csv"></i><span class="sb-item-text">Export Center</span>

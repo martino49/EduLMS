@@ -148,6 +148,21 @@ const AdminController = {
         LIMIT 6
       `);
 
+      // Real month-to-date numbers for the stat card sublines
+      const [monthStats] = await pool.execute(`
+        SELECT
+          (SELECT COUNT(*) FROM users
+            WHERE role_id = 2 AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) as new_students,
+          (SELECT COUNT(*) FROM users
+            WHERE teacher_id IS NOT NULL AND teacher_id != ''
+              AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) as new_instructors,
+          (SELECT COUNT(*) FROM courses
+            WHERE created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) as new_courses,
+          (SELECT COALESCE(SUM(amount), 0) FROM payments
+            WHERE status = 'completed' AND payment_date >= DATE_FORMAT(NOW(), '%Y-%m-01')) as revenue_month
+      `);
+      const ms = monthStats[0] || {};
+
       // Safely get current user with initials
       const currentUser = getUserWithInitials(req.user || {});
 
@@ -164,7 +179,11 @@ const AdminController = {
           totalInstructors: instructors[0]?.total || 0,
           totalCourses: courses[0]?.total || 0,
           totalPayments: payments[0]?.total || 0,
-          totalRevenue: revenue[0]?.total || 0
+          totalRevenue: revenue[0]?.total || 0,
+          newStudents: Number(ms.new_students || 0),
+          newInstructors: Number(ms.new_instructors || 0),
+          newCourses: Number(ms.new_courses || 0),
+          revenueMonth: Number(ms.revenue_month || 0)
         },
         kpi: {
           funnel: funnelRows[0] || {},
@@ -307,57 +326,6 @@ const AdminController = {
   },
 
   // Student Management - FIXED PARAMETER BINDING
-  async listStudents(req, res) {
-    try {
-      const [students] = await pool.execute(`
-        SELECT * FROM users 
-        WHERE student_id IS NOT NULL AND student_id != ''
-        ORDER BY created_at DESC
-      `);
-
-      // Add initials to each student
-      const studentsWithInitials = students.map(student => getUserWithInitials(student));
-
-      res.render('admin/users/students', {
-        title: 'Student Management - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: getUserWithInitials(req.user || {}),
-        currentPage: 'students',
-        students: studentsWithInitials
-      });
-    } catch (error) {
-      console.error('List students error:', error);
-      req.flash('error', 'Error loading students');
-      res.redirect('/admin/dashboard');
-    }
-  },
-
-  // Instructor Management
-  async listInstructors(req, res) {
-    try {
-      const [instructors] = await pool.execute(`
-        SELECT * FROM users 
-        WHERE teacher_id IS NOT NULL AND teacher_id != ''
-        ORDER BY created_at DESC
-      `);
-
-      // Add initials to each instructor
-      const instructorsWithInitials = instructors.map(instructor => getUserWithInitials(instructor));
-
-      res.render('admin/users/instructors', {
-        title: 'Instructor Management - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: getUserWithInitials(req.user || {}),
-        currentPage: 'instructors',
-        instructors: instructorsWithInitials
-      });
-    } catch (error) {
-      console.error('List instructors error:', error);
-      req.flash('error', 'Error loading instructors');
-      res.redirect('/admin/dashboard');
-    }
-  },
-
   // Add New User
   async createUser(req, res) {
     try {
@@ -1991,33 +1959,6 @@ const AdminController = {
       res.redirect('/admin/reports/generate');
     }
   },
-
-  // Finance Officers Management
-  async listFinanceOfficers(req, res) {
-    try {
-      const [financeOfficers] = await pool.execute(`
-      SELECT * FROM users 
-      WHERE role_id = 4 AND employee_id IS NOT NULL
-      ORDER BY created_at DESC
-    `);
-
-      // Add initials to each finance officer
-      const officersWithInitials = financeOfficers.map(officer => getUserWithInitials(officer));
-
-      res.render('admin/users/finance-officers', {
-        title: 'Finance Officers Management - EduLMS',
-        layout: 'layouts/admin-layout',
-        currentUser: getUserWithInitials(req.user || {}),
-        currentPage: 'finance',
-        financeOfficers: officersWithInitials
-      });
-    } catch (error) {
-      console.error('List finance officers error:', error);
-      req.flash('error', 'Error loading finance officers');
-      res.redirect('/admin/dashboard');
-    }
-  },
-
 
   async academicReports(req, res) {
     try {

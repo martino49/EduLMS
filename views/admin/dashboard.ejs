@@ -24,7 +24,7 @@
         </div>
         <div class="stat-change positive">
             <i class="fas fa-arrow-up"></i>
-            <span>+12% this month</span>
+            <span><%= (typeof stats !== 'undefined' && stats) ? ((stats.newStudents || 0) + ' new this month') : '' %></span>
         </div>
     </div>
 
@@ -46,7 +46,7 @@
         </div>
         <div class="stat-change positive">
             <i class="fas fa-arrow-up"></i>
-            <span>+5% this month</span>
+            <span><%= (typeof stats !== 'undefined' && stats) ? ((stats.newInstructors || 0) + ' new this month') : '' %></span>
         </div>
     </div>
 
@@ -69,7 +69,7 @@
         </div>
         <div class="stat-change positive">
             <i class="fas fa-arrow-up"></i>
-            <span>+18% this month</span>
+            <span><%= (typeof stats !== 'undefined' && stats) ? ('KES ' + (stats.revenueMonth || 0).toLocaleString() + ' this month') : '' %></span>
         </div>
     </div>
 
@@ -91,7 +91,7 @@
         </div>
         <div class="stat-change positive">
             <i class="fas fa-arrow-up"></i>
-            <span>+8% this month</span>
+            <span><%= (typeof stats !== 'undefined' && stats) ? ((stats.newCourses || 0) + ' new this month') : '' %></span>
         </div>
     </div>
 </div>

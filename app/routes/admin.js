@@ -393,6 +393,9 @@ router.get('/system/backup', (req, res) => {
 
 // ==================== REPORTS ROUTES ====================
 
+// Reports hub (the Report Center page links into each category)
+router.get('/reports', (req, res) => res.redirect('/admin/reports/generate'));
+
 // Generate Reports
 router.get('/reports/generate', (req, res) => {
     res.locals.pageTitle = 'Generate Reports';
