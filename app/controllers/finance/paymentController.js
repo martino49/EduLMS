@@ -129,10 +129,25 @@ const paymentController = {
         return res.status(404).json({ success: false, message: 'Payment not found' });
       }
 
+      if (payment.status === 'completed') {
+        return res.status(200).json({ success: true, message: 'Payment already completed' });
+      }
+
       const verification = await mpesaService.queryTransactionStatus(payment.checkout_request_id);
 
       if (!verification.success) {
         return res.status(400).json({ success: false, message: 'Payment verification failed', error: verification.error });
+      }
+
+      // The query call itself can succeed (ResponseCode 0) while the customer
+      // never paid — ResultCode is what says whether money actually moved
+      if (Number(verification.resultCode) !== 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'M-Pesa reports this request as not paid',
+          resultCode: verification.resultCode,
+          error: verification.resultDesc
+        });
       }
 
       await Payment.updateStatus(payment.id, {

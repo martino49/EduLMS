@@ -297,7 +297,8 @@ class MpesaService {
 
       if (status === 'completed') {
         updateData.mpesa_receipt = receiptNumber;
-        updateData.payment_date = transactionDate ? new Date(transactionDate) : new Date();
+        // Daraja sends TransactionDate as YYYYMMDDHHmmss, which new Date() cannot parse
+        updateData.payment_date = this.formatTransactionDate(transactionDate) || new Date();
         updateData.payer_phone = phone;
         updateData.verified_at = new Date();
         updateData.verified_by = 'system';

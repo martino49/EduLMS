@@ -10,8 +10,12 @@ router.post('/mpesa-callback', paymentController.handleMpesaCallback);
 // Apply authentication middleware to the remaining routes
 router.use(isAuthenticated);
 
-// Payment processing routes
-router.post('/process-mpesa', paymentController.processMpesaPayment);
+// Payment processing routes (STK initiation is staff-only; no UI calls it yet,
+// and the handler trusts the studentId in the body)
+router.post('/process-mpesa',
+  hasAnyRole(['admin', 'finance_officer']),
+  paymentController.processMpesaPayment
+);
 
 // Payment history and management
 router.get('/history', paymentController.getPaymentHistory);
