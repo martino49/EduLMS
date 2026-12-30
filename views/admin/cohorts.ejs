@@ -51,16 +51,31 @@
                                     <td><%= co.intake_period || '—' %></td>
                                     <td><%= co.teacher_name || '—' %></td>
                                     <td class="small"><%= fmtDate(co.start_date) %> → <%= fmtDate(co.end_date) %></td>
-                                    <td><span class="badge bg-<%= statusBadge(co.status) %> text-capitalize"><%= co.status %></span></td>
+                                    <td>
+                                        <span class="badge bg-<%= statusBadge(co.status) %> text-capitalize"><%= co.status %></span>
+                                        <% if (co.status === 'open') { %>
+                                            <% const winOpen = !co.end_date || new Date(co.end_date) >= new Date(new Date().toISOString().slice(0, 10)); %>
+                                            <div class="small mt-1 <%= winOpen ? 'text-success' : 'text-muted' %>"
+                                                title="New student registrations join this cohort automatically while the window is open">
+                                                <%= winOpen ? '● accepting registrations' : '○ window closed' %>
+                                            </div>
+                                        <% } %>
+                                    </td>
                                     <td class="text-center"><span class="badge bg-light text-dark border"><%= Number(co.enrollment_count || 0) %></span></td>
                                     <td class="text-end pe-4">
                                         <div class="btn-group btn-group-sm">
                                             <button class="btn btn-outline-primary" type="button"
                                                 data-bs-toggle="collapse" data-bs-target="#editCohort<%= co.id %>"
-                                                title="Edit"><i class="fas fa-edit"></i></button>
+                                                title="Open / edit cohort"><i class="fas fa-edit"></i></button>
+                                            <form method="POST" action="/admin/cohorts/<%= co.id %>/extend" class="d-inline ms-1"
+                                                onsubmit="return confirm('Extend this cohort\'s open registration period by 7 days?');">
+                                                <button type="submit" class="btn btn-outline-success" title="Extend the open period by 7 days">
+                                                    <i class="fas fa-plus"></i>7d
+                                                </button>
+                                            </form>
                                             <form method="POST" action="/admin/cohorts/<%= co.id %>/delete" class="d-inline ms-1"
                                                 onsubmit="return confirm('Delete this cohort? Schedule entries and assignments will fall back to course level.');">
-                                                <button type="submit" class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                                <button type="submit" class="btn btn-outline-danger" title="Delete cohort"><i class="fas fa-trash"></i></button>
                                             </form>
                                         </div>
                                     </td>
@@ -99,11 +114,51 @@
                                                         </select>
                                                     </div>
                                                     <div class="col-12">
-                                                        <button type="submit" class="btn btn-sm btn-primary mt-2">
+                                                        <button type="submit" class="btn btn-sm btn-primary mt-2" title="Save cohort changes">
                                                             <i class="fas fa-save me-1"></i>Update Cohort
                                                         </button>
                                                     </div>
                                                 </form>
+                                                <% const cohortRows = (typeof cohortMembers !== 'undefined' && cohortMembers && cohortMembers[co.id]) || []; %>
+                                                <div class="mt-3 pt-3 border-top">
+                                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2">
+                                                        <label class="form-label small mb-0 fw-bold">
+                                                            Students in this cohort (<%= cohortRows.length %>)
+                                                        </label>
+                                                        <span class="text-muted small">New registrations join automatically while open</span>
+                                                    </div>
+                                                    <% if (cohortRows.length > 0) { %>
+                                                    <ul class="list-group list-group-flush mb-2 border rounded bg-white">
+                                                        <% cohortRows.forEach(function (m) { %>
+                                                        <li class="list-group-item d-flex justify-content-between align-items-center px-2 py-1">
+                                                            <span class="small"><%= m.name %>
+                                                                <span class="text-muted">(<%= m.student_id || m.email %>)</span></span>
+                                                            <form method="POST"
+                                                                action="/admin/cohorts/<%= co.id %>/students/<%= m.enrollment_id %>/remove"
+                                                                onsubmit="return confirm('Remove <%= m.name %> from this cohort? The enrolment record will be deleted.');">
+                                                                <button type="submit" class="btn btn-sm btn-light border text-danger"
+                                                                    title="Remove from cohort"><i class="fas fa-user-minus"></i></button>
+                                                            </form>
+                                                        </li>
+                                                        <% }); %>
+                                                    </ul>
+                                                    <% } else { %>
+                                                    <p class="text-muted small mb-2">No students yet.</p>
+                                                    <% } %>
+                                                    <form method="POST" action="/admin/cohorts/<%= co.id %>/students" class="d-flex gap-2">
+                                                        <select name="student_id" class="form-select form-select-sm" required
+                                                            title="Choose a student to enrol into this cohort">
+                                                            <option value="">Add a student to this cohort...</option>
+                                                            <% (allStudents || []).forEach(function (s) { %>
+                                                            <option value="<%= s.id %>"><%= s.name %><%= s.student_id ? ' (' + s.student_id + ')' : '' %></option>
+                                                            <% }); %>
+                                                        </select>
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"
+                                                            title="Enrol this student into the cohort">
+                                                            <i class="fas fa-user-plus me-1"></i>Add
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             </div>
                                         </div>
                                     </td>

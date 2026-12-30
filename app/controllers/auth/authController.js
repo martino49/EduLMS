@@ -48,6 +48,10 @@ const authController = {
       // Create user - User.create() will handle password hashing internally
       const userId = await User.create(userData);
 
+      // New students join a currently open cohort window automatically
+      const { assignOpenCohort } = require('../../services/cohortService');
+      await assignOpenCohort(userId);
+
       req.flash('success_msg', 'Registration successful! You can now login.');
       res.redirect('/auth/login');
 

@@ -399,6 +399,12 @@ const AdminController = {
         [name, email, hashedPassword, roleId, phone, studentId, teacherId, employeeId, 1]
       );
 
+      // Students created while a cohort window is open join it automatically
+      if (roleId === 2) {
+        const { assignOpenCohort } = require('../../services/cohortService');
+        await assignOpenCohort(userResult.insertId);
+      }
+
       req.flash('success', `User created successfully! Temporary password: ${tempPassword}`);
       res.redirect('/admin/users');
 
@@ -1474,11 +1480,15 @@ const AdminController = {
           if (roleId === 2) studentId = idGeneratorService.generateId('STU', 6);
           if (roleId === 3) { teacherId = idGeneratorService.generateId('INS', 6); employeeId = idGeneratorService.generateId('EMP', 6); }
           if (roleId === 4) employeeId = idGeneratorService.generateId('EMP', 6);
-          await pool.execute(
+          const [insResult] = await pool.execute(
             `INSERT INTO users (name, email, password, role_id, student_id, teacher_id, employee_id, is_active)
              VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
             [name, email.toLowerCase(), hashedPassword, roleId, studentId, teacherId, employeeId]
           );
+          if (roleId === 2) {
+            const { assignOpenCohort } = require('../../services/cohortService');
+            await assignOpenCohort(insResult.insertId);
+          }
           created.push(`${email} (${tempPassword})`);
         } catch (e) {
           errors.push(`${email}: ${e.code === 'ER_DUP_ENTRY' ? 'email already exists' : e.message}`);
@@ -1922,12 +1932,23 @@ const AdminController = {
 
   async generateReports(req, res) {
     try {
+      const [repStats] = await pool.execute(`
+        SELECT
+          (SELECT COUNT(*) FROM users WHERE role_id = 2) as students,
+          (SELECT COUNT(*) FROM enrollments) as enrollments,
+          (SELECT COUNT(*) FROM courses) as courses,
+          (SELECT COUNT(*) FROM assignments) as assignments,
+          (SELECT COALESCE(SUM(amount), 0) FROM payments
+            WHERE status = 'completed' AND payment_date >= DATE_FORMAT(NOW(), '%Y-%m-01')) as revenue_month,
+          (SELECT COUNT(*) FROM audit_logs) as audit_events
+      `);
       res.render('admin/reports/generate', {
         title: 'Generate Reports - EduLMS',
         layout: 'layouts/admin-layout',
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'reports',
-        reportTypes: ['Student', 'Financial', 'Academic', 'System']
+        reportTypes: ['Student', 'Financial', 'Academic', 'System'],
+        reportStats: repStats[0] || {}
       });
     } catch (error) {
       console.error('Generate reports error:', error);

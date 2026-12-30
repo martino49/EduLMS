@@ -35,6 +35,15 @@
     <h4 class="fw-bold mb-2" style="color:var(--brand-ui)">Report Center</h4>
     <p class="text-muted mb-0">Pick a report category — each opens live data from the platform.</p>
 </div>
+<%
+  const st = (typeof reportStats !== 'undefined' && reportStats) ? reportStats : {};
+  const liveStats = {
+    Student: (st.students || 0) + ' students · ' + (st.enrollments || 0) + ' enrolments',
+    Financial: 'KES ' + Number(st.revenue_month || 0).toLocaleString() + ' collected this month',
+    Academic: (st.courses || 0) + ' courses · ' + (st.assignments || 0) + ' assignments',
+    System: (st.audit_events || 0) + ' audit events logged'
+  };
+%>
 <div class="row g-4">
     <% types.forEach(t => { const m = meta[t] || { icon: 'fa-file-alt', color: '#004289', desc: '', url: '/admin/dashboard', also: null }; %>
         <div class="col-md-6 col-xl-3">
@@ -45,12 +54,13 @@
                     </div>
                     <h5 class="fw-bold mb-2"><%= t %> Reports</h5>
                     <p class="text-muted small flex-grow-1"><%= m.desc %></p>
+                    <div class="small fw-bold mb-3" style="color:var(--brand-ui)"><%= liveStats[t] || '' %></div>
                     <div class="d-grid gap-2">
-                        <a href="<%= m.url %>" class="btn btn-sm btn-primary">
+                        <a href="<%= m.url %>" class="btn btn-sm btn-primary" title="Open the <%= t.toLowerCase() %> report">
                             <i class="fas fa-arrow-right me-1"></i>Open Report
                         </a>
                         <% if (m.also) { %>
-                            <a href="<%= m.also.url %>" class="btn btn-sm btn-outline-secondary"><%= m.also.label %></a>
+                            <a href="<%= m.also.url %>" class="btn btn-sm btn-outline-secondary" title="<%= m.also.label %> — <%= m.also.url %>"><%= m.also.label %></a>
                         <% } %>
                     </div>
                 </div>

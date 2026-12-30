@@ -269,6 +269,9 @@ router.get('/cohorts', (req, res, next) => {
 router.post('/cohorts/create', cohortController.createCohort);
 router.post('/cohorts/:id/edit', cohortController.updateCohort);
 router.post('/cohorts/:id/delete', cohortController.deleteCohort);
+router.post('/cohorts/:id/extend', cohortController.extendCohort);
+router.post('/cohorts/:id/students', cohortController.addCohortStudent);
+router.post('/cohorts/:id/students/:enrollmentId/remove', cohortController.removeCohortStudent);
 
 // Departments (course catalogue departments — skills-school structure)
 const departmentController = require('../controllers/academic/departmentController');

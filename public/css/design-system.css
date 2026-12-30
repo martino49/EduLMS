@@ -1163,6 +1163,15 @@ a:hover {
     outline-offset: 2px;
 }
 
+/* ============ Header dropdowns stay inside the viewport ============ */
+.header-actions .dropdown-menu,
+.admin-header .dropdown-menu {
+    max-width: calc(100vw - 24px);
+    max-height: 70vh;
+    overflow-y: auto;
+    z-index: 1300;
+}
+
 /* ============ Mobile / small screens ============ */
 @media (max-width: 991.98px) {
 
