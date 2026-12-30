@@ -1,0 +1,117 @@
+<%
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  const cbs = (typeof callbacks !== 'undefined' && callbacks) ? callbacks : [];
+  const errs = (typeof errors !== 'undefined' && errors) ? errors : [];
+%>
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">M-Pesa Callback &amp; Error Logs</h4>
+    <p class="text-muted mb-0">
+        Raw STK push callbacks and integration errors recorded by the M-Pesa service.
+        <span class="badge bg-light text-dark border ms-1"><%= callbackCount %> callbacks</span>
+        <span class="badge bg-light text-dark border"><%= errorCount %> errors</span>
+    </p>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-mobile-alt me-2"></i>STK Callbacks
+            <span class="badge bg-secondary ms-2"><%= cbs.length %></span></h5>
+    </div>
+    <div class="card-body p-0">
+        <% if (cbs.length > 0) { %>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Received</th>
+                        <th class="text-center">Result</th>
+                        <th>Description</th>
+                        <th>Receipt</th>
+                        <th class="text-end">Amount</th>
+                        <th>Merchant Request ID</th>
+                        <th class="pe-4">Raw</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% cbs.forEach(function (c) { %>
+                    <tr>
+                        <td class="ps-4 small"><%= fmtDateTime(c.received_at) %></td>
+                        <td class="text-center">
+                            <% if (String(c.result_code) === '0') { %>
+                                <span class="badge bg-success-subtle text-success">OK</span>
+                            <% } else { %>
+                                <span class="badge bg-danger-subtle text-danger"><%= c.result_code %></span>
+                            <% } %>
+                        </td>
+                        <td class="small"><%= c.result_desc %></td>
+                        <td class="small"><code><%= c.receipt || '—' %></code></td>
+                        <td class="text-end small"><%= c.amount ? Number(c.amount).toLocaleString() : '—' %></td>
+                        <td class="small"><code><%= c.merchant_request_id %></code></td>
+                        <td class="pe-4">
+                            <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="collapse"
+                                data-bs-target="#raw-<%= c.id %>" title="Raw JSON"><i class="fas fa-code"></i></button>
+                            <div class="collapse mt-2" id="raw-<%= c.id %>">
+                                <pre class="bg-light border rounded p-2 small mb-0" style="max-height: 200px; overflow: auto;"><%= c.raw %></pre>
+                            </div>
+                        </td>
+                    </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+        <% } else { %>
+        <div class="text-center py-5 text-muted">
+            <i class="fas fa-mobile-alt fa-2x mb-2 opacity-50 d-block"></i>
+            No STK callbacks recorded yet. They appear here when M-Pesa responds to STK pushes.
+        </div>
+        <% } %>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-bug me-2"></i>Integration Errors
+            <span class="badge bg-secondary ms-2"><%= errs.length %></span></h5>
+    </div>
+    <div class="card-body p-0">
+        <% if (errs.length > 0) { %>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Occurred</th>
+                        <th>Type</th>
+                        <th>Message</th>
+                        <th class="pe-4">Context</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% errs.forEach(function (e) { %>
+                    <tr>
+                        <td class="ps-4 small"><%= fmtDateTime(e.occurred_at) %></td>
+                        <td><span class="badge bg-danger-subtle text-danger"><%= e.error_type || 'error' %></span></td>
+                        <td class="small"><%= e.error_message || '—' %></td>
+                        <td class="pe-4">
+                            <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="collapse"
+                                data-bs-target="#ctx-<%= e.id %>" title="Context"><i class="fas fa-code"></i></button>
+                            <div class="collapse mt-2" id="ctx-<%= e.id %>">
+                                <pre class="bg-light border rounded p-2 small mb-0" style="max-height: 200px; overflow: auto;"><%= typeof e.context === 'string' ? e.context : JSON.stringify(e.context || {}) %></pre>
+                            </div>
+                        </td>
+                    </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+        <% } else { %>
+        <div class="text-center py-5 text-muted">
+            <i class="fas fa-bug fa-2x mb-2 opacity-50 d-block"></i>
+            No integration errors recorded.
+        </div>
+        <% } %>
+    </div>
+</div>

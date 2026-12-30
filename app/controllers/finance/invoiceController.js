@@ -229,6 +229,114 @@ const invoiceController = {
       req.flash('error_msg', 'Error sending invoice');
       res.redirect('/finance/invoices');
     }
+  },
+
+  // GET /finance/invoices/bulk — bulk generation form
+  showBulkGenerate: async (req, res) => {
+    try {
+      const [feeRows] = await db.query(
+        'SELECT id, name, amount, department FROM fee_structures WHERE is_active = 1 ORDER BY name'
+      );
+      const [deptRows] = await db.query(
+        "SELECT DISTINCT department FROM courses WHERE department IS NOT NULL AND department <> '' ORDER BY department"
+      );
+      res.render('finance/invoices/bulk', {
+        title: 'Bulk Invoice Generation - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'invoices',
+        feeStructures: feeRows,
+        departments: deptRows.map(r => r.department),
+        pageTitle: 'Bulk Generate Invoices',
+        breadcrumbs: [
+          { title: 'Invoices', url: '/finance/invoices' },
+          { title: 'Bulk Generate', url: '/finance/invoices/bulk', active: true }
+        ]
+      });
+    } catch (error) {
+      console.error('Show bulk invoice form error:', error);
+      req.flash('error_msg', 'Error loading bulk invoice form');
+      res.redirect('/finance/invoices');
+    }
+  },
+
+  // POST /finance/invoices/bulk
+  bulkGenerate: async (req, res) => {
+    try {
+      const feeId = parseInt(req.body.fee_structure_id, 10);
+      const dueDate = String(req.body.due_date || '').trim();
+      const department = String(req.body.department || '').trim() || null;
+      const action = req.body.action === 'send' ? 'sent' : 'draft';
+      if (!feeId || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+        req.flash('error_msg', 'A fee structure and a valid due date are required');
+        return res.redirect('/finance/invoices/bulk');
+      }
+      const [feeRows] = await db.query(
+        'SELECT * FROM fee_structures WHERE id = ? AND is_active = 1',
+        [feeId]
+      );
+      if (!feeRows.length) {
+        req.flash('error_msg', 'Fee structure not found or inactive');
+        return res.redirect('/finance/invoices/bulk');
+      }
+      const fee = feeRows[0];
+
+      let students;
+      if (department) {
+        const [rows] = await db.query(`
+          SELECT DISTINCT u.id
+          FROM users u
+          JOIN enrollments e ON e.student_id = u.id
+          JOIN courses c ON e.course_id = c.id
+          WHERE u.role_id = 2 AND u.is_active = 1 AND e.status = 'active' AND c.department = ?
+        `, [department]);
+        students = rows;
+      } else {
+        const [rows] = await db.query('SELECT id FROM users WHERE role_id = 2 AND is_active = 1');
+        students = rows;
+      }
+
+      const year = new Date().getFullYear();
+      const [cntRows] = await db.query(
+        'SELECT COUNT(*) as cnt FROM invoices WHERE YEAR(issue_date) = ?',
+        [year]
+      );
+      let seq = Number(cntRows[0].cnt) + 1;
+      const items = [{ description: fee.name, amount: Number(fee.amount), quantity: 1 }];
+
+      let created = 0;
+      let skipped = 0;
+      for (const s of students) {
+        const [dup] = await db.query(`
+          SELECT id FROM invoices
+          WHERE student_id = ? AND fee_structure_id = ? AND YEAR(issue_date) = ? AND status IN ('draft', 'sent')
+        `, [s.id, feeId, year]);
+        if (dup.length) { skipped++; continue; }
+        const invoiceNumber = `INV-${year}-${String(seq).padStart(4, '0')}`;
+        seq++;
+        const [result] = await db.query(`
+          INSERT INTO invoices
+            (invoice_number, student_id, fee_structure_id, subtotal, additional_charges,
+             total_amount, items, status, issue_date, due_date, notes, created_by)
+          VALUES (?, ?, ?, ?, 0, ?, ?, ?, CURDATE(), ?, ?, ?)
+        `, [invoiceNumber, s.id, feeId, fee.amount, fee.amount, JSON.stringify(items),
+            action, dueDate, 'Bulk generated', req.user.id]);
+        if (action === 'sent') {
+          await db.query(
+            'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+            [s.id, `Invoice ${invoiceNumber}`, `An invoice of KES ${Number(fee.amount).toLocaleString()} (${fee.name}) is due on ${dueDate}.`, 'info', result.insertId, 'invoice']
+          ).catch(() => { });
+        }
+        created++;
+      }
+      req.flash(created > 0 ? 'success_msg' : 'error_msg',
+        `Bulk generation: ${created} invoice(s) created${skipped ? `, ${skipped} skipped (already invoiced this year)` : ''}`);
+      res.redirect('/finance/invoices');
+    } catch (error) {
+      console.error('Bulk invoice error:', error);
+      req.flash('error_msg', 'Error generating invoices: ' + error.message);
+      res.redirect('/finance/invoices/bulk');
+    }
   }
 };
 

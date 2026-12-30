@@ -176,16 +176,30 @@
                                             </div>
                                         </td>
                                         <td>
-                                            <% if (payment.status === 'pending') { %>
-                                                <form method="POST" action="/finance/payments/verify/<%= payment.id %>" class="d-inline"
-                                                    onsubmit="return confirm('Verify this payment as completed?')">
-                                                    <input type="hidden" name="status" value="completed">
-                                                    <button type="submit" class="btn btn-sm btn-outline-success">
-                                                        <i class="fas fa-check me-1"></i>Verify
-                                                    </button>
-                                                </form>
-                                            <% } else { %>
-                                                <span class="text-muted small">—</span>
+                                            <div class="d-flex gap-1 justify-content-end flex-wrap">
+                                                <% if (payment.status === 'pending') { %>
+                                                    <form method="POST" action="/finance/payments/verify/<%= payment.id %>" class="d-inline"
+                                                        onsubmit="return confirm('Verify this payment as completed?')">
+                                                        <input type="hidden" name="status" value="completed">
+                                                        <button type="submit" class="btn btn-sm btn-outline-success">
+                                                            <i class="fas fa-check me-1"></i>Verify
+                                                        </button>
+                                                    </form>
+                                                <% } %>
+                                                <% if (payment.status === 'completed') { %>
+                                                    <a href="/finance/payments/<%= payment.id %>/receipt" target="_blank" rel="noopener"
+                                                        class="btn btn-sm btn-outline-secondary" title="Print receipt">
+                                                        <i class="fas fa-print"></i>
+                                                    </a>
+                                                <% } %>
+                                                <% if (payment.status !== 'pending' && payment.status !== 'completed') { %>
+                                                    <span class="text-muted small">—</span>
+                                                <% } %>
+                                            </div>
+                                            <% if (payment.status === 'completed' && payment.reconciled) { %>
+                                                <div class="text-end mt-1">
+                                                    <span class="badge bg-success-subtle text-success" title="Matched against an imported statement">Reconciled</span>
+                                                </div>
                                             <% } %>
                                         </td>
                                     </tr>

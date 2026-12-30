@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const financeController = require('../controllers/users/financeController');
 const invoiceController = require('../controllers/finance/invoiceController');
+const upload = require('../middleware/upload');
 const { isAuthenticated, hasAnyRole } = require('../middleware/auth');
 
 // Apply authentication and role middleware to all finance routes
@@ -57,8 +58,39 @@ router.get('/students/search', financeController.searchStudents);
 router.get('/invoices', invoiceController.listInvoices);
 router.get('/invoices/generate', invoiceController.showGenerate);
 router.post('/invoices/generate', invoiceController.createInvoice);
+router.get('/invoices/bulk', invoiceController.showBulkGenerate);
+router.post('/invoices/bulk', invoiceController.bulkGenerate);
 router.get('/invoices/:id', invoiceController.viewInvoice);
 router.post('/invoices/:id/send', invoiceController.sendInvoice);
+
+// Payment plans (installment schedules)
+router.get('/plans', financeController.listPlans);
+router.post('/plans/create', financeController.createPlan);
+router.post('/plans/:id/pay/:installmentId', financeController.payInstallment);
+router.post('/plans/:id/cancel', financeController.cancelPlan);
+
+// Aging / arrears report
+router.get('/reports/aging', financeController.agingReport);
+
+// Expenses & net position
+router.get('/expenses', financeController.listExpenses);
+router.post('/expenses/create', financeController.createExpense);
+router.post('/expenses/:id/delete', financeController.deleteExpense);
+
+// M-Pesa callback & error logs
+router.get('/mpesa-logs', financeController.mpesaLogs);
+
+// Payment reminders
+router.get('/reminders', financeController.remindersPage);
+router.post('/reminders/send', financeController.sendReminders);
+
+// Printable receipt (standalone print page)
+router.get('/payments/:paymentId/receipt', financeController.printReceipt);
+
+// Statement import for reconciliation
+router.post('/payments/reconciliation/import',
+    upload.handleUploadErrors(upload.uploadDisk({ folder: 'documents', field: 'statement_file', maxSize: 2 * 1024 * 1024, extensions: ['.csv'] }).single('statement_file')),
+    financeController.importStatement);
 
 // Redirect root finance route to dashboard
 router.get('/', (req, res) => {

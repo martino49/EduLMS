@@ -1,0 +1,91 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  const BUCKETS = [
+    { key: '0-30', label: 'Current (0–30 days)', color: 'success' },
+    { key: '31-60', label: '31–60 days', color: 'info' },
+    { key: '61-90', label: '61–90 days', color: 'warning' },
+    { key: '90+', label: 'Over 90 days', color: 'danger' },
+    { key: 'unknown', label: 'No due date on file', color: 'secondary' }
+  ];
+  const bk = (typeof buckets !== 'undefined' && buckets) ? buckets : {};
+  const tk = (typeof totals !== 'undefined' && totals) ? totals : {};
+%>
+<div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Aging / Arrears Report</h4>
+        <p class="text-muted mb-0">Outstanding balances bucketed by the age of the oldest unpaid fee — <%= studentCount %> student<%= studentCount === 1 ? '' : 's' %> with balances, <%= kes(grandTotal) %> total.</p>
+    </div>
+    <a href="/finance/students/outstanding" class="btn btn-sm btn-outline-primary"><i class="fas fa-exclamation-triangle me-1"></i>Outstanding detail</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <% BUCKETS.forEach(function (b) { %>
+    <div class="col-md-6 col-xl">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-<%= b.color %>-subtle text-<%= b.color === 'info' ? 'primary' : b.color %>"><%= (bk[b.key] || []).length %></span>
+                    <span class="small text-muted"><%= b.label %></span>
+                </div>
+                <div class="h5 fw-bold mb-0"><%= kes(tk[b.key] || 0) %></div>
+            </div>
+        </div>
+    </div>
+    <% }); %>
+</div>
+
+<% BUCKETS.forEach(function (b) { %>
+<% if ((bk[b.key] || []).length > 0) { %>
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><span class="badge bg-<%= b.color %> me-2"><%= (bk[b.key] || []).length %></span><%= b.label %></h6>
+        <span class="text-muted small"><%= kes(tk[b.key] || 0) %></span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Student</th>
+                        <th>Total due</th>
+                        <th>Paid</th>
+                        <th>Waivers</th>
+                        <th class="text-end">Balance</th>
+                        <th class="text-end pe-4">Oldest unpaid fee</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% bk[b.key].forEach(function (r) { %>
+                    <tr>
+                        <td class="ps-4">
+                            <div class="fw-semibold"><%= r.name %></div>
+                            <small class="text-muted"><%= r.student_id || r.email %></small>
+                        </td>
+                        <td><%= kes(r.totalDue) %></td>
+                        <td><%= kes(r.paidAllocated + r.unallocated) %></td>
+                        <td><%= kes(r.waivers) %></td>
+                        <td class="text-end fw-bold text-danger"><%= kes(r.balance) %></td>
+                        <td class="text-end pe-4">
+                            <%= r.ageDays != null ? r.ageDays + ' days' : '—' %>
+                        </td>
+                    </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<% } %>
+<% }); %>
+
+<% if (studentCount === 0) { %>
+<div class="card shadow-sm">
+    <div class="card-body text-center py-5">
+        <i class="fas fa-check-double fa-3x mb-3 d-block" style="color:#35A321;"></i>
+        <h5 class="text-muted">No outstanding balances</h5>
+        <p class="text-muted mb-0">Every student is up to date — nothing to age.</p>
+    </div>
+</div>
+<% } %>

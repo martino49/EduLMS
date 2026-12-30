@@ -1,0 +1,143 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Expenses &amp; Net Position</h4>
+    <p class="text-muted mb-0">Record outgoings and see the school's net position (completed income − expenses).</p>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase fw-bold mb-1">Total Income</div>
+                <div class="h4 mb-0 fw-bold" style="color:#35A321;"><%= kes(income) %></div>
+                <div class="text-muted small">Completed payments</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase fw-bold mb-1">Total Expenses</div>
+                <div class="h4 mb-0 fw-bold text-danger"><%= kes(spent) %></div>
+                <div class="text-muted small">Recorded outgoings</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase fw-bold mb-1">Net Position</div>
+                <div class="h4 mb-0 fw-bold" style="color:<%= net >= 0 ? '#35A321' : '#dc3545' %>;"><%= kes(net) %></div>
+                <div class="text-muted small">Income − expenses</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>Expense Ledger
+                    <span class="badge bg-secondary ms-2"><%= (expenses || []).length %></span></h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Date</th>
+                                <th>Category</th>
+                                <th>Description</th>
+                                <th>Recorded By</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end pe-4"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (expenses && expenses.length > 0) { %>
+                                <% expenses.forEach(function (e) { %>
+                            <tr>
+                                <td class="ps-4 small"><%= fmtDate(e.expense_date) %></td>
+                                <td><span class="badge bg-light text-dark border"><%= e.category || 'General' %></span></td>
+                                <td class="small"><%= e.description || '—' %></td>
+                                <td class="small"><%= e.recorded_by_name || '—' %></td>
+                                <td class="text-end fw-bold text-danger"><%= kes(e.amount) %></td>
+                                <td class="text-end pe-4">
+                                    <form method="POST" action="/finance/expenses/<%= e.id %>/delete"
+                                        onsubmit="return confirm('Delete this expense?');">
+                                        <button type="submit" class="btn btn-sm btn-light border text-danger" title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                                <% }); %>
+                            <% } else { %>
+                            <tr>
+                                <td colspan="6" class="text-center py-5 text-muted">
+                                    <i class="fas fa-receipt fa-2x mb-2 opacity-50 d-block"></i>
+                                    No expenses recorded yet.
+                                </td>
+                            </tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Record Expense</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="/finance/expenses/create">
+                    <div class="mb-3">
+                        <label class="form-label" for="ex_date">Date *</label>
+                        <input type="date" class="form-control" id="ex_date" name="expense_date" required value="<%= today %>">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="ex_category">Category</label>
+                        <input type="text" class="form-control" id="ex_category" name="category" maxlength="100"
+                            list="ex_categories" placeholder="e.g. Utilities, Salaries, Equipment">
+                        <datalist id="ex_categories">
+                            <option value="Utilities"></option>
+                            <option value="Salaries"></option>
+                            <option value="Equipment"></option>
+                            <option value="Rent"></option>
+                            <option value="Transport"></option>
+                            <option value="Marketing"></option>
+                            <option value="Maintenance"></option>
+                            <option value="Other"></option>
+                        </datalist>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="ex_desc">Description</label>
+                        <input type="text" class="form-control" id="ex_desc" name="description" maxlength="255"
+                            placeholder="What was this for?">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="ex_amount">Amount (KES) *</label>
+                        <input type="number" class="form-control" id="ex_amount" name="amount" min="0.01" step="0.01" required
+                            placeholder="0.00">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-save me-1"></i>Record Expense
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

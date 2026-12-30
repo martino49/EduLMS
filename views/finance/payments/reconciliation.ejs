@@ -12,6 +12,47 @@
 
 <div class="row">
   <div class="col-12 mb-4">
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="card fin-card h-100">
+          <div class="card-body d-flex align-items-center gap-3">
+            <span class="badge bg-success-subtle text-success fs-6"><%= (typeof reconciledCount !== 'undefined' && reconciledCount) || 0 %></span>
+            <div>
+              <div class="fw-bold small">Reconciled payments</div>
+              <div class="text-muted small">Matched against imported statements</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card fin-card h-100">
+          <div class="card-body d-flex align-items-center gap-3">
+            <span class="badge bg-warning-subtle text-warning fs-6"><%= (typeof unreconciledCount !== 'undefined' && unreconciledCount) || 0 %></span>
+            <div>
+              <div class="fw-bold small">Unreconciled completed</div>
+              <div class="text-muted small">Completed payments awaiting a statement match</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card fin-card h-100">
+          <div class="card-body">
+            <form method="POST" action="/finance/payments/reconciliation/import" enctype="multipart/form-data"
+              class="d-flex gap-2 align-items-center">
+              <input type="file" name="statement_file" accept=".csv,text/csv" class="form-control form-control-sm" required>
+              <button type="submit" class="btn btn-sm btn-primary text-nowrap">
+                <i class="fas fa-upload me-1"></i>Import
+              </button>
+            </form>
+            <div class="text-muted mt-2" style="font-size: .72rem;">
+              Statement CSV: <code>date,amount[,reference]</code>. Rows match unreconciled completed payments by
+              amount + reference, or amount + date (±3 days).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="alert alert-warning d-flex align-items-start mb-0" role="alert">
       <i class="fas fa-balance-scale fa-lg me-3 mt-1"></i>
       <div>

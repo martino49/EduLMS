@@ -36,6 +36,15 @@
             <a class="sb-item <%= (cp === '/finance/fees' || cp.indexOf('/finance/fees') === 0) ? 'active' : '' %>" href="/finance/fees">
                 <i class="fas fa-file-invoice-dollar"></i><span class="sb-item-text">Billing Config</span>
             </a>
+            <a class="sb-item <%= (cp === '/finance/invoices' || cp.indexOf('/finance/invoices') === 0) ? 'active' : '' %>" href="/finance/invoices">
+                <i class="fas fa-file-invoice"></i><span class="sb-item-text">Invoices</span>
+            </a>
+            <a class="sb-item <%= cp === '/finance/plans' ? 'active' : '' %>" href="/finance/plans">
+                <i class="fas fa-calendar-check"></i><span class="sb-item-text">Payment Plans</span>
+            </a>
+            <a class="sb-item <%= cp === '/finance/expenses' ? 'active' : '' %>" href="/finance/expenses">
+                <i class="fas fa-wallet"></i><span class="sb-item-text">Expenses</span>
+            </a>
         </div>
 
         <div class="sb-section">
@@ -49,12 +58,21 @@
             <a class="sb-item <%= cp === '/finance/students/outstanding' ? 'active' : '' %>" href="/finance/students/outstanding">
                 <i class="fas fa-exclamation-triangle"></i><span class="sb-item-text">Outstanding</span>
             </a>
+            <a class="sb-item <%= cp === '/finance/reminders' ? 'active' : '' %>" href="/finance/reminders">
+                <i class="fas fa-bell"></i><span class="sb-item-text">Reminders</span>
+            </a>
         </div>
 
         <div class="sb-section">
             <div class="sb-sec-label">Auditing</div>
-            <a class="sb-item <%= (cp === '/finance/reports' || cp.indexOf('/finance/reports') === 0) ? 'active' : '' %>" href="/finance/reports">
+            <a class="sb-item <%= (cp === '/finance/reports' || cp.indexOf('/finance/reports/generate') === 0) ? 'active' : '' %>" href="/finance/reports">
                 <i class="fas fa-chart-pie"></i><span class="sb-item-text">Revenue Analysis</span>
+            </a>
+            <a class="sb-item <%= cp === '/finance/reports/aging' ? 'active' : '' %>" href="/finance/reports/aging">
+                <i class="fas fa-hourglass-half"></i><span class="sb-item-text">Aging Report</span>
+            </a>
+            <a class="sb-item <%= cp === '/finance/mpesa-logs' ? 'active' : '' %>" href="/finance/mpesa-logs">
+                <i class="fas fa-mobile-alt"></i><span class="sb-item-text">M-Pesa Logs</span>
             </a>
         </div>
     </nav>

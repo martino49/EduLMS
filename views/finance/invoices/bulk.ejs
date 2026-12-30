@@ -1,0 +1,79 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  const d = new Date();
+  const defaultDue = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(Math.min(28, d.getDate() + 30)).padStart(2, '0');
+%>
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Bulk Invoice Generation</h4>
+    <p class="text-muted mb-0">Generate one invoice per student for a fee structure — optionally limited to a department. Students already invoiced for the same fee this year are skipped.</p>
+</div>
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-file-invoice me-2"></i>Bulk Settings</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="/finance/invoices/bulk">
+                    <div class="mb-3">
+                        <label class="form-label" for="bg_fee">Fee structure *</label>
+                        <select class="form-select" id="bg_fee" name="fee_structure_id" required>
+                            <option value="">Select fee...</option>
+                            <% (feeStructures || []).forEach(function (f) { %>
+                            <option value="<%= f.id %>"><%= f.name %> — <%= kes(f.amount) %><%= f.department ? ' · ' + f.department : ' · global' %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="bg_dept">Department (optional)</label>
+                        <select class="form-select" id="bg_dept" name="department">
+                            <option value="">All active students</option>
+                            <% (departments || []).forEach(function (dep) { %>
+                            <option value="<%= dep %>">Students in <%= dep %></option>
+                            <% }); %>
+                        </select>
+                        <div class="form-text">When set, only students actively enrolled in a course of that department receive an invoice.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="bg_due">Due date *</label>
+                        <input type="date" class="form-control" id="bg_due" name="due_date" required value="<%= defaultDue %>">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="bg_action">Status</label>
+                        <select class="form-select" id="bg_action" name="action">
+                            <option value="draft">Save as draft</option>
+                            <option value="send">Create and send (notifies students)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100"
+                        onclick="return confirm('Generate bulk invoices for this fee? Students already invoiced this year will be skipped.');">
+                        <i class="fas fa-bolt me-1"></i>Generate Invoices
+                    </button>
+                </form>
+                <hr>
+                <a href="/finance/invoices" class="btn btn-light border btn-sm w-100">
+                    <i class="fas fa-arrow-left me-1"></i>Back to Invoice History
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-circle-info me-2"></i>How It Works</h5>
+            </div>
+            <div class="card-body">
+                <ul class="small text-muted mb-0">
+                    <li class="mb-2">Each invoice carries the fee structure's name and amount as a single line item.</li>
+                    <li class="mb-2">Invoice numbers continue the <code>INV-&lt;year&gt;-&lt;sequence&gt;</code> series.</li>
+                    <li class="mb-2">Duplicate guard: a student with a draft/sent invoice for the same fee issued this year is skipped.</li>
+                    <li class="mb-2">"Create and send" notifies each student in-app with the amount and due date.</li>
+                    <li class="mb-0">Department filtering uses active enrolments only.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

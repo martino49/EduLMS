@@ -4,6 +4,68 @@
         <p class="text-muted small mb-0">Pick a report and a period, then view it in the browser or download it.</p>
     </div>
 
+    <%
+        const mo = (typeof monthly !== 'undefined' && monthly) ? monthly : [];
+        const bd = (typeof byDept !== 'undefined' && byDept) ? byDept : [];
+        const moMax = Math.max(1, ...mo.map(m => Number(m.total || 0)));
+        const bdMax = Math.max(1, ...bd.map(b => Number(b.total || 0)));
+    %>
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0"><i class="fas fa-chart-column me-2"></i>Monthly Revenue (completed payments)</h6>
+                </div>
+                <div class="card-body">
+                    <% if (mo.length > 0) { %>
+                    <div class="d-flex align-items-end gap-2" style="height: 150px;">
+                        <% mo.forEach(function (m) {
+                            const t = Number(m.total || 0);
+                            const h = Math.max(6, Math.round((t / moMax) * 120));
+                        %>
+                        <div class="text-center flex-grow-1">
+                            <div class="small fw-bold" style="font-size: .6rem;"><%= Math.round(t).toLocaleString() %></div>
+                            <div class="rounded-top mx-auto" style="width: 70%; height: <%= h %>px; background: #004289;"></div>
+                            <div class="text-muted mt-1" style="font-size: .6rem;"><%= m.ym %></div>
+                            <div class="text-muted" style="font-size: .6rem;">n=<%= m.n %></div>
+                        </div>
+                        <% }); %>
+                    </div>
+                    <% } else { %>
+                    <p class="text-muted text-center mb-0 py-4">No completed payments yet.</p>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0"><i class="fas fa-building me-2"></i>Revenue by Department</h6>
+                </div>
+                <div class="card-body">
+                    <% if (bd.length > 0) { %>
+                        <% bd.forEach(function (b) {
+                            const t = Number(b.total || 0);
+                            const pct = Math.round((t / bdMax) * 100);
+                        %>
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="fw-bold"><%= b.department %></span>
+                                <span class="text-muted">KES <%= Math.round(t).toLocaleString() %> · n=<%= b.n %></span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar" style="width: <%= pct %>%; background: #35A321;"></div>
+                            </div>
+                        </div>
+                        <% }); %>
+                    <% } else { %>
+                    <p class="text-muted text-center mb-0 py-4">No revenue data yet.</p>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card shadow-sm">
         <div class="card-body p-4">
             <form action="/finance/reports/generate" method="GET" id="reportForm" class="row g-3">

@@ -1,0 +1,71 @@
+<%
+  function kes(n) {
+    return 'KES ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return isNaN(dt) ? '—' : dt.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+%>
+<div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Payment Reminders</h4>
+        <p class="text-muted mb-0">
+            Notify students with outstanding balances (in-app). Students reminded in the last 7 days are skipped automatically.
+            <% if (lastSent) { %><br><span class="small">Last reminder batch: <%= fmtDateTime(lastSent) %></span><% } %>
+        </p>
+    </div>
+    <form method="POST" action="/finance/reminders/send"
+        onsubmit="return confirm('Send payment reminders to all students with an outstanding balance?');">
+        <button type="submit" class="btn btn-primary" <%= eligibleCount === 0 ? 'disabled' : '' %>>
+            <i class="fas fa-bell me-1"></i>Send reminders (<%= eligibleCount %> eligible)
+        </button>
+    </form>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-users me-2"></i>Students With Balances
+            <span class="badge bg-secondary ms-2"><%= (debtors || []).length %></span></h5>
+    </div>
+    <div class="card-body p-0">
+        <% if (debtors && debtors.length > 0) { %>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Student</th>
+                        <th>Total due</th>
+                        <th>Paid</th>
+                        <th>Waivers</th>
+                        <th class="text-end">Outstanding</th>
+                        <th class="text-end pe-4">Oldest fee age</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% debtors.forEach(function (r) { %>
+                    <tr>
+                        <td class="ps-4">
+                            <div class="fw-semibold"><%= r.name %></div>
+                            <small class="text-muted"><%= r.student_id || r.email %></small>
+                        </td>
+                        <td><%= kes(r.totalDue) %></td>
+                        <td><%= kes(r.paidAllocated + r.unallocated) %></td>
+                        <td><%= kes(r.waivers) %></td>
+                        <td class="text-end fw-bold text-danger"><%= kes(r.balance) %></td>
+                        <td class="text-end pe-4"><%= r.ageDays != null ? r.ageDays + ' days' : '—' %></td>
+                    </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+        <% } else { %>
+        <div class="text-center py-5">
+            <i class="fas fa-check-double fa-3x mb-3 d-block" style="color:#35A321;"></i>
+            <h5 class="text-muted">Nobody owes</h5>
+            <p class="text-muted mb-0">No student has an outstanding balance right now.</p>
+        </div>
+        <% } %>
+    </div>
+</div>

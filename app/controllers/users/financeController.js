@@ -1,4 +1,5 @@
 const { pool: db } = require('../../../config/database');
+const fs = require('fs');
 const FinanceOfficer = require('../../models/FinanceOfficer');
 const User = require('../../models/User');
 const reportService = require('../../services/reportService');
@@ -34,6 +35,31 @@ const renderReportsForm = async (req, res, oldFilters = {}) => {
   } catch (error) {
     console.error('Report filter options error:', error.message);
   }
+  // Revenue charts (monthly trend + per-department split)
+  let monthly = [];
+  let byDept = [];
+  try {
+    const [mRows, dRows] = await Promise.all([
+      db.query(`
+        SELECT DATE_FORMAT(payment_date, '%Y-%m') as ym, SUM(amount) as total, COUNT(*) as n
+        FROM payments
+        WHERE status = 'completed' AND payment_date IS NOT NULL
+        GROUP BY ym ORDER BY ym DESC LIMIT 6
+      `).then(([r]) => r),
+      db.query(`
+        SELECT COALESCE(fs.department, 'Global / unassigned') as department,
+               SUM(p.amount) as total, COUNT(*) as n
+        FROM payments p
+        LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
+        WHERE p.status = 'completed'
+        GROUP BY fs.department
+        ORDER BY total DESC LIMIT 8
+      `).then(([r]) => r)
+    ]);
+    monthly = (mRows || []).slice().reverse();
+    byDept = dRows || [];
+  } catch { /* charts are optional */ }
+
   res.render('finance/reports/export', {
     title: 'Generate Reports - EduLMS',
     layout: 'layouts/finance-layout',
@@ -44,6 +70,8 @@ const renderReportsForm = async (req, res, oldFilters = {}) => {
     semesters,
     today: localToday(),
     oldFilters,
+    monthly,
+    byDept,
     currentPage: 'reports'
   });
 };
@@ -75,6 +103,90 @@ const shapePayment = (payment) => ({
     }
   }
 });
+
+// Per-student outstanding balances using the same rules as the student portal:
+// active global fees + department-matched fees − allocated/unallocated completed
+// payments − active waivers. Returned sorted by balance desc; zero balances dropped.
+const computeOutstanding = async () => {
+  const [rows] = await db.query(`
+    SELECT u.id, u.name, u.student_id, u.email,
+           fs.id as fee_id, fs.name as fee_name, fs.amount, fs.due_date,
+           COALESCE(pay.paid_total, 0) as paid_total,
+           (SELECT COALESCE(SUM(p2.amount), 0) FROM payments p2
+             WHERE p2.student_id = u.id AND p2.status = 'completed' AND p2.fee_structure_id IS NULL) as unallocated,
+           (SELECT COALESCE(SUM(w.amount), 0) FROM waivers w
+             WHERE w.student_id = u.id AND w.status = 'active') as waivers
+    FROM users u
+    JOIN fee_structures fs
+      ON fs.is_active = 1
+     AND (fs.department IS NULL OR fs.department = '' OR EXISTS (
+           SELECT 1 FROM enrollments e2
+           JOIN courses c2 ON e2.course_id = c2.id
+           WHERE e2.student_id = u.id AND c2.department = fs.department))
+    LEFT JOIN (
+      SELECT student_id, fee_structure_id, SUM(amount) as paid_total
+      FROM payments
+      WHERE status = 'completed' AND fee_structure_id IS NOT NULL
+      GROUP BY student_id, fee_structure_id
+    ) pay ON pay.student_id = u.id AND pay.fee_structure_id = fs.id
+    WHERE u.role_id = 2 AND u.is_active = 1
+  `);
+  const byStudent = new Map();
+  for (const r of rows) {
+    if (!byStudent.has(r.id)) {
+      byStudent.set(r.id, {
+        id: r.id, name: r.name, student_id: r.student_id, email: r.email,
+        totalDue: 0, paidAllocated: 0,
+        unallocated: Number(r.unallocated || 0),
+        waivers: Number(r.waivers || 0),
+        oldestAgeDays: null
+      });
+    }
+    const s = byStudent.get(r.id);
+    const amount = Number(r.amount || 0);
+    const paid = Number(r.paid_total || 0);
+    s.totalDue += amount;
+    s.paidAllocated += paid;
+    if (amount - paid > 0 && r.due_date) {
+      const age = Math.floor((Date.now() - new Date(r.due_date).getTime()) / 86400000);
+      if (s.oldestAgeDays === null || age > s.oldestAgeDays) s.oldestAgeDays = age;
+    }
+  }
+  const result = [];
+  for (const s of byStudent.values()) {
+    const balance = Math.max(0, s.totalDue - s.paidAllocated - s.unallocated - s.waivers);
+    if (balance <= 0) continue;
+    result.push({ ...s, balance, ageDays: s.oldestAgeDays });
+  }
+  return result.sort((a, b) => b.balance - a.balance);
+};
+
+const agingBucket = (days) => {
+  if (days === null || days === undefined) return 'unknown';
+  if (days <= 30) return '0-30';
+  if (days <= 60) return '31-60';
+  if (days <= 90) return '61-90';
+  return '90+';
+};
+
+// Quote-aware single-line CSV parser
+const parseCsvLine = (line) => {
+  const out = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cur += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map(v => v.trim());
+};
 
 const financeController = {
 // Finance dashboard
@@ -1050,6 +1162,11 @@ const financeController = {
         `).then(([r]) => r)
       ]);
 
+      const [recCountRows, unrecCountRows] = await Promise.all([
+        db.query("SELECT COUNT(*) as n FROM payments WHERE status = 'completed' AND reconciled = 1").then(([r]) => r),
+        db.query("SELECT COUNT(*) as n FROM payments WHERE status = 'completed' AND (reconciled IS NULL OR reconciled = 0)").then(([r]) => r)
+      ]);
+
       res.render('finance/payments/reconciliation', {
         title: 'Payment Reconciliation - EduLMS',
         layout: 'layouts/finance-layout',
@@ -1059,6 +1176,8 @@ const financeController = {
           pages: Math.ceil(countResult[0].total / limit),
           total: countResult[0].total
         },
+        reconciledCount: Number(recCountRows[0].n || 0),
+        unreconciledCount: Number(unrecCountRows[0].n || 0),
         currentPage: 'payments'
       });
     } catch (error) {
@@ -1222,6 +1341,507 @@ const financeController = {
   },
 
   // View finance profile
+  // ==================== PAYMENT PLANS ====================
+
+  listPlans: async (req, res) => {
+    try {
+      const [plans] = await db.query(`
+        SELECT pl.*, u.name as student_name, u.student_id as student_code, u.email as student_email,
+               fs.name as fee_name,
+               (SELECT COUNT(*) FROM plan_installments pi WHERE pi.plan_id = pl.id AND pi.status = 'paid') as paid_count,
+               (SELECT COALESCE(SUM(pi.amount), 0) FROM plan_installments pi WHERE pi.plan_id = pl.id AND pi.status = 'paid') as paid_amount,
+               (SELECT MIN(pi.due_date) FROM plan_installments pi WHERE pi.plan_id = pl.id AND pi.status = 'due') as next_due
+        FROM payment_plans pl
+        JOIN users u ON pl.student_id = u.id
+        LEFT JOIN fee_structures fs ON pl.fee_structure_id = fs.id
+        ORDER BY (pl.status = 'active') DESC, pl.created_at DESC
+      `);
+      for (const p of plans) {
+        const [inst] = await db.query(
+          'SELECT * FROM plan_installments WHERE plan_id = ? ORDER BY installment_no',
+          [p.id]
+        );
+        p.installments = inst;
+      }
+      const [students] = await db.query(
+        'SELECT id, name, student_id FROM users WHERE role_id = 2 AND is_active = 1 ORDER BY name'
+      );
+      const [fees] = await db.query(
+        'SELECT id, name, amount, department FROM fee_structures WHERE is_active = 1 ORDER BY name'
+      );
+      res.render('finance/plans', {
+        title: 'Payment Plans - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'plans',
+        plans,
+        students,
+        fees,
+        pageTitle: 'Payment Plans',
+        breadcrumbs: [{ title: 'Payment Plans', url: '/finance/plans', active: true }]
+      });
+    } catch (error) {
+      console.error('List plans error:', error);
+      req.flash('error_msg', 'Error loading payment plans');
+      res.redirect('/finance/dashboard');
+    }
+  },
+
+  createPlan: async (req, res) => {
+    try {
+      const studentId = parseInt(req.body.student_id, 10);
+      const feeStructureId = parseInt(req.body.fee_structure_id, 10) || null;
+      const total = parseFloat(req.body.total_amount);
+      const count = parseInt(req.body.installments_count, 10);
+      const firstDue = String(req.body.first_due_date || '').trim();
+      if (!studentId || isNaN(total) || total <= 0 || !count || count < 2 || count > 24) {
+        req.flash('error_msg', 'Student, a positive total and 2–24 installments are required');
+        return res.redirect('/finance/plans');
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(firstDue)) {
+        req.flash('error_msg', 'A valid first due date is required');
+        return res.redirect('/finance/plans');
+      }
+      const [sRows] = await db.query(
+        'SELECT id, name FROM users WHERE id = ? AND role_id = 2 AND is_active = 1',
+        [studentId]
+      );
+      if (!sRows.length) {
+        req.flash('error_msg', 'Student not found');
+        return res.redirect('/finance/plans');
+      }
+      const per = Math.floor((total / count) * 100) / 100;
+      const remainder = Math.round((total - per * (count - 1)) * 100) / 100;
+      const [result] = await db.query(
+        'INSERT INTO payment_plans (student_id, fee_structure_id, total_amount, installments_count, created_by) VALUES (?, ?, ?, ?, ?)',
+        [studentId, feeStructureId, total, count, req.user.id]
+      );
+      const first = new Date(firstDue + 'T00:00:00');
+      for (let i = 0; i < count; i++) {
+        const due = new Date(first.getFullYear(), first.getMonth(), first.getDate() + 30 * i);
+        const dueStr = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+        const amount = i === count - 1 ? remainder : per;
+        await db.query(
+          'INSERT INTO plan_installments (plan_id, installment_no, due_date, amount) VALUES (?, ?, ?, ?)',
+          [result.insertId, i + 1, dueStr, amount]
+        );
+      }
+      await db.query(
+        'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+        [studentId, 'Payment plan created', `A ${count}-installment payment plan of KES ${Number(total).toLocaleString()} was set up for you.`, 'info', result.insertId, 'plan']
+      ).catch(() => {});
+      req.flash('success_msg', `Payment plan created for ${sRows[0].name}`);
+      res.redirect('/finance/plans');
+    } catch (error) {
+      console.error('Create plan error:', error);
+      req.flash('error_msg', 'Error creating payment plan');
+      res.redirect('/finance/plans');
+    }
+  },
+
+  payInstallment: async (req, res) => {
+    try {
+      const { id, installmentId } = req.params;
+      const [instRows] = await db.query(`
+        SELECT pi.*, pl.student_id, pl.fee_structure_id, pl.installments_count
+        FROM plan_installments pi
+        JOIN payment_plans pl ON pi.plan_id = pl.id
+        WHERE pi.id = ? AND pi.plan_id = ?
+      `, [installmentId, id]);
+      if (!instRows.length) {
+        req.flash('error_msg', 'Installment not found');
+        return res.redirect('/finance/plans');
+      }
+      const inst = instRows[0];
+      if (inst.status !== 'due') {
+        req.flash('error_msg', 'This installment is already settled');
+        return res.redirect('/finance/plans');
+      }
+      const [payResult] = await db.query(`
+        INSERT INTO payments
+          (student_id, fee_structure_id, amount, payment_method, transaction_reference,
+           status, payment_date, verified_by, verified_at, description, plan_installment_id)
+        VALUES (?, ?, ?, 'installment', ?, 'completed', NOW(), ?, NOW(), ?, ?)
+      `, [
+        inst.student_id, inst.fee_structure_id || null, inst.amount,
+        `PLAN-${id}-${inst.installment_no}`, String(req.user.id),
+        `Installment ${inst.installment_no}/${inst.installments_count} — plan #${id}`, inst.id
+      ]);
+      await db.query(
+        "UPDATE plan_installments SET status = 'paid', paid_at = NOW(), payment_id = ? WHERE id = ?",
+        [payResult.insertId, inst.id]
+      );
+      const [remaining] = await db.query(
+        "SELECT COUNT(*) as n FROM plan_installments WHERE plan_id = ? AND status = 'due'",
+        [id]
+      );
+      if (!remaining.length || Number(remaining[0].n) === 0) {
+        await db.query("UPDATE payment_plans SET status = 'completed' WHERE id = ?", [id]);
+      }
+      await db.query(
+        'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+        [inst.student_id, 'Installment payment recorded', `Installment ${inst.installment_no}/${inst.installments_count} of KES ${Number(inst.amount).toLocaleString()} was recorded — thank you.`, 'success', inst.id, 'plan']
+      ).catch(() => {});
+      req.flash('success_msg', 'Installment recorded as paid');
+    } catch (error) {
+      console.error('Pay installment error:', error);
+      req.flash('error_msg', 'Error recording installment payment');
+    }
+    res.redirect('/finance/plans');
+  },
+
+  cancelPlan: async (req, res) => {
+    try {
+      const [rows] = await db.query('SELECT id, status FROM payment_plans WHERE id = ?', [req.params.id]);
+      if (!rows.length) {
+        req.flash('error_msg', 'Plan not found');
+        return res.redirect('/finance/plans');
+      }
+      if (rows[0].status !== 'active') {
+        req.flash('error_msg', 'Only active plans can be cancelled');
+        return res.redirect('/finance/plans');
+      }
+      await db.query("UPDATE payment_plans SET status = 'cancelled' WHERE id = ?", [req.params.id]);
+      await db.query("UPDATE plan_installments SET status = 'cancelled' WHERE plan_id = ? AND status = 'due'", [req.params.id]);
+      req.flash('success_msg', 'Plan cancelled');
+    } catch (error) {
+      console.error('Cancel plan error:', error);
+      req.flash('error_msg', 'Error cancelling plan');
+    }
+    res.redirect('/finance/plans');
+  },
+
+  // ==================== AGING (ARREARS) REPORT ====================
+
+  agingReport: async (req, res) => {
+    try {
+      const rows = await computeOutstanding();
+      const buckets = { '0-30': [], '31-60': [], '61-90': [], '90+': [], unknown: [] };
+      rows.forEach(r => { buckets[agingBucket(r.ageDays)].push(r); });
+      const totals = {};
+      Object.keys(buckets).forEach(k => {
+        totals[k] = buckets[k].reduce((s, r) => s + Number(r.balance || 0), 0);
+      });
+      res.render('finance/reports-aging', {
+        title: 'Aging Report - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'reports',
+        buckets,
+        totals,
+        grandTotal: rows.reduce((s, r) => s + Number(r.balance || 0), 0),
+        studentCount: rows.length,
+        pageTitle: 'Aging / Arrears Report',
+        breadcrumbs: [{ title: 'Aging Report', url: '/finance/reports/aging', active: true }]
+      });
+    } catch (error) {
+      console.error('Aging report error:', error);
+      req.flash('error_msg', 'Error loading aging report');
+      res.redirect('/finance/dashboard');
+    }
+  },
+
+  // ==================== EXPENSES & NET POSITION ====================
+
+  listExpenses: async (req, res) => {
+    try {
+      const [expenses] = await db.query(`
+        SELECT e.*, u.name as recorded_by_name
+        FROM expenses e
+        LEFT JOIN users u ON e.recorded_by = u.id
+        ORDER BY e.expense_date DESC, e.id DESC
+        LIMIT 300
+      `);
+      const [incomeRows, expenseRows] = await Promise.all([
+        db.query("SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE status = 'completed'").then(([r]) => r),
+        db.query('SELECT COALESCE(SUM(amount), 0) as total FROM expenses').then(([r]) => r)
+      ]);
+      const income = Number(incomeRows[0].total || 0);
+      const spent = Number(expenseRows[0].total || 0);
+      res.render('finance/expenses', {
+        title: 'Expenses - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'expenses',
+        expenses,
+        income,
+        spent,
+        net: income - spent,
+        today: localToday(),
+        pageTitle: 'Expenses & Net Position',
+        breadcrumbs: [{ title: 'Expenses', url: '/finance/expenses', active: true }]
+      });
+    } catch (error) {
+      console.error('List expenses error:', error);
+      req.flash('error_msg', 'Error loading expenses');
+      res.redirect('/finance/dashboard');
+    }
+  },
+
+  createExpense: async (req, res) => {
+    try {
+      const expenseDate = String(req.body.expense_date || '').trim();
+      const category = String(req.body.category || '').trim().slice(0, 100) || null;
+      const description = String(req.body.description || '').trim().slice(0, 255) || null;
+      const amount = parseFloat(req.body.amount);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
+        req.flash('error_msg', 'A valid expense date is required');
+        return res.redirect('/finance/expenses');
+      }
+      if (isNaN(amount) || amount <= 0) {
+        req.flash('error_msg', 'Amount must be a positive number');
+        return res.redirect('/finance/expenses');
+      }
+      await db.query(
+        'INSERT INTO expenses (expense_date, category, description, amount, recorded_by) VALUES (?, ?, ?, ?, ?)',
+        [expenseDate, category, description, amount, req.user.id]
+      );
+      req.flash('success_msg', 'Expense recorded');
+    } catch (error) {
+      console.error('Create expense error:', error);
+      req.flash('error_msg', 'Error recording expense');
+    }
+    res.redirect('/finance/expenses');
+  },
+
+  deleteExpense: async (req, res) => {
+    try {
+      await db.query('DELETE FROM expenses WHERE id = ?', [req.params.id]);
+      req.flash('success_msg', 'Expense deleted');
+    } catch (error) {
+      console.error('Delete expense error:', error);
+      req.flash('error_msg', 'Error deleting expense');
+    }
+    res.redirect('/finance/expenses');
+  },
+
+  // ==================== M-PESA CALLBACK & ERROR LOGS ====================
+
+  mpesaLogs: async (req, res) => {
+    try {
+      const [callbacks] = await db.query(
+        'SELECT * FROM mpesa_callbacks ORDER BY received_at DESC LIMIT 100'
+      );
+      const [errors] = await db.query(
+        'SELECT * FROM mpesa_errors ORDER BY occurred_at DESC LIMIT 100'
+      );
+      const [cbCountRows, errCountRows] = await Promise.all([
+        db.query('SELECT COUNT(*) as n FROM mpesa_callbacks').then(([r]) => r),
+        db.query('SELECT COUNT(*) as n FROM mpesa_errors').then(([r]) => r)
+      ]);
+      const parsed = callbacks.map(c => {
+        let data = c.callback_data;
+        if (typeof data === 'string') {
+          try { data = JSON.parse(data); } catch { data = null; }
+        }
+        const stk = (data && data.Body && data.Body.stkCallback) ? data.Body.stkCallback : data;
+        let receipt = '';
+        let amount = '';
+        let summary = '';
+        const items = (stk && stk.CallbackMetadata && stk.CallbackMetadata.Item) ? stk.CallbackMetadata.Item : [];
+        items.forEach(it => {
+          if (it.Name === 'MpesaReceiptNumber') receipt = String(it.Value);
+          if (it.Name === 'Amount') amount = String(it.Value);
+          if (it.Name === 'TransID') summary = 'TransID ' + it.Value;
+        });
+        return {
+          id: c.id,
+          received_at: c.received_at,
+          result_code: stk && stk.ResultCode != null ? String(stk.ResultCode) : '—',
+          result_desc: (stk && stk.ResultDesc) || '—',
+          merchant_request_id: (stk && stk.MerchantRequestID) || '—',
+          receipt,
+          amount,
+          summary,
+          raw: JSON.stringify(data || c.callback_data || {})
+        };
+      });
+      res.render('finance/mpesa-logs', {
+        title: 'M-Pesa Logs - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'mpesaLogs',
+        callbacks: parsed,
+        errors,
+        callbackCount: Number(cbCountRows[0].n || 0),
+        errorCount: Number(errCountRows[0].n || 0),
+        pageTitle: 'M-Pesa Callback & Error Logs',
+        breadcrumbs: [{ title: 'M-Pesa Logs', url: '/finance/mpesa-logs', active: true }]
+      });
+    } catch (error) {
+      console.error('M-Pesa logs error:', error);
+      req.flash('error_msg', 'Error loading M-Pesa logs');
+      res.redirect('/finance/dashboard');
+    }
+  },
+
+  // ==================== PAYMENT REMINDERS ====================
+
+  remindersPage: async (req, res) => {
+    try {
+      const rows = await computeOutstanding();
+      const [lastRows] = await db.query(
+        "SELECT MAX(created_at) as last_sent FROM notifications WHERE related_type = 'reminder'"
+      );
+      const [recent] = await db.query(`
+        SELECT related_id FROM notifications
+        WHERE related_type = 'reminder' AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+      `);
+      const recentSet = new Set(recent.map(r => Number(r.related_id)));
+      res.render('finance/reminders', {
+        title: 'Payment Reminders - EduLMS',
+        layout: 'layouts/finance-layout',
+        currentUser: req.user,
+        currentPage: 'reminders',
+        debtors: rows,
+        eligibleCount: rows.filter(r => !recentSet.has(Number(r.id))).length,
+        lastSent: lastRows[0] ? lastRows[0].last_sent : null,
+        pageTitle: 'Payment Reminders',
+        breadcrumbs: [{ title: 'Reminders', url: '/finance/reminders', active: true }]
+      });
+    } catch (error) {
+      console.error('Reminders page error:', error);
+      req.flash('error_msg', 'Error loading reminders');
+      res.redirect('/finance/dashboard');
+    }
+  },
+
+  sendReminders: async (req, res) => {
+    try {
+      const rows = await computeOutstanding();
+      const [recent] = await db.query(`
+        SELECT related_id FROM notifications
+        WHERE related_type = 'reminder' AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+      `);
+      const recentSet = new Set(recent.map(r => Number(r.related_id)));
+      let sent = 0;
+      let skipped = 0;
+      for (const r of rows) {
+        if (recentSet.has(Number(r.id))) { skipped++; continue; }
+        await db.query(
+          'INSERT INTO notifications (user_id, title, message, type, related_id, related_type) VALUES (?, ?, ?, ?, ?, ?)',
+          [r.id, 'Payment reminder', `Your outstanding balance is KES ${Number(r.balance).toLocaleString()}. Please clear it at your earliest convenience from your student portal.`, 'warning', r.id, 'reminder']
+        ).catch(() => {});
+        sent++;
+      }
+      req.flash('success_msg', sent > 0
+        ? `Reminders sent to ${sent} student${sent === 1 ? '' : 's'}${skipped ? ` (${skipped} already reminded in the last 7 days)` : ''}`
+        : 'No new reminders — everyone with a balance was reminded in the last 7 days');
+    } catch (error) {
+      console.error('Send reminders error:', error);
+      req.flash('error_msg', 'Error sending reminders');
+    }
+    res.redirect('/finance/reminders');
+  },
+
+  // ==================== RECEIPT PRINTING ====================
+
+  printReceipt: async (req, res) => {
+    try {
+      const [rows] = await db.query(`
+        SELECT p.*, u.name as student_name, u.student_id as student_code, u.email as student_email,
+               fs.name as fee_name
+        FROM payments p
+        JOIN users u ON p.student_id = u.id
+        LEFT JOIN fee_structures fs ON p.fee_structure_id = fs.id
+        WHERE p.id = ?
+      `, [req.params.paymentId]);
+      if (!rows.length) {
+        req.flash('error_msg', 'Payment not found');
+        return res.redirect('/finance/payments/records');
+      }
+      let schoolName = process.env.SITE_NAME || 'EduLMS';
+      try {
+        const [setRows] = await db.query("SELECT setting_value FROM system_settings WHERE setting_key = 'system_name'");
+        if (setRows.length && setRows[0].setting_value) schoolName = setRows[0].setting_value;
+      } catch { /* fall back to env name */ }
+      res.render('finance/payments/receipt', {
+        title: `Receipt RCP-${rows[0].id} - EduLMS`,
+        layout: false,
+        payment: rows[0],
+        schoolName
+      });
+    } catch (error) {
+      console.error('Print receipt error:', error);
+      req.flash('error_msg', 'Error loading receipt');
+      res.redirect('/finance/payments/records');
+    }
+  },
+
+  // ==================== STATEMENT RECONCILIATION IMPORT ====================
+
+  importStatement: async (req, res) => {
+    try {
+      if (!req.file) {
+        req.flash('error_msg', 'Choose a statement CSV file');
+        return res.redirect('/finance/payments/reconciliation');
+      }
+      const text = fs.readFileSync(req.file.path, 'utf8');
+      fs.unlink(req.file.path, () => {});
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) {
+        req.flash('error_msg', 'The statement file is empty');
+        return res.redirect('/finance/payments/reconciliation');
+      }
+      const first = parseCsvLine(lines[0]).map(v => v.toLowerCase());
+      const hasHeader = first.some(v => v.includes('date') || v.includes('amount'));
+      const dataLines = hasHeader ? lines.slice(1) : lines;
+
+      const [candidates] = await db.query(`
+        SELECT id, amount, transaction_reference, mpesa_receipt, payment_date
+        FROM payments
+        WHERE status = 'completed' AND (reconciled IS NULL OR reconciled = 0)
+      `);
+
+      let matched = 0;
+      const unmatched = [];
+      for (const line of dataLines) {
+        const [dateStr, amountStr, refStr] = parseCsvLine(line);
+        const amount = parseFloat(String(amountStr || '').replace(/[^0-9.-]/g, ''));
+        if (isNaN(amount)) {
+          unmatched.push(line.slice(0, 60));
+          continue;
+        }
+        const ref = String(refStr || '').trim().toLowerCase();
+        const rowDate = dateStr ? new Date(dateStr) : null;
+        let hitIndex = -1;
+        for (let i = 0; i < candidates.length; i++) {
+          const c = candidates[i];
+          if (Math.abs(Number(c.amount) - amount) > 0.01) continue;
+          if (ref) {
+            const tr = String(c.transaction_reference || '').toLowerCase();
+            const mr = String(c.mpesa_receipt || '').toLowerCase();
+            if (tr === ref || mr === ref) { hitIndex = i; break; }
+          } else if (rowDate && !isNaN(rowDate.getTime())) {
+            // A dated statement row must never match a payment without a date
+            // (amount alone is too weak) — skip those candidates entirely.
+            if (!c.payment_date) continue;
+            const pd = new Date(c.payment_date);
+            if (Math.abs(pd.getTime() - rowDate.getTime()) <= 3 * 86400000) { hitIndex = i; break; }
+          } else {
+            hitIndex = i; break;
+          }
+        }
+        if (hitIndex >= 0) {
+          const hit = candidates.splice(hitIndex, 1)[0];
+          await db.query('UPDATE payments SET reconciled = 1, reconciled_at = NOW() WHERE id = ?', [hit.id]);
+          matched++;
+        } else {
+          unmatched.push(line.slice(0, 60));
+        }
+      }
+      req.flash('success_msg', `Statement import: ${matched} payment(s) matched and marked reconciled${unmatched.length ? `, ${unmatched.length} row(s) unmatched` : ''}`);
+      if (unmatched.length) {
+        req.flash('error_msg', `Unmatched rows: ${unmatched.slice(0, 5).join(' | ')}${unmatched.length > 5 ? ' | ...' : ''}`);
+      }
+      res.redirect('/finance/payments/reconciliation');
+    } catch (error) {
+      console.error('Import statement error:', error);
+      req.flash('error_msg', 'Error importing statement');
+      res.redirect('/finance/payments/reconciliation');
+    }
+  },
+
   profile: async (req, res) => {
     try {
       const financeOfficerId = req.user.id;
