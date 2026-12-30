@@ -82,22 +82,22 @@ async function seedDatabase() {
         // 4. Seed Courses
         console.log('Seeding courses...');
         const courses = [
-            { id: 1, code: 'CS101', title: 'Introduction to Computer Science', teacher_id: 3, department: 'Computer Science', duration: 12 },
-            { id: 2, code: 'MATH201', title: 'Advanced Calculus', teacher_id: 3, department: 'Mathematics', duration: 12 },
-            { id: 3, code: 'ENG102', title: 'Technical Writing', teacher_id: 3, department: 'English', duration: 12 },
-            { id: 4, code: 'APP101', title: 'Kotlin Mobile Development', teacher_id: 3, department: 'App Development', duration: 12 },
-            { id: 5, code: 'APP102', title: 'Swift iOS Development', teacher_id: 3, department: 'App Development', duration: 12 },
-            { id: 6, code: 'APP103', title: 'React Native Cross-Platform Apps', teacher_id: 3, department: 'App Development', duration: 10 },
-            { id: 7, code: 'AUT101', title: 'Python for Automation', teacher_id: 3, department: 'Automation', duration: 12 },
-            { id: 8, code: 'AUT102', title: 'Arduino and Embedded Systems', teacher_id: 3, department: 'Automation', duration: 8 },
-            { id: 9, code: 'WEB101', title: 'Full-Stack Web Development', teacher_id: 3, department: 'Web Development', duration: 16 },
-            { id: 10, code: 'GDS101', title: 'Graphic Design Fundamentals', teacher_id: 3, department: 'Graphics Design', duration: 10 }
+            { id: 1, code: 'CS101', title: 'Introduction to Computer Science', teacher_id: 3, department: 'Computer Science', duration: 12, fee: 1000.00 },
+            { id: 2, code: 'MATH201', title: 'Advanced Calculus', teacher_id: 3, department: 'Mathematics', duration: 12, fee: 1000.00 },
+            { id: 3, code: 'ENG102', title: 'Technical Writing', teacher_id: 3, department: 'English', duration: 12, fee: 1000.00 },
+            { id: 4, code: 'APP101', title: 'Kotlin Mobile Development', teacher_id: 3, department: 'App Development', duration: 12, fee: 10000.00 },
+            { id: 5, code: 'APP102', title: 'Swift iOS Development', teacher_id: 3, department: 'App Development', duration: 12, fee: 10000.00 },
+            { id: 6, code: 'APP103', title: 'React Native Cross-Platform Apps', teacher_id: 3, department: 'App Development', duration: 10, fee: 10000.00 },
+            { id: 7, code: 'AUT101', title: 'Python for Automation', teacher_id: 3, department: 'Automation', duration: 12, fee: 10000.00 },
+            { id: 8, code: 'AUT102', title: 'Arduino and Embedded Systems', teacher_id: 3, department: 'Automation', duration: 8, fee: 10000.00 },
+            { id: 9, code: 'WEB101', title: 'Full-Stack Web Development', teacher_id: 3, department: 'Web Development', duration: 16, fee: 10000.00 },
+            { id: 10, code: 'GDS101', title: 'Graphic Design Fundamentals', teacher_id: 3, department: 'Graphics Design', duration: 10, fee: 10000.00 }
         ];
 
         for (const course of courses) {
             await pool.query(
                 'INSERT INTO courses (id, course_code, title, teacher_id, department, duration, fee_amount, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [course.id, course.code, course.title, course.teacher_id, course.department, course.duration, 1000.00, 'active']
+                [course.id, course.code, course.title, course.teacher_id, course.department, course.duration, course.fee, 'active']
             );
         }
         console.log(`Seeded ${courses.length} courses\n`);

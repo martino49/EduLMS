@@ -43,6 +43,9 @@
         <div class="d-flex flex-wrap gap-4 small text-muted">
             <span><i class="fas fa-award me-1"></i><%= course.credits || '—' %> credits</span>
             <span><i class="fas fa-clock me-1"></i><%= course.duration || '—' %> weeks</span>
+            <% if (Number(course.fee_amount) > 0) { %>
+            <span><i class="fas fa-tag me-1"></i>KES <%= Number(course.fee_amount).toLocaleString() %></span>
+            <% } %>
             <% if (course.semester) { %><span><i class="fas fa-calendar me-1"></i><%= course.semester %><%= course.academic_year ? ' ' + course.academic_year : '' %></span><% } %>
             <% if (course.start_date) { %><span><i class="fas fa-play me-1"></i>Starts <%= fmtDate(course.start_date) %></span><% } %>
             <span><i class="fas fa-users me-1"></i><%= course.current_students || 0 %>/<%= course.max_students || '—' %> enrolled</span>

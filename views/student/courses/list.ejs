@@ -26,6 +26,10 @@
                                 <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
                                     <%= course.course_code %>
                                 </span>
+                                <% if (Number(course.fee_amount) > 0) { %>
+                                <span class="badge bg-light text-dark border rounded-pill"
+                                    title="Course fee">KES <%= Number(course.fee_amount).toLocaleString() %></span>
+                                <% } %>
                                 <% if (course.certificate_status === 'approved') { %>
                                 <span class="badge bg-success-subtle text-success rounded-pill"
                                     title="Certificate approved"><i class="fas fa-award me-1"></i>Certified</span>
