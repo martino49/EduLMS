@@ -25,16 +25,16 @@
                             </div>
                             <div class="col-4">
                                 <div class="text-muted small text-uppercase fw-bold mb-1">Total Paid</div>
-                                <div class="h5 mb-0 fw-bold" style="color:#35A321;"><%= kes(bal.totalPaid) %></div>
+                                <div class="h5 mb-0 fw-bold" style="color:var(--accent-ui);"><%= kes(bal.totalPaid) %></div>
                             </div>
                             <div class="col-4">
                                 <div class="text-muted small text-uppercase fw-bold mb-1">Outstanding</div>
-                                <div class="h5 mb-0 fw-bold" style="color:#b45309;"><%= kes(outstanding) %></div>
+                                <div class="h5 mb-0 fw-bold" style="color:var(--amber-ui);"><%= kes(outstanding) %></div>
                             </div>
                         </div>
                     <% } else { %>
                         <div class="d-flex align-items-center gap-3">
-                            <i class="fas fa-check-circle fa-2x" style="color:#35A321;"></i>
+                            <i class="fas fa-check-circle fa-2x" style="color:var(--accent-ui);"></i>
                             <div>
                                 <div class="fw-bold mb-0">You are all caught up</div>
                                 <div class="text-muted small">No outstanding balance on your account.</div>

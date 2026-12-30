@@ -54,7 +54,7 @@
                 <div class="card border-0 shadow-sm rounded-4 h-100">
                     <div class="card-body text-center py-4">
                         <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Awaiting Verification</div>
-                        <div class="fs-3 fw-bold mt-1" style="color:#0177B4"><%= pending %></div>
+                        <div class="fs-3 fw-bold mt-1" style="color:var(--sky-ui)"><%= pending %></div>
                     </div>
                 </div>
             </div>
@@ -62,7 +62,7 @@
                 <div class="card border-0 shadow-sm rounded-4 h-100">
                     <div class="card-body text-center py-4">
                         <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Completed</div>
-                        <div class="fs-3 fw-bold mt-1" style="color:#35A321"><%= completed %></div>
+                        <div class="fs-3 fw-bold mt-1" style="color:var(--accent-ui)"><%= completed %></div>
                     </div>
                 </div>
             </div>
@@ -90,7 +90,7 @@
                                     <tr>
                                         <td class="ps-4 small"><%= fmtDateTime(p.created_at) %></td>
                                         <td class="small"><%= p.description || 'Fee payment' %></td>
-                                        <td class="text-end fw-bold" style="color:#083358"><%= kes(p.amount) %></td>
+                                        <td class="text-end fw-bold" style="color:var(--brand-deep)"><%= kes(p.amount) %></td>
                                         <td><span class="badge bg-<%= statusBadge(p.status) %>"><%= p.status %></span></td>
                                         <td class="pe-4 small">
                                             <% if (p.mpesa_receipt) { %><code><%= p.mpesa_receipt %></code><% } else { %><span class="text-muted">—</span><% } %>

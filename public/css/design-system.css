@@ -22,11 +22,15 @@
     --brand-tint: #e8f0f9;
     --brand-ui: #004289;          /* links / primary buttons */
     --brand-ui-hover: #00356f;
+    --brand-deep: #083358;        /* deep navy headings (public pages) */
     --accent: #35a321;
     --accent-dark: #2a8019;
     --accent-tint: #eaf6e7;
     --accent-ui: #35a321;         /* success buttons */
     --accent-ui-hover: #2a8019;
+    --sky-ui: #0177b4;            /* info/sky text */
+    --cyan-ui: #019ce2;           /* bright cyan accent */
+    --amber-ui: #b45309;          /* amber/attention text */
 
     /* --- Surfaces (light) --- */
     --canvas: #f1f5f9;
@@ -100,10 +104,14 @@
     --brand-ui-hover: #9cc5ec;
     --brand-dark: #9cc5ec;
     --brand-tint: rgba(110, 168, 222, 0.14);
+    --brand-deep: #9cc5ec;
     --accent-ui: #57b845;
     --accent-ui-hover: #7ecb6c;
     --accent-dark: #7ecb6c;
     --accent-tint: rgba(87, 184, 69, 0.15);
+    --sky-ui: #7dd3fc;
+    --cyan-ui: #38bdf8;
+    --amber-ui: #fcd34d;
 
     --canvas: #0b1220;
     --surface: #131c2e;
@@ -960,6 +968,90 @@ a:hover {
 .auth-theme-fab:hover {
     color: var(--brand-ui);
     background: var(--surface-2);
+}
+
+/* ============ Dark overrides for portal <style>-block classes ============
+   Views carry their own scoped <style> blocks with light-only hexes;
+   these centralized rules re-token them in dark mode. */
+[data-theme='dark'] .stat-icon,
+[data-theme='dark'] .activity-icon,
+[data-theme='dark'] .stats-icon {
+    background: var(--surface-3);
+    color: var(--ink-muted);
+}
+
+[data-theme='dark'] .dashboard-card,
+[data-theme='dark'] .stat-card,
+[data-theme='dark'] .quick-action-card,
+[data-theme='dark'] .course-card,
+[data-theme='dark'] .fin-card {
+    background: var(--surface);
+    border-color: var(--hairline);
+    color: var(--ink);
+}
+
+[data-theme='dark'] .dashboard-card .card-header,
+[data-theme='dark'] .stat-card .card-header,
+[data-theme='dark'] .quick-action-card .card-header {
+    border-bottom-color: var(--hairline);
+}
+
+[data-theme='dark'] .activity-item {
+    border-color: var(--hairline);
+}
+
+[data-theme='dark'] .activity-item:hover {
+    background: var(--surface-2);
+    border-color: var(--hairline-strong);
+}
+
+[data-theme='dark'] .amount-cell {
+    color: var(--brand-ui);
+}
+
+[data-theme='dark'] .fin-heading {
+    color: var(--ink-strong);
+}
+
+/* Calendars (instructor + student month grids) */
+[data-theme='dark'] .cal-cell {
+    background: var(--surface);
+    border-color: var(--hairline);
+}
+
+[data-theme='dark'] .cal-cell.empty {
+    background: var(--surface-2);
+}
+
+[data-theme='dark'] .cal-head {
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    border-color: var(--hairline);
+}
+
+[data-theme='dark'] .cal-daynum {
+    color: var(--ink-muted);
+}
+
+[data-theme='dark'] .cal-grid {
+    border-color: var(--hairline);
+}
+
+/* Brand-navy buttons/panels stay readable: keep navy, lift the border */
+[data-theme='dark'] .btn-brand {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+}
+
+[data-theme='dark'] .btn-brand-outline {
+    color: var(--brand-ui);
+    border-color: var(--brand-ui);
+}
+
+[data-theme='dark'] .btn-brand-outline:hover {
+    background: var(--brand-tint);
+    color: var(--brand-ui-hover);
 }
 
 /* ============ Misc ============ */

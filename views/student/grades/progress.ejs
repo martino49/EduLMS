@@ -34,14 +34,14 @@
                         </div>
                         <div class="progress mb-3" style="height: 8px; border-radius: 4px;">
                             <div class="progress-bar" role="progressbar"
-                                style="width: <%= c.completion %>%; background: <%= c.completion >= 80 ? '#35A321' : c.completion >= 40 ? '#019ce2' : '#b45309' %>;"
+                                style="width: <%= c.completion %>%; background: <%= c.completion >= 80 ? 'var(--accent-ui)' : c.completion >= 40 ? 'var(--cyan-ui)' : 'var(--amber-ui)' %>;"
                                 aria-valuenow="<%= c.completion %>" aria-valuemin="0" aria-valuemax="100"></div>
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
                                 <div class="text-muted small">Average score</div>
-                                <div class="fw-bold fs-5" style="color:#083358">
+                                <div class="fw-bold fs-5" style="color:var(--brand-deep)">
                                     <%= c.avg_percent != null ? Math.round(c.avg_percent) + '%' : '—' %>
                                 </div>
                             </div>

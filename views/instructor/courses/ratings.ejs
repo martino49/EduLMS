@@ -7,7 +7,7 @@
   function starRow(n) {
     let out = '';
     for (let s = 1; s <= 5; s++) {
-      out += `<i class="fas fa-star" style="color: ${s <= n ? '#f59e0b' : '#e2e8f0'}"></i>`;
+      out += `<i class="fas fa-star" style="color: ${s <= n ? '#f59e0b' : 'var(--hairline)'}"></i>`;
     }
     return out;
   }

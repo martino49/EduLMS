@@ -22,7 +22,7 @@
 
 <div class="row mb-5 text-center">
     <div class="col-lg-8 mx-auto">
-        <h1 class="display-4 fw-bold mb-3" style="color: #004289;">Academic Calendar</h1>
+        <h1 class="display-4 fw-bold mb-3" style="color: var(--brand-ui);">Academic Calendar</h1>
         <p class="lead text-muted">Assignment deadlines and course dates at a glance.</p>
     </div>
 </div>
@@ -32,7 +32,7 @@
         <div class="card border-0 shadow-sm rounded-4">
             <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
                 <h5 class="mb-0 fw-bold">Upcoming Deadlines</h5>
-                <span class="badge rounded-pill" style="background: #0177B4;"><%= eventList.length %></span>
+                <span class="badge rounded-pill" style="background: var(--sky-ui);"><%= eventList.length %></span>
             </div>
             <div class="card-body p-0">
                 <% if (eventList.length === 0) { %>

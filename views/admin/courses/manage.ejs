@@ -324,7 +324,7 @@
                 <p class="card-stats"><%= (typeof enrollments !== 'undefined' && enrollments) ? enrollments.length : 0 %> enrolled<% if (course.max_students) { %> • <%= Math.max(0, Number(course.max_students) - ((typeof enrollments !== 'undefined' && enrollments) ? enrollments.length : 0)) %> spots remaining<% } %></p>
             </div>
         </div>
-        <p style="color: #6c757d; font-size: 0.875rem; margin: 0 0 1rem 0;">
+        <p style="color: var(--ink-muted); font-size: 0.875rem; margin: 0 0 1rem 0;">
             Manage student enrollments, view attendance, and track participation.
         </p>
         <div class="card-actions">
@@ -354,7 +354,7 @@
                 <p class="card-stats"><%= (typeof assignments !== 'undefined' && assignments) ? assignments.length : 0 %> assignments • <%= (typeof assignments !== 'undefined' && assignments) ? assignments.reduce((s, a) => s + Number(a.submission_count || 0), 0) : 0 %> submissions</p>
             </div>
         </div>
-        <p style="color: #6c757d; font-size: 0.875rem; margin: 0 0 1rem 0;">
+        <p style="color: var(--ink-muted); font-size: 0.875rem; margin: 0 0 1rem 0;">
             Create assignments, track submissions, and manage grading workflow.
         </p>
         <div class="card-actions">
@@ -384,7 +384,7 @@
                 <p class="card-stats"><%= (typeof enrollments !== 'undefined' && enrollments) ? enrollments.filter(e => e.status === 'completed').length : 0 %> completed • <%= (typeof enrollments !== 'undefined' && enrollments) ? enrollments.filter(e => e.status === 'active').length : 0 %> in progress</p>
             </div>
         </div>
-        <p style="color: #6c757d; font-size: 0.875rem; margin: 0 0 1rem 0;">
+        <p style="color: var(--ink-muted); font-size: 0.875rem; margin: 0 0 1rem 0;">
             Manage grades, view analytics, and generate performance reports.
         </p>
         <div class="card-actions">
@@ -414,7 +414,7 @@
                 <p class="card-stats"><%= (typeof materialCount !== 'undefined' && materialCount) ? materialCount : 0 %> files</p>
             </div>
         </div>
-        <p style="color: #6c757d; font-size: 0.875rem; margin: 0 0 1rem 0;">
+        <p style="color: var(--ink-muted); font-size: 0.875rem; margin: 0 0 1rem 0;">
             Upload and organize course materials, readings, and resources.
         </p>
         <div class="card-actions">

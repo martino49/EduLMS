@@ -13,7 +13,7 @@
     <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div>
             <div class="text-muted small text-uppercase fw-bold mb-1">Amount outstanding</div>
-            <div class="h2 fw-bold mb-0" style="color:#b45309;"><%= kes(summary.outstanding) %></div>
+            <div class="h2 fw-bold mb-0" style="color:var(--amber-ui);"><%= kes(summary.outstanding) %></div>
         </div>
         <a href="/student/payments/make" class="btn btn-primary px-4" data-form-modal="/student/payments/make"
             data-form-select="#paymentWindow" data-form-title="Make a Payment">
@@ -24,7 +24,7 @@
 <% } else { %>
 <div class="card border-0 shadow-sm rounded-4 mb-4">
     <div class="card-body p-4 d-flex align-items-center gap-3">
-        <i class="fas fa-check-circle fa-2x" style="color:#35A321;"></i>
+        <i class="fas fa-check-circle fa-2x" style="color:var(--accent-ui);"></i>
         <div>
             <div class="fw-bold mb-0">You are all caught up</div>
             <div class="text-muted small">No outstanding balance on your account.</div>
@@ -46,7 +46,7 @@
         <div class="card border-0 shadow-sm rounded-3">
             <div class="card-body">
                 <div class="text-muted small text-uppercase fw-bold mb-1">Total Paid</div>
-                <div class="h4 mb-0 fw-bold" style="color:#35A321;"><%= kes(summary.totalPaid) %></div>
+                <div class="h4 mb-0 fw-bold" style="color:var(--accent-ui);"><%= kes(summary.totalPaid) %></div>
             </div>
         </div>
     </div>
@@ -54,7 +54,7 @@
         <div class="card border-0 shadow-sm rounded-3">
             <div class="card-body">
                 <div class="text-muted small text-uppercase fw-bold mb-1">Outstanding</div>
-                <div class="h4 mb-0 fw-bold" style="color:<%= summary.outstanding > 0 ? '#dc3545' : '#35A321' %>;"><%= kes(summary.outstanding) %></div>
+                <div class="h4 mb-0 fw-bold" style="color:<%= summary.outstanding > 0 ? 'var(--danger)' : 'var(--accent-ui)' %>;"><%= kes(summary.outstanding) %></div>
             </div>
         </div>
     </div>

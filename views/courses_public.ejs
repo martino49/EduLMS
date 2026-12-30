@@ -20,20 +20,20 @@
     <!-- Hero -->
     <div class="row mb-5">
         <div class="col-lg-8 mx-auto text-center">
-            <h1 class="display-5 fw-bold mb-3" style="color: #004289;">Explore Our Courses</h1>
+            <h1 class="display-5 fw-bold mb-3" style="color: var(--brand-ui);">Explore Our Courses</h1>
             <p class="lead text-muted">Browse the full course catalog, check fees and enrollment, and start learning.</p>
             <% if (courseList.length > 0) { %>
             <div class="d-flex justify-content-center gap-5 mt-4 flex-wrap">
                 <div>
-                    <div class="h3 fw-bold mb-0" style="color: #0177B4;"><%= courseList.length %></div>
+                    <div class="h3 fw-bold mb-0" style="color: var(--sky-ui);"><%= courseList.length %></div>
                     <small class="text-muted">Courses</small>
                 </div>
                 <div>
-                    <div class="h3 fw-bold mb-0" style="color: #0177B4;"><%= totalEnrolled %></div>
+                    <div class="h3 fw-bold mb-0" style="color: var(--sky-ui);"><%= totalEnrolled %></div>
                     <small class="text-muted">Enrollments</small>
                 </div>
                 <div>
-                    <div class="h3 fw-bold mb-0" style="color: #0177B4;"><%= instructorNames.length %></div>
+                    <div class="h3 fw-bold mb-0" style="color: var(--sky-ui);"><%= instructorNames.length %></div>
                     <small class="text-muted">Instructors</small>
                 </div>
             </div>
@@ -83,7 +83,7 @@
             data-category="<%= course.category || '' %>"
             data-search="<%= String((course.title || '') + ' ' + (course.course_code || '') + ' ' + (course.instructor_name || '') + ' ' + (course.category || '')).toLowerCase() %>">
             <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
-                <div class="position-relative" style="height: 160px; background: linear-gradient(120deg, #004289, #019ce2);">
+                <div class="position-relative" style="height: 160px; background: linear-gradient(120deg, var(--brand-ui), var(--cyan-ui));">
                     <img src="/<%= course.course_image ? String(course.course_image).replace(/^\/+/, '') : 'images/courses/default-course.jpg' %>"
                         alt="<%= course.title %>"
                         style="width: 100%; height: 100%; object-fit: cover;"
@@ -98,17 +98,17 @@
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-start">
                         <h5 class="card-title fw-bold mb-0"><%= course.title %></h5>
-                        <span class="badge rounded-pill ms-2 flex-shrink-0" style="background: #e8f7e6; color: #35A321;">Active</span>
+                        <span class="badge rounded-pill ms-2 flex-shrink-0" style="background: var(--accent-tint); color: var(--accent-ui);">Active</span>
                     </div>
                     <p class="card-text text-muted small mt-2 mb-0">
                         <% if (course.description) { %><%= String(course.description).substring(0, 140) %><% if (String(course.description).length > 140) { %>...<% } %><% } else { %>Course description coming soon.<% } %>
                     </p>
                     <div class="d-flex align-items-center mt-3 pt-3 border-top">
                         <span class="rounded-circle d-flex align-items-center justify-content-center me-2 text-white fw-bold flex-shrink-0"
-                            style="width: 34px; height: 34px; background: #0177B4; font-size: 0.75rem;"><%= initials(course.instructor_name) %></span>
+                            style="width: 34px; height: 34px; background: var(--sky-ui); font-size: 0.75rem;"><%= initials(course.instructor_name) %></span>
                         <small class="text-muted"><%= course.instructor_name || 'To be announced' %></small>
                         <div class="ms-auto text-end">
-                            <div class="fw-bold" style="color: #004289;">KES <%= Number(course.fee_amount || 0).toLocaleString() %></div>
+                            <div class="fw-bold" style="color: var(--brand-ui);">KES <%= Number(course.fee_amount || 0).toLocaleString() %></div>
                             <small class="text-muted"><%= Number(course.enrolled_count || 0) %> enrolled</small>
                         </div>
                     </div>

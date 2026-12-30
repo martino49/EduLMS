@@ -57,7 +57,7 @@
                         <div class="text-muted small">EduLMS — Nairobi, Kenya</div>
                     </div>
                     <div class="text-end">
-                        <div class="fw-bold fs-4" style="color:#004289; letter-spacing: 2px;">INVOICE</div>
+                        <div class="fw-bold fs-4" style="color:var(--brand-ui); letter-spacing: 2px;">INVOICE</div>
                         <div class="text-muted small">Invoice #INV-<%= String(p.id).padStart(5, '0') %></div>
                         <div class="text-muted small">Issued: <%= fmtDateTime(p.created_at) %></div>
                     </div>
@@ -105,13 +105,13 @@
                                     <% const ref = p.mpesa_receipt || p.transaction_reference; %>
                                     <% if (ref) { %><code><%= ref %></code><% } else { %><span class="text-muted">—</span><% } %>
                                 </td>
-                                <td class="text-end pe-3 fw-bold fs-5" style="color:#083358"><%= kes(p.amount) %></td>
+                                <td class="text-end pe-3 fw-bold fs-5" style="color:var(--brand-deep)"><%= kes(p.amount) %></td>
                             </tr>
                         </tbody>
                         <tfoot>
                             <tr class="border-top">
                                 <td colspan="3" class="text-end fw-bold ps-3">TOTAL</td>
-                                <td class="text-end pe-3 fw-bold fs-5" style="color:#004289"><%= kes(p.amount) %></td>
+                                <td class="text-end pe-3 fw-bold fs-5" style="color:var(--brand-ui)"><%= kes(p.amount) %></td>
                             </tr>
                         </tfoot>
                     </table>

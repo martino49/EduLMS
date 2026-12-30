@@ -63,7 +63,7 @@
                                 <td class="text-center">
                                     <span class="badge bg-<%= (r.enrollment_count || 0) > 0 ? 'info' : 'light text-dark' %>"><%= r.enrollment_count || 0 %></span>
                                 </td>
-                                <td class="text-end fw-bold" style="color:#083358">
+                                <td class="text-end fw-bold" style="color:var(--brand-deep)">
                                     <%= r.average_grade != null ? Number(r.average_grade).toFixed(1) : '—' %>
                                 </td>
                             </tr>

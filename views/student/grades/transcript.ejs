@@ -34,7 +34,7 @@
         <div class="card border-0 shadow-sm rounded-4 h-100">
             <div class="card-body text-center py-4">
                 <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Average Score</div>
-                <div class="fs-3 fw-bold mt-1" style="color:<%= avg != null && avg >= 60 ? '#35A321' : '#0177B4' %>">
+                <div class="fs-3 fw-bold mt-1" style="color:<%= avg != null && avg >= 60 ? 'var(--accent-ui)' : 'var(--sky-ui)' %>">
                     <%= avg != null ? Math.round(avg) + '%' : '—' %>
                 </div>
             </div>
@@ -90,7 +90,7 @@
                                         </div>
                                     <% } %>
                                 </td>
-                                <td class="text-end fw-bold" style="color:#083358">
+                                <td class="text-end fw-bold" style="color:var(--brand-deep)">
                                     <%= g.points_earned != null ? g.points_earned + ' / ' + g.max_points : '—' %>
                                 </td>
                                 <td class="text-end"><%= p != null ? p + '%' : '—' %></td>

@@ -110,7 +110,7 @@
                                     </td>
                                     <td>
                                         <% if (st.points_earned != null) { %>
-                                            <span class="fw-bold" style="color:#083358"><%= st.points_earned %></span>
+                                            <span class="fw-bold" style="color:var(--brand-deep)"><%= st.points_earned %></span>
                                             <% if (st.grade) { %><span class="badge bg-success ms-1"><%= st.grade %></span><% } %>
                                         <% } else { %>
                                             <span class="text-muted small">Not graded</span>

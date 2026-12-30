@@ -18,7 +18,7 @@
         <div class="card border-0 shadow-sm rounded-3">
             <div class="card-body">
                 <div class="text-muted small text-uppercase fw-bold mb-1">Total Income</div>
-                <div class="h4 mb-0 fw-bold" style="color:#35A321;"><%= kes(income) %></div>
+                <div class="h4 mb-0 fw-bold" style="color:var(--accent-ui);"><%= kes(income) %></div>
                 <div class="text-muted small">Completed payments</div>
             </div>
         </div>
@@ -36,7 +36,7 @@
         <div class="card border-0 shadow-sm rounded-3">
             <div class="card-body">
                 <div class="text-muted small text-uppercase fw-bold mb-1">Net Position</div>
-                <div class="h4 mb-0 fw-bold" style="color:<%= net >= 0 ? '#35A321' : '#dc3545' %>;"><%= kes(net) %></div>
+                <div class="h4 mb-0 fw-bold" style="color:<%= net >= 0 ? 'var(--accent-ui)' : 'var(--danger)' %>;"><%= kes(net) %></div>
                 <div class="text-muted small">Income − expenses</div>
             </div>
         </div>

@@ -19,7 +19,7 @@
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
             <div>
                 <span class="badge bg-light text-dark mb-2"><%= course.course_code %></span>
-                <h4 class="fw-bold mb-1" style="color:#004289"><%= course.title %></h4>
+                <h4 class="fw-bold mb-1" style="color:var(--brand-ui)"><%= course.title %></h4>
                 <div class="text-muted small">
                     <i class="fas fa-chalkboard-teacher me-1"></i><%= course.instructor_name || 'To be assigned' %>
                     <% if (course.department) { %><span class="ms-3"><i class="fas fa-building me-1"></i><%= course.department %></span><% } %>

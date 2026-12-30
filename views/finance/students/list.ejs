@@ -63,7 +63,7 @@
                     <img src="<%= s.profile_image %>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
                   <% } else { %>
                     <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
-                      style="width: 36px; height: 36px; background: #0177B4; font-size: 0.75rem;"><%= initials(s.name) %></span>
+                      style="width: 36px; height: 36px; background: var(--sky-ui); font-size: 0.75rem;"><%= initials(s.name) %></span>
                   <% } %>
                   <div>
                     <div class="fw-semibold"><%= s.name %></div>
@@ -78,7 +78,7 @@
                 <span class="fw-semibold"><%= Number(s.payment_count || 0) %></span>
                 <small class="text-muted d-block"><%= Number(s.completed_count || 0) %> completed</small>
               </td>
-              <td class="text-end fw-bold" style="color:#35A321;"><%= kes(s.total_paid) %></td>
+              <td class="text-end fw-bold" style="color:var(--accent-ui);"><%= kes(s.total_paid) %></td>
               <td class="text-end"><%= Number(s.total_pending || 0) > 0 ? '<span class=\"text-warning fw-semibold\">' + kes(s.total_pending) + '</span>' : '<span class=\"text-muted\">—</span>' %></td>
               <td class="text-muted small"><%= fmtDate(s.last_payment) %></td>
               <td class="text-end pe-4">

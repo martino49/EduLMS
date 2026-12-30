@@ -92,11 +92,11 @@
                                 <td class="small fw-bold"><%= MONTHS[(r.month || 1) - 1] || r.month %></td>
                                 <td class="small"><%= r.year || '—' %></td>
                                 <td class="small"><%= r.transaction_count %></td>
-                                <td class="text-end fw-bold" style="color:#083358"><%= kes(r.monthly_revenue) %></td>
+                                <td class="text-end fw-bold" style="color:var(--brand-deep)"><%= kes(r.monthly_revenue) %></td>
                                 <td>
                                     <div class="progress" style="height: 6px; border-radius: 3px;">
                                         <div class="progress-bar" role="progressbar"
-                                            style="width: <%= Math.round(100 * Number(r.monthly_revenue || 0) / maxMonthly) %>%; background: #004289;"
+                                            style="width: <%= Math.round(100 * Number(r.monthly_revenue || 0) / maxMonthly) %>%; background: var(--brand-ui);"
                                             aria-valuenow="<%= r.monthly_revenue %>" aria-valuemin="0" aria-valuemax="<%= maxMonthly %>"></div>
                                     </div>
                                 </td>

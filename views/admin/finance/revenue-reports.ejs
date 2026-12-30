@@ -91,11 +91,11 @@
                             <tr>
                                 <td class="small"><%= fmtDate(r.date) %></td>
                                 <td class="small"><%= r.transaction_count %></td>
-                                <td class="text-end fw-bold" style="color:#083358"><%= kes(r.daily_revenue) %></td>
+                                <td class="text-end fw-bold" style="color:var(--brand-deep)"><%= kes(r.daily_revenue) %></td>
                                 <td>
                                     <div class="progress" style="height: 6px; border-radius: 3px;">
                                         <div class="progress-bar" role="progressbar"
-                                            style="width: <%= Math.round(100 * Number(r.daily_revenue || 0) / maxDaily) %>%; background: #004289;"
+                                            style="width: <%= Math.round(100 * Number(r.daily_revenue || 0) / maxDaily) %>%; background: var(--brand-ui);"
                                             aria-valuenow="<%= r.daily_revenue %>" aria-valuemin="0" aria-valuemax="<%= maxDaily %>"></div>
                                     </div>
                                 </td>

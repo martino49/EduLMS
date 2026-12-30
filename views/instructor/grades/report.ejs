@@ -64,7 +64,7 @@
             <div class="card shadow-sm border-0 rounded-3 h-100">
                 <div class="card-body text-center py-4">
                     <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Graded</div>
-                    <div class="fs-4 fw-bold mt-1" style="color:#0177B4"><%= summary.graded %></div>
+                    <div class="fs-4 fw-bold mt-1" style="color:var(--sky-ui)"><%= summary.graded %></div>
                 </div>
             </div>
         </div>
@@ -72,7 +72,7 @@
             <div class="card shadow-sm border-0 rounded-3 h-100">
                 <div class="card-body text-center py-4">
                     <div class="text-muted small text-uppercase fw-bold" style="letter-spacing:1px;">Course Average</div>
-                    <div class="fs-4 fw-bold mt-1" style="color:#35A321"><%= fixed1(summary.avgPoints) %></div>
+                    <div class="fs-4 fw-bold mt-1" style="color:var(--accent-ui)"><%= fixed1(summary.avgPoints) %></div>
                 </div>
             </div>
         </div>
@@ -111,7 +111,7 @@
                                     </td>
                                     <td class="text-center"><%= a.submission_count %></td>
                                     <td class="text-center"><%= a.graded_count %></td>
-                                    <td class="text-end fw-bold" style="color:#083358"><%= fixed1(a.avg_points) %></td>
+                                    <td class="text-end fw-bold" style="color:var(--brand-deep)"><%= fixed1(a.avg_points) %></td>
                                     <td class="text-end small text-muted"><%= fixed1(a.best_points) %> / <%= fixed1(a.lowest_points) %></td>
                                     <td class="text-end pe-4">
                                         <a href="/instructor/grades/generate-pdf?assignmentId=<%= a.id %>"

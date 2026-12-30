@@ -29,7 +29,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-4">
                     <div>
-                        <h4 class="fw-bold mb-1" style="color: #004289;">
+                        <h4 class="fw-bold mb-1" style="color: var(--brand-ui);">
                             <i class="fas fa-file-invoice me-2"></i><%= invoice.invoice_number || ('#' + invoice.id) %>
                         </h4>
                         <div class="text-muted small">Issued: <%= formatDate(invoice.issue_date) %></div>
@@ -88,7 +88,7 @@
                             <% } %>
                             <tr class="table-light">
                                 <td colspan="3" class="text-end fw-bold">Total Due</td>
-                                <td class="text-end fw-bold" style="color: #004289;">KES <%= Number(invoice.total_amount || 0).toLocaleString() %></td>
+                                <td class="text-end fw-bold" style="color: var(--brand-ui);">KES <%= Number(invoice.total_amount || 0).toLocaleString() %></td>
                             </tr>
                         </tfoot>
                     </table>
