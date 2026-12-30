@@ -113,18 +113,20 @@
     --cyan-ui: #38bdf8;
     --amber-ui: #fcd34d;
 
-    --canvas: #0b1220;
-    --surface: #131c2e;
-    --surface-2: #1a2438;
-    --surface-3: #223049;
-    --hairline: #2a3a55;
-    --hairline-strong: #3b4d6b;
+    /* Greyish slate dark — softer than near-black, cards float on a
+       grey canvas instead of a black one */
+    --canvas: #1f242d;
+    --surface: #293039;
+    --surface-2: #323a45;
+    --surface-3: #3b4450;
+    --hairline: #3a424e;
+    --hairline-strong: #4a5462;
 
-    --ink: #e6edf7;
-    --ink-strong: #f8fafc;
-    --ink-muted: #a5b3c6;
-    --ink-subtle: #7c8aa0;
-    --ink-inverse: #0b1220;
+    --ink: #e8eef6;
+    --ink-strong: #f4f7fb;
+    --ink-muted: #aab6c5;
+    --ink-subtle: #8593a5;
+    --ink-inverse: #1f242d;
 
     --success: #4ade80;
     --success-tint: rgba(74, 222, 128, 0.13);
@@ -143,38 +145,38 @@
     --shadow-md: 0 6px 16px -4px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
 
-    --gray-50: #1a2438;
-    --gray-100: #223049;
-    --gray-200: #2a3a55;
-    --gray-500: #a5b3c6;
-    --gray-600: #b6c2d2;
-    --gray-700: #d3dce8;
-    --gray-900: #f8fafc;
+    --gray-50: #323a45;
+    --gray-100: #3b4450;
+    --gray-200: #3a424e;
+    --gray-500: #aab6c5;
+    --gray-600: #b9c4d0;
+    --gray-700: #d7dfe9;
+    --gray-900: #f4f7fb;
     --primary: var(--brand-ui);
     --primary-dark: #9cc5ec;
     --primary-light: var(--brand-tint);
-    --dark: #e6edf7;
-    --light: #1a2438;
+    --dark: #e8eef6;
+    --light: #323a45;
 
-    /* Sidebar (dark) */
-    --sb-bg: #0b1220;
-    --sb-border: #223049;
-    --sb-label: #7c8aa0;
-    --sb-text: #b6c2d2;
-    --sb-text-strong: #f8fafc;
-    --sb-icon: #8fa0b8;
-    --sb-hover-bg: #1a2438;
+    /* Sidebar (dark) — greyish slate, one step under the canvas */
+    --sb-bg: #191e26;
+    --sb-border: #2c333d;
+    --sb-label: #8593a5;
+    --sb-text: #b9c4d0;
+    --sb-text-strong: #f4f7fb;
+    --sb-icon: #93a1b1;
+    --sb-hover-bg: #232932;
     --sb-hover-text: #9cc5ec;
     --sb-active-bg: rgba(110, 168, 222, 0.14);
-    --sb-active-text: #cfe3f7;
+    --sb-active-text: #d7e6f5;
     --sb-active-icon: #6ea8de;
-    --sb-card-bg: #0e1626;
-    --sb-user-name: #f8fafc;
-    --sb-user-sub: #8fa0b8;
+    --sb-card-bg: #20252d;
+    --sb-user-name: #f4f7fb;
+    --sb-user-sub: #93a1b1;
     --sb-logout: #fca5a5;
     --sb-logout-bg: rgba(248, 113, 113, 0.12);
-    --sb-avatar-bg: #223049;
-    --sb-avatar-text: #b6c2d2;
+    --sb-avatar-bg: #2c333d;
+    --sb-avatar-text: #b9c4d0;
 }
 
 /* ============ Base ============ */
