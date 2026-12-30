@@ -17,17 +17,8 @@
 
         <div class="sb-section">
             <div class="sb-sec-label">People</div>
-            <a class="sb-item <%= cp === '/admin/users' ? 'active' : '' %>" href="/admin/users">
-                <i class="fas fa-users"></i><span class="sb-item-text">All Users</span>
-            </a>
-            <a class="sb-item <%= cp === '/admin/users/students' ? 'active' : '' %>" href="/admin/users/students">
-                <i class="fas fa-user-graduate"></i><span class="sb-item-text">Students</span>
-            </a>
-            <a class="sb-item <%= cp === '/admin/users/instructors' ? 'active' : '' %>" href="/admin/users/instructors">
-                <i class="fas fa-chalkboard-teacher"></i><span class="sb-item-text">Instructors</span>
-            </a>
-            <a class="sb-item <%= cp === '/admin/users/finance-officers' ? 'active' : '' %>" href="/admin/users/finance-officers">
-                <i class="fas fa-coins"></i><span class="sb-item-text">Finance Officers</span>
+            <a class="sb-item <%= (cp === '/admin/users' || (cp.indexOf('/admin/users/') === 0 && cp !== '/admin/users/import')) ? 'active' : '' %>" href="/admin/users">
+                <i class="fas fa-users"></i><span class="sb-item-text">Users</span>
             </a>
             <a class="sb-item <%= cp === '/admin/users/import' ? 'active' : '' %>" href="/admin/users/import">
                 <i class="fas fa-file-import"></i><span class="sb-item-text">Bulk Import</span>

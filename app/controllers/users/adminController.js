@@ -195,24 +195,48 @@ const AdminController = {
     }
   },
 
-  // User Management - FIXED PARAMETER BINDING
+  // User Management — single page with server-side filters (role/search/status).
+  // The old per-role list pages redirect here with ?role=…
   async listUsers(req, res) {
     try {
       const page = parseInt(req.query.page) || 1;
       const limit = 10;
       const offset = (page - 1) * limit;
 
+      const roleIds = { student: 2, instructor: 3, finance: 4, admin: 1 };
+      const where = [];
+      const params = [];
+      if (roleIds[req.query.role]) {
+        where.push('u.role_id = ?');
+        params.push(roleIds[req.query.role]);
+      }
+      if (req.query.status === 'active' || req.query.status === 'inactive') {
+        where.push('u.is_active = ?');
+        params.push(req.query.status === 'active' ? 1 : 0);
+      }
+      if (req.query.search) {
+        where.push('(u.name LIKE ? OR u.email LIKE ? OR u.student_id LIKE ? OR u.teacher_id LIKE ?)');
+        const like = `%${String(req.query.search).slice(0, 60)}%`;
+        params.push(like, like, like, like);
+      }
+      const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
+
       // FIX: Convert numbers to strings for MySQL2 parameter binding
       const [users] = await pool.execute(
-        'SELECT * FROM users ORDER BY created_at DESC LIMIT ? OFFSET ?',
-        [limit.toString(), offset.toString()] // Convert to strings
+        `SELECT u.* FROM users u ${whereSql} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
+        [...params, limit.toString(), offset.toString()]
       );
 
-      const [countResult] = await pool.execute('SELECT COUNT(*) as total FROM users');
+      const [countResult] = await pool.execute(`SELECT COUNT(*) as total FROM users u ${whereSql}`, params);
       const totalPages = Math.ceil(countResult[0]?.total / limit) || 1;
 
       // Add initials and role to each user
       const usersWithData = users.map(user => getUserWithInitials(user));
+
+      const filterQuery = new URLSearchParams();
+      ['role', 'status', 'search'].forEach(k => {
+        if (req.query[k]) filterQuery.set(k, String(req.query[k]));
+      });
 
       res.render('admin/users/list', {
         title: 'User Management - EduLMS',
@@ -220,7 +244,13 @@ const AdminController = {
         currentUser: getUserWithInitials(req.user || {}),
         currentPage: 'users',
         users: usersWithData,
-        pagination: Helpers.generatePagination(page, totalPages, '/admin/users')
+        pagination: Helpers.generatePagination(page, totalPages, '/admin/users'),
+        filters: {
+          role: req.query.role || '',
+          status: req.query.status || '',
+          search: req.query.search || ''
+        },
+        filterQuery: filterQuery.toString()
       });
     } catch (error) {
       console.error('List users error:', error);

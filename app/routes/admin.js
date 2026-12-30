@@ -95,23 +95,10 @@ router.get('/users', (req, res) => {
     safeHandler(adminController.listUsers, 'listUsers')(req, res);
 });
 
-// Student Management - FIXED PATH
-router.get('/users/students', (req, res) => {
-    res.locals.pageTitle = 'Student Management';
-    safeHandler(adminController.listStudents, 'listStudents')(req, res);
-});
-
-// Instructor Management - FIXED PATH  
-router.get('/users/instructors', (req, res) => {
-    res.locals.pageTitle = 'Instructor Management';
-    safeHandler(adminController.listInstructors, 'listInstructors')(req, res);
-});
-
-// Finance Officers Management
-router.get('/users/finance-officers', (req, res) => {
-    res.locals.pageTitle = 'Finance Officers';
-    safeHandler(adminController.listFinanceOfficers, 'listFinanceOfficers')(req, res);
-});
+// Legacy per-role user lists — consolidated into /admin/users with a role filter
+router.get('/users/students', (req, res) => res.redirect('/admin/users?role=student'));
+router.get('/users/instructors', (req, res) => res.redirect('/admin/users?role=instructor'));
+router.get('/users/finance-officers', (req, res) => res.redirect('/admin/users?role=finance'));
 
 router.get('/users/create', (req, res) => {
     res.locals.pageTitle = 'Create New User';

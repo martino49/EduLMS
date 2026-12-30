@@ -15,18 +15,33 @@
 </div>
 
 <div class="card">
-    <div class="card-header">
-        <h5 class="card-title mb-0">All Users</h5>
-        <div class="filters">
-            <select id="roleFilter" class="form-select">
+    <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Users
+            <span class="badge bg-secondary ms-1"><%= users ? users.length : 0 %></span>
+        </h5>
+        <form method="GET" action="/admin/users" class="filters d-flex gap-2 flex-wrap">
+            <select id="roleFilter" name="role" class="form-select form-select-sm" style="width: auto;"
+                onchange="this.form.submit()">
                 <option value="">All Roles</option>
-                <option value="student">Students</option>
-                <option value="instructor">Instructors</option>
-                <option value="finance">Finance Officers</option>
-                <option value="admin">Admins</option>
+                <option value="student" <%= typeof filters !== 'undefined' && filters.role === 'student' ? 'selected' : '' %>>Students</option>
+                <option value="instructor" <%= typeof filters !== 'undefined' && filters.role === 'instructor' ? 'selected' : '' %>>Instructors</option>
+                <option value="finance" <%= typeof filters !== 'undefined' && filters.role === 'finance' ? 'selected' : '' %>>Finance Officers</option>
+                <option value="admin" <%= typeof filters !== 'undefined' && filters.role === 'admin' ? 'selected' : '' %>>Admins</option>
             </select>
-            <input type="text" id="searchUsers" class="form-control" placeholder="Search users...">
-        </div>
+            <select name="status" class="form-select form-select-sm" style="width: auto;"
+                onchange="this.form.submit()">
+                <option value="">Any Status</option>
+                <option value="active" <%= typeof filters !== 'undefined' && filters.status === 'active' ? 'selected' : '' %>>Active</option>
+                <option value="inactive" <%= typeof filters !== 'undefined' && filters.status === 'inactive' ? 'selected' : '' %>>Inactive</option>
+            </select>
+            <input type="text" id="searchUsers" name="search" class="form-control form-control-sm"
+                placeholder="Search name, email or ID..."
+                value="<%= typeof filters !== 'undefined' ? (filters.search || '') : '' %>">
+            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fas fa-filter me-1"></i>Filter</button>
+            <% if (typeof filters !== 'undefined' && (filters.role || filters.status || filters.search)) { %>
+            <a href="/admin/users" class="btn btn-sm btn-light border" title="Clear filters"><i class="fas fa-times"></i></a>
+            <% } %>
+        </form>
     </div>
     <div class="card-body">
         <div class="table-responsive">
@@ -68,7 +83,7 @@
                                 </td>
                                 <td><%= user.email %></td>
                                 <td>
-                                    <span class="badge badge-<%= user.role === 'admin' ? 'danger' : user.role === 'instructor' ? 'info' : user.role === 'finance' ? 'warning' : 'primary' %>">
+                                    <span class="badge badge-<%= user.role === 'admin' ? 'danger' : user.role === 'instructor' ? 'info' : (user.role === 'finance' || user.role === 'finance_officer') ? 'warning' : 'primary' %>">
                                         <%= user.role.charAt(0).toUpperCase() + user.role.slice(1) %>
                                     </span>
                                 </td>
@@ -118,9 +133,10 @@
         </div>
         
         <% if (pagination && pagination.total > 1) { %>
+            <% const fq = (typeof filterQuery !== 'undefined' && filterQuery) ? filterQuery + '&' : '?'; %>
             <div class="pagination">
                 <% if (pagination.current > 1) { %>
-                    <a href="<%= pagination.baseUrl %>?page=<%= pagination.current - 1 %>" class="page-link">
+                    <a href="<%= pagination.baseUrl %><%= fq %>page=<%= pagination.current - 1 %>" class="page-link">
                         <i class="fas fa-chevron-left"></i>
                     </a>
                 <% } %>
@@ -129,12 +145,12 @@
                     <% if (page.isCurrent) { %>
                         <span class="page-link active"><%= page.number %></span>
                     <% } else { %>
-                        <a href="<%= page.url %>" class="page-link"><%= page.number %></a>
+                        <a href="<%= pagination.baseUrl %><%= fq %>page=<%= page.number %>" class="page-link"><%= page.number %></a>
                     <% } %>
                 <% }) %>
                 
                 <% if (pagination.current < pagination.total) { %>
-                    <a href="<%= pagination.baseUrl %>?page=<%= pagination.current + 1 %>" class="page-link">
+                    <a href="<%= pagination.baseUrl %><%= fq %>page=<%= pagination.current + 1 %>" class="page-link">
                         <i class="fas fa-chevron-right"></i>
                     </a>
                 <% } %>

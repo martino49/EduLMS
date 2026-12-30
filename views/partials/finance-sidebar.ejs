@@ -17,11 +17,8 @@
 
         <div class="sb-section">
             <div class="sb-sec-label">Transactions</div>
-            <a class="sb-item <%= cp === '/finance/payments/records' ? 'active' : '' %>" href="/finance/payments/records">
+            <a class="sb-item <%= (cp === '/finance/payments/records' || cp === '/finance/payments/pending' || cp === '/finance/payments/verified') ? 'active' : '' %>" href="/finance/payments/records">
                 <i class="fas fa-receipt"></i><span class="sb-item-text">Payment Ledger</span>
-            </a>
-            <a class="sb-item <%= cp === '/finance/payments/pending' ? 'active' : '' %>" href="/finance/payments/pending">
-                <i class="fas fa-clock"></i><span class="sb-item-text">Pending Payments</span>
             </a>
             <a class="sb-item <%= cp === '/finance/payments/reconciliation' ? 'active' : '' %>" href="/finance/payments/reconciliation">
                 <i class="fas fa-balance-scale"></i><span class="sb-item-text">Reconciliation</span>
