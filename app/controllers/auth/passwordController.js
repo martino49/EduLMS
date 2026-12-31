@@ -56,7 +56,9 @@ const passwordController = {
       console.log(`Password reset link for ${email}: ${resetUrl}`);
 
       try {
-        await emailService.sendPasswordResetEmail(user, resetUrl);
+        // the service builds the URL from APP_URL + token; passing the full
+        // URL here would double-wrap it into a broken link
+        await emailService.sendPasswordResetEmail(user, resetToken);
       } catch (mailError) {
         console.error('Password reset email failed:', mailError.message);
       }

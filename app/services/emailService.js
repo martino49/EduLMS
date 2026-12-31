@@ -16,8 +16,15 @@ class EmailService {
                 return;
             }
 
+            const transportConfig = process.env.EMAIL_HOST
+                ? {
+                    host: process.env.EMAIL_HOST,
+                    port: parseInt(process.env.EMAIL_PORT, 10) || 587,
+                    secure: process.env.EMAIL_SECURE === 'true'
+                }
+                : { service: process.env.EMAIL_SERVICE || 'gmail' };
             this.transporter = nodemailer.createTransport({
-                service: process.env.EMAIL_SERVICE || 'gmail',
+                ...transportConfig,
                 auth: {
                     user: process.env.EMAIL_USER,
                     pass: process.env.EMAIL_PASSWORD
@@ -148,7 +155,7 @@ class EmailService {
         const subject = `Welcome to ${process.env.SITE_NAME || 'EduLMS'}`;
 
         const templateData = {
-            name: `${user.firstName} ${user.lastName}`,
+            name: user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim(),
             email: user.email,
             role: user.role,
             verificationLink: verificationLink
@@ -170,7 +177,7 @@ class EmailService {
         const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}`;
 
         const templateData = {
-            name: `${user.firstName} ${user.lastName}`,
+            name: user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim(),
             resetLink: resetUrl
         };
 
