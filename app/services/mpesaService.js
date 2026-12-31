@@ -531,19 +531,21 @@ class MpesaService {
    */
   formatTransactionDate(mpesaDate) {
     if (!mpesaDate) return null;
-    
-    // M-Pesa date format: YYYYMMDDHHmmss
-    if (mpesaDate.length === 14) {
-      const year = mpesaDate.substring(0, 4);
-      const month = mpesaDate.substring(4, 6);
-      const day = mpesaDate.substring(6, 8);
-      const hour = mpesaDate.substring(8, 10);
-      const minute = mpesaDate.substring(10, 12);
-      const second = mpesaDate.substring(12, 14);
-      
+
+    // M-Pesa date format: YYYYMMDDHHmmss. Daraja may send it as a JSON number,
+    // which new Date() would otherwise read as epoch milliseconds (year 2612+).
+    const raw = String(mpesaDate);
+    if (/^\d{14}$/.test(raw)) {
+      const year = raw.substring(0, 4);
+      const month = raw.substring(4, 6);
+      const day = raw.substring(6, 8);
+      const hour = raw.substring(8, 10);
+      const minute = raw.substring(10, 12);
+      const second = raw.substring(12, 14);
+
       return new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}`);
     }
-    
+
     return new Date(mpesaDate);
   }
 }
