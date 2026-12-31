@@ -179,7 +179,7 @@ const authController = {
       const record = await SystemSetting.findOne(`email_verification:${token}`);
       let payload = null;
       if (record) {
-        try { payload = JSON.parse(record.setting_value); } catch (e) { payload = null; }
+        try { payload = JSON.parse(record.setting_value); } catch { payload = null; }
       }
 
       if (!record || !payload || !payload.userId || !payload.expiresAt || payload.expiresAt < Date.now()) {
