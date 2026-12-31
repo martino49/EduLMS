@@ -82,6 +82,16 @@
               <td class="text-end"><%= Number(s.total_pending || 0) > 0 ? '<span class=\"text-warning fw-semibold\">' + kes(s.total_pending) + '</span>' : '<span class=\"text-muted\">—</span>' %></td>
               <td class="text-muted small"><%= fmtDate(s.last_payment) %></td>
               <td class="text-end pe-4">
+                <button type="button" class="btn btn-sm btn-outline-success me-1" title="Send an STK prompt to the payer's phone"
+                  data-stk-request
+                  data-id="<%= s.id %>"
+                  data-name="<%= s.name %>"
+                  data-admission="<%= s.student_id || '' %>"
+                  data-phone="<%= s.phone || '' %>"
+                  data-parent-name="<%= s.parent_name || '' %>"
+                  data-parent-phone="<%= s.parent_phone || '' %>">
+                  <i class="fas fa-mobile-alt me-1"></i>Request
+                </button>
                 <a href="/finance/students/payment-history/<%= s.id %>" class="btn btn-sm btn-outline-primary" title="View transaction history">
                   <i class="fas fa-history me-1"></i>History
                 </a>
@@ -105,5 +115,227 @@
       row.style.display = (!q || (row.dataset.search || '').indexOf(q) !== -1) ? '' : 'none';
     });
   });
+})();
+</script>
+
+<div class="modal fade" id="stkRequestModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-3">
+      <div class="modal-header">
+        <h6 class="modal-title"><i class="fas fa-mobile-alt me-2"></i>Request M-Pesa Payment</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="stkFormPane">
+          <div class="mb-3">
+            <div class="fw-bold" id="stkStudentName">—</div>
+            <div class="text-muted small" id="stkStudentMeta">—</div>
+          </div>
+          <form id="stkRequestForm">
+            <div class="mb-3">
+              <label for="stkAmount" class="form-label">Amount (KES) *</label>
+              <input type="number" class="form-control" id="stkAmount" min="1" step="any" required placeholder="e.g. 5000">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Send the prompt to *</label>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="stkPhoneSource" id="stkPhoneStudent" value="student">
+                <label class="form-check-label" for="stkPhoneStudent" id="stkPhoneStudentLabel">Student phone</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="stkPhoneSource" id="stkPhoneParent" value="parent">
+                <label class="form-check-label" for="stkPhoneParent" id="stkPhoneParentLabel">Parent / guardian phone</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="stkPhoneSource" id="stkPhoneCustom" value="custom" checked>
+                <label class="form-check-label" for="stkPhoneCustom">Other number</label>
+              </div>
+              <input type="tel" class="form-control mt-2" id="stkCustomPhone" placeholder="e.g. 0742666803">
+            </div>
+            <div class="mb-3">
+              <label for="stkDescription" class="form-label">Description (optional)</label>
+              <input type="text" class="form-control" id="stkDescription" maxlength="60" placeholder="e.g. November fees">
+            </div>
+            <div class="alert alert-danger py-2 px-3 d-none small" id="stkError"></div>
+            <div class="d-grid">
+              <button type="submit" class="btn btn-success" id="stkSendBtn"><i class="fas fa-paper-plane me-1"></i>Send STK prompt</button>
+            </div>
+          </form>
+        </div>
+        <div id="stkWaitingPane" class="d-none text-center py-4">
+          <div class="spinner-border text-success mb-3" role="status"><span class="visually-hidden">Loading...</span></div>
+          <div class="fw-bold mb-1">Waiting for the payer&hellip;</div>
+          <div class="text-muted small mb-1">The STK prompt is on their phone — they need to enter their M-Pesa PIN.</div>
+          <div class="text-muted small" id="stkElapsed"></div>
+        </div>
+        <div id="stkResultPane" class="d-none text-center py-4">
+          <div id="stkResultIcon" class="mb-3" style="font-size:2.5rem;"></div>
+          <div class="fw-bold mb-1" id="stkResultTitle"></div>
+          <div class="text-muted small mb-3" id="stkResultDetail"></div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modalEl = document.getElementById('stkRequestModal');
+  if (!modalEl || typeof bootstrap === 'undefined') return;
+  var modal = new bootstrap.Modal(modalEl);
+  var formPane = document.getElementById('stkFormPane');
+  var waitPane = document.getElementById('stkWaitingPane');
+  var resPane = document.getElementById('stkResultPane');
+  var errBox = document.getElementById('stkError');
+  var sendBtn = document.getElementById('stkSendBtn');
+  var customPhone = document.getElementById('stkCustomPhone');
+  var customRadio = document.getElementById('stkPhoneCustom');
+  var current = null;
+  var pollTimer = null;
+
+  function show(pane) {
+    [formPane, waitPane, resPane].forEach(function (p) { p.classList.add('d-none'); });
+    pane.classList.remove('d-none');
+  }
+
+  function showError(msg) { errBox.textContent = msg; errBox.classList.remove('d-none'); }
+
+  function syncCustomVisibility() {
+    customPhone.classList.toggle('d-none', !customRadio.checked);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="stkPhoneSource"]'), function (r) {
+    r.addEventListener('change', syncCustomVisibility);
+  });
+
+  function openModal(btn) {
+    current = {
+      id: btn.dataset.id,
+      name: btn.dataset.name,
+      admission: btn.dataset.admission,
+      phone: btn.dataset.phone,
+      parentName: btn.dataset.parentName,
+      parentPhone: btn.dataset.parentPhone
+    };
+    document.getElementById('stkStudentName').textContent = current.name;
+    document.getElementById('stkStudentMeta').textContent = (current.admission || '—') + (current.phone ? ' · ' + current.phone : '');
+
+    var sRadio = document.getElementById('stkPhoneStudent');
+    var pRadio = document.getElementById('stkPhoneParent');
+    if (current.phone) {
+      sRadio.disabled = false;
+      document.getElementById('stkPhoneStudentLabel').textContent = 'Student phone: ' + current.phone;
+    } else {
+      sRadio.disabled = true; sRadio.checked = false;
+      document.getElementById('stkPhoneStudentLabel').textContent = 'Student phone (none on file)';
+    }
+    if (current.parentPhone) {
+      pRadio.disabled = false;
+      document.getElementById('stkPhoneParentLabel').textContent =
+        'Parent / guardian' + (current.parentName ? ' (' + current.parentName + ')' : '') + ': ' + current.parentPhone;
+    } else {
+      pRadio.disabled = true; pRadio.checked = false;
+      document.getElementById('stkPhoneParentLabel').textContent = 'Parent / guardian phone (none on file)';
+    }
+    customRadio.checked = true;
+    syncCustomVisibility();
+    customPhone.value = '';
+    document.getElementById('stkAmount').value = '';
+    document.getElementById('stkDescription').value = '';
+    errBox.classList.add('d-none');
+    sendBtn.disabled = false;
+    show(formPane);
+    modal.show();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-stk-request]'), function (btn) {
+    btn.addEventListener('click', function () { openModal(btn); });
+  });
+
+  document.getElementById('stkRequestForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    errBox.classList.add('d-none');
+    if (!current) return;
+    var amount = document.getElementById('stkAmount').value;
+    var checked = document.querySelector('input[name="stkPhoneSource"]:checked');
+    var source = checked ? checked.value : 'custom';
+    var phone = source === 'custom' ? customPhone.value.trim() : '';
+    if (!amount || Number(amount) <= 0) { showError('Enter a valid amount.'); return; }
+    if (source === 'custom' && !phone) { showError('Enter the phone number to prompt.'); return; }
+    sendBtn.disabled = true;
+    fetch('/payments/process-mpesa', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        studentId: current.id,
+        amount: amount,
+        phoneNumber: phone || undefined,
+        phoneSource: source,
+        description: document.getElementById('stkDescription').value.trim() || undefined
+      })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+    }).then(function (x) {
+      if (!x.ok || !x.j || !x.j.success) {
+        showError((x.j && (x.j.message || x.j.error)) || 'Could not send the prompt.');
+        sendBtn.disabled = false;
+        return;
+      }
+      startWaiting(x.j.data.paymentId);
+    }).catch(function () {
+      showError('Network error — the prompt was not sent.');
+      sendBtn.disabled = false;
+    });
+  });
+
+  function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+  function startWaiting(paymentId) {
+    show(waitPane);
+    var t0 = Date.now();
+    var polls = 0;
+    var elapsedEl = document.getElementById('stkElapsed');
+    pollTimer = setInterval(function () {
+      polls++;
+      elapsedEl.textContent = 'Elapsed: ' + Math.round((Date.now() - t0) / 1000) + 's';
+      fetch('/payments/' + paymentId)
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || !j.success || !j.data) return;
+          var st = j.data.status;
+          if (st === 'completed') {
+            stopPolling();
+            show(resPane);
+            document.getElementById('stkResultIcon').innerHTML = '<i class="fas fa-check-circle" style="color:var(--success);"></i>';
+            document.getElementById('stkResultTitle').textContent = 'Payment received';
+            document.getElementById('stkResultDetail').textContent =
+              'Receipt ' + (j.data.mpesa_receipt || '—') + ' · KES ' + Number(j.data.amount).toLocaleString() + ' · recorded in the ledger';
+          } else if (st === 'failed' || st === 'cancelled') {
+            stopPolling();
+            show(resPane);
+            document.getElementById('stkResultIcon').innerHTML = '<i class="fas fa-times-circle" style="color:var(--danger);"></i>';
+            document.getElementById('stkResultTitle').textContent = 'Payment not completed';
+            document.getElementById('stkResultDetail').textContent =
+              j.data.failure_reason || 'The request timed out or was cancelled. No charge was made.';
+          } else if (polls >= 45) {
+            stopPolling();
+            show(resPane);
+            document.getElementById('stkResultIcon').innerHTML = '<i class="fas fa-clock" style="color:var(--warning);"></i>';
+            document.getElementById('stkResultTitle').textContent = 'Still waiting';
+            document.getElementById('stkResultDetail').textContent = 'No confirmation yet — check the payment ledger in a few minutes.';
+          }
+        })
+        .catch(function () { /* transient poll failure — keep waiting */ });
+    }, 4000);
+  }
+
+  modalEl.addEventListener('hidden.bs.modal', stopPolling);
+
+  var reqId = new URLSearchParams(window.location.search).get('request');
+  if (reqId) {
+    var auto = document.querySelector('[data-stk-request][data-id="' + reqId + '"]');
+    if (auto) openModal(auto);
+  }
 })();
 </script>

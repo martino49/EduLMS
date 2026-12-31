@@ -113,6 +113,10 @@
                         class="btn btn-sm btn-brand-outline" title="Payment history">
                         <i class="fas fa-history me-1"></i>History
                       </a>
+                      <a href="/finance/students?request=<%= row.student_id %>"
+                        class="btn btn-sm btn-outline-success ms-1" title="Send an STK prompt to the payer's phone">
+                        <i class="fas fa-mobile-alt me-1"></i>Request
+                      </a>
                     </td>
                   </tr>
                 <% }); %>

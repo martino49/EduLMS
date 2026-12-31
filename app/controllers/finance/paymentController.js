@@ -19,15 +19,32 @@ const paymentController = {
   // Initiate an M-Pesa STK push for a student
   processMpesaPayment: async (req, res) => {
     try {
-      const { studentId, amount, phoneNumber, description } = req.body;
+      const { studentId, amount, phoneNumber, phoneSource, description } = req.body;
 
-      if (!studentId || !amount || !phoneNumber) {
-        return res.status(400).json({ success: false, message: 'studentId, amount and phoneNumber are required' });
+      if (!studentId || !amount) {
+        return res.status(400).json({ success: false, message: 'studentId and amount are required' });
       }
 
       const student = await Student.findByUserId(studentId) || await Student.findByUserId(req.user.id);
       if (!student) {
         return res.status(404).json({ success: false, message: 'Student not found' });
+      }
+
+      // Counter service: the payer's handset comes from the explicit number,
+      // the student's own phone, or the parent/guardian phone on file
+      let payerPhone = String(phoneNumber || '').trim();
+      if (!payerPhone && phoneSource === 'student') payerPhone = String(student.phone || '').trim();
+      if (!payerPhone && phoneSource === 'parent') payerPhone = String(student.parent_phone || '').trim();
+      if (!payerPhone) {
+        return res.status(400).json({
+          success: false,
+          message: phoneSource === 'parent'
+            ? 'No parent/guardian phone on file for this student — type a number instead'
+            : 'No phone number on file — provide a number or pick a source'
+        });
+      }
+      if (!Validators.isValidPhone(payerPhone)) {
+        return res.status(400).json({ success: false, message: 'Invalid phone number: ' + payerPhone });
       }
 
       // STK prompt display: the handset shows the account reference, so it
@@ -47,7 +64,7 @@ const paymentController = {
       stkAccount = stkAccount.substring(0, 20);
 
       const mpesaResponse = await mpesaService.initiateSTKPush(
-        phoneNumber,
+        payerPhone,
         amount,
         stkAccount,
         surname || description || 'EduLMS fee payment'
@@ -65,7 +82,7 @@ const paymentController = {
         student_id: studentId,
         amount,
         payment_method: 'mpesa',
-        payer_phone: Validators.formatPhone(phoneNumber) || phoneNumber,
+        payer_phone: Validators.formatPhone(payerPhone) || payerPhone,
         checkout_request_id: mpesaResponse.checkoutRequestID,
         merchant_request_id: mpesaResponse.merchantRequestID,
         transaction_reference: mpesaResponse.checkoutRequestID,

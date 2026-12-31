@@ -868,7 +868,7 @@ const financeController = {
   groupedStudents: async (req, res) => {
     try {
       const [students] = await db.query(`
-        SELECT u.id, u.name, u.student_id, u.email, u.phone, u.profile_image,
+        SELECT u.id, u.name, u.student_id, u.email, u.phone, u.parent_name, u.parent_phone, u.profile_image,
                (SELECT COUNT(*) FROM enrollments e WHERE e.student_id = u.id AND e.status = 'active') as active_enrollments,
                (SELECT COUNT(*) FROM payments p WHERE p.student_id = u.id) as payment_count,
                (SELECT COUNT(*) FROM payments p WHERE p.student_id = u.id AND p.status = 'completed') as completed_count,
