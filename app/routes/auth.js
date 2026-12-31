@@ -272,6 +272,11 @@ router.post('/reset-password',
 
 // ==================== EMAIL VERIFICATION ROUTES ====================
 
+// GET /auth/verify-email/:token — consume the token and render the outcome
+router.get('/verify-email/:token',
+    safeHandler(authController.verifyEmail, 'authController.verifyEmail')
+);
+
 // GET /auth/verify-email
 router.get('/verify-email',
     safeHandler(ensureGuest, 'ensureGuest'),
@@ -280,6 +285,7 @@ router.get('/verify-email',
         res.render('auth/verify-email', {
             title: 'Verify Email - EduLMS',
             token: token || '',
+            email: req.query.email || '',
             error_msg: req.flash('error_msg'),
             success_msg: req.flash('success_msg'),
             layout: 'layouts/auth-layout',

@@ -1,6 +1,32 @@
 const passport = require('passport');
 const bcrypt = require('bcryptjs'); // CHANGED: Use bcryptjs for consistency
 const User = require('../../models/User');
+const crypto = require('crypto');
+const SystemSetting = require('../../models/SystemSetting');
+const emailService = require('../../services/emailService');
+
+// Verification tokens live in system_settings (key: email_verification:<token>)
+// with a 24h expiry, mirroring the password-reset pattern
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+
+const createVerificationToken = async (user) => {
+  const token = crypto.randomBytes(32).toString('hex');
+  await SystemSetting.set(
+    `email_verification:${token}`,
+    JSON.stringify({ userId: user.id, email: user.email, expiresAt: Date.now() + VERIFY_TTL_MS })
+  );
+  return token;
+};
+
+const sendVerificationEmail = async (user, role, token) => {
+  const link = `${process.env.APP_URL || 'http://localhost:3000'}/auth/verify-email/${token}`;
+  console.log(`Email verification link for ${user.email}: ${link}`);
+  try {
+    await emailService.sendWelcomeEmail({ name: user.name, email: user.email, role }, link);
+  } catch (mailError) {
+    console.error('Verification email failed:', mailError.message);
+  }
+};
 
 const authController = {
   // Show login page
@@ -42,17 +68,22 @@ const authController = {
         password: password,
         phone: phone || null,
         role_id: 2, // student
-        email_verified: true // Auto-verify for now
+        email_verified: false
       };
 
       // Create user - User.create() will handle password hashing internally
       const userId = await User.create(userData);
 
+      // Welcome email with a verification link (login is not gated on it; the
+      // email service degrades gracefully when SMTP is not configured)
+      const verifyToken = await createVerificationToken({ id: userId, email });
+      await sendVerificationEmail({ id: userId, name, email }, 'student', verifyToken);
+
       // New students join a currently open cohort window automatically
       const { assignOpenCohort } = require('../../services/cohortService');
       await assignOpenCohort(userId);
 
-      req.flash('success_msg', 'Registration successful! You can now login.');
+      req.flash('success_msg', 'Registration successful! You can now login — check your email to verify your address.');
       res.redirect('/auth/login');
 
     } catch (error) {
@@ -130,35 +161,60 @@ const authController = {
     });
   },
 
-  // Verify email (simplified - auto-verify for now)
+  // Verify email via token (GET /auth/verify-email/:token)
   verifyEmail: async (req, res) => {
+    const viewBase = {
+      title: 'Verify Email - EduLMS',
+      layout: 'layouts/auth-layout',
+      pageStyles: ['/css/auth.css'],
+      error_msg: [],
+      success_msg: []
+    };
     try {
-      const { token } = req.params;
-      console.log('Email verification attempt with token:', token);
+      const token = req.params.token || req.query.token || '';
+      if (!token) {
+        return res.render('auth/verify-email', { ...viewBase, invalid: true, email: '' });
+      }
 
-      // Auto-verify for development
-      req.flash('success_msg', 'Email verified successfully! You can now login.');
-      res.redirect('/auth/login');
+      const record = await SystemSetting.findOne(`email_verification:${token}`);
+      let payload = null;
+      if (record) {
+        try { payload = JSON.parse(record.setting_value); } catch (e) { payload = null; }
+      }
 
+      if (!record || !payload || !payload.userId || !payload.expiresAt || payload.expiresAt < Date.now()) {
+        if (record) await SystemSetting.delete(`email_verification:${token}`);
+        return res.render('auth/verify-email', {
+          ...viewBase,
+          expired: !!record,
+          invalid: !record,
+          email: (payload && payload.email) || ''
+        });
+      }
+
+      await User.verifyEmail(payload.userId);
+      await SystemSetting.delete(`email_verification:${token}`);
+      return res.render('auth/verify-email', { ...viewBase, verified: true, email: payload.email || '' });
     } catch (error) {
       console.error('Email verification error:', error);
-      req.flash('error_msg', 'Email verification failed. Please try again.');
-      res.redirect('/auth/login');
+      return res.render('auth/verify-email', { ...viewBase, invalid: true, email: '' });
     }
   },
 
-  // Resend verification email (simulated)
+  // Resend verification email (anti-enumeration: identical answer either way)
   resendVerification: async (req, res) => {
     try {
       const { email } = req.body;
-      console.log('Resend verification requested for:', email);
+      const genericMessage = 'If that email is registered and unverified, a new verification link is on its way.';
 
-      // Simulate email sending
-      console.log('Verification email would be sent to:', email);
+      const user = email ? await User.findByEmail(email) : null;
+      if (user && !user.email_verified) {
+        const token = await createVerificationToken(user);
+        await sendVerificationEmail(user, 'student', token);
+      }
 
-      req.flash('success_msg', 'Verification email sent! Please check your inbox.');
+      req.flash('success_msg', genericMessage);
       res.redirect('/auth/login');
-
     } catch (error) {
       console.error('Resend verification error:', error);
       req.flash('error_msg', 'Failed to send verification email. Please try again.');
