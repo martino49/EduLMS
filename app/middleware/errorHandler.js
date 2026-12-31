@@ -1,5 +1,17 @@
 // Detect JSON/API requests without assuming headers exist
-const wantsJson = (req) => req.xhr || /json/i.test(req.headers.accept || '');
+const wantsJson = (req) => req.xhr || /json/i.test(req.headers.accept || '') || /json/i.test(req.headers['content-type'] || '');
+
+// Plain-HTML fallback for when the shared error layout itself fails to render
+// (body-parser errors happen before localsMiddleware populates res.locals)
+const sendFallback = (res, statusCode, message) => {
+  try {
+    const safe = String(message || '').replace(/[<>&]/g, '');
+    res.status(statusCode).type('html').send(
+      '<!DOCTYPE html><html><head><title>Error ' + statusCode + '</title></head>' +
+      '<body style="font-family:sans-serif;padding:2rem;"><h1>' + statusCode + '</h1><p>' + safe + '</p></body></html>'
+    );
+  } catch { /* response already committed */ }
+};
 
 // Global error handling middleware
 const errorHandler = (err, req, res, next) => {
@@ -8,9 +20,9 @@ const errorHandler = (err, req, res, next) => {
   }
   console.error('Error occurred:', err);
 
-  // Set default error message and status code
+  // Set default error message and status code (body-parser sets err.status=400)
   let errorMessage = 'An unexpected error occurred';
-  let statusCode = 500;
+  let statusCode = err.status || err.statusCode || 500;
 
   // Handle specific error types
   if (err.name === 'ValidationError') {
@@ -56,10 +68,14 @@ const errorHandler = (err, req, res, next) => {
 
   // Web response
   if (statusCode === 404) {
-    return res.status(404).render('error/404', {
-      title: 'Page Not Found',
-      layout: 'layouts/layout'
-    });
+    try {
+      return res.status(404).render('error/404', {
+        title: 'Page Not Found',
+        layout: 'layouts/layout'
+      });
+    } catch {
+      return sendFallback(res, 404, 'Page Not Found');
+    }
   }
 
   if (statusCode === 401 || statusCode === 403) {
@@ -67,16 +83,21 @@ const errorHandler = (err, req, res, next) => {
     return res.redirect('/auth/login');
   }
 
-  // For other errors, show error page
-  res.status(statusCode).render('error/error', {
-    title: 'Error',
-    layout: 'layouts/layout',
-    error: {
-      message: errorMessage,
-      status: statusCode,
-      ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
-    }
-  });
+  // For other errors, show error page (plain fallback if rendering fails)
+  try {
+    res.status(statusCode).render('error/error', {
+      title: 'Error',
+      layout: 'layouts/layout',
+      error: {
+        message: errorMessage,
+        status: statusCode,
+        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+      }
+    });
+  } catch (renderError) {
+    console.error('Error page render failed:', renderError.message);
+    sendFallback(res, statusCode, errorMessage);
+  }
 };
 
 // Async error handler wrapper
@@ -93,10 +114,14 @@ const notFoundHandler = (req, res) => {
     });
   }
 
-  res.status(404).render('error/404', {
-    title: 'Page Not Found',
-    layout: 'layouts/layout'
-  });
+  try {
+    res.status(404).render('error/404', {
+      title: 'Page Not Found',
+      layout: 'layouts/layout'
+    });
+  } catch {
+    sendFallback(res, 404, 'Page Not Found');
+  }
 };
 
 module.exports = {

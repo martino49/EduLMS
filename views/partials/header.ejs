@@ -1,7 +1,7 @@
 <header class="header <%= typeof currentUser !== 'undefined' && currentUser ? 'header-logged' : '' %>">
     <div class="container">
         <div class="header-content">
-            <% const _rn = currentUser ? String(currentUser.role_name || '').toLowerCase() : '';
+            <% const _rn = (typeof currentUser !== 'undefined' && currentUser) ? String(currentUser.role_name || '').toLowerCase() : '';
                const notifUrl = _rn === 'student' ? '/student/notifications' : _rn === 'instructor' ? '/instructor/notifications' : _rn === 'finance_officer' ? '/finance/notifications' : '/notifications/';
                const profileUrl = _rn === 'admin' ? '/admin/profile' : _rn === 'instructor' ? '/instructor/profile' : _rn === 'finance_officer' ? '/finance/profile' : '/student/profile';
                const unreadCount = typeof unreadNotifications !== 'undefined' ? Number(unreadNotifications) || 0 : 0;
@@ -46,7 +46,7 @@
             <% } %>
             <div class="header-actions">
                 <div class="nav-items d-flex align-items-center gap-3">
-                    <% if (currentUser) { %>
+                    <% if (typeof currentUser !== 'undefined' && currentUser) { %>
                         <button class="hb-theme" type="button" data-theme-toggle onclick="themeToggle()"
                             title="Toggle light/dark theme" aria-label="Toggle light or dark theme">
                             <i class="fas fa-moon"></i>
