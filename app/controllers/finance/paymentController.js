@@ -31,13 +31,20 @@ const paymentController = {
       }
 
       // STK prompt display: the handset shows the account reference, so it
-      // carries surname + admission number (e.g. "OMONDI STU001"); the
-      // surname doubles as the transaction description
+      // carries first+last name joined with the admission number (e.g.
+      // "JohnStudent STU001"); long names fall back to surname + admission,
+      // then to the admission number alone. The surname doubles as the
+      // transaction description.
       const admissionNo = String(student.student_id || student.id);
       const fullName = String(student.name || '').trim().replace(/\s+/g, ' ');
       const nameParts = fullName ? fullName.split(' ') : [];
+      const firstName = nameParts.length ? nameParts[0] : '';
       const surname = nameParts.length ? nameParts[nameParts.length - 1] : '';
-      const stkAccount = `${surname} ${admissionNo}`.trim().substring(0, 20);
+      const joinedName = nameParts.length === 1 ? firstName : [firstName, surname].filter(Boolean).join('');
+      let stkAccount = `${joinedName} ${admissionNo}`.trim();
+      if (stkAccount.length > 20) stkAccount = `${surname} ${admissionNo}`.trim();
+      if (stkAccount.length > 20) stkAccount = admissionNo;
+      stkAccount = stkAccount.substring(0, 20);
 
       const mpesaResponse = await mpesaService.initiateSTKPush(
         phoneNumber,
