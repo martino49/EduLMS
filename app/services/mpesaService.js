@@ -115,7 +115,7 @@ class MpesaService {
         PartyB: this.businessShortCode,
         PhoneNumber: cleanPhone,
         CallBackURL: process.env.MPESA_CALLBACK_URL,
-        AccountReference: accountReference.substring(0, 12), // Max 12 characters
+        AccountReference: String(accountReference || '').substring(0, 20), // limit tested empirically; Daraja rejects beyond its max
         TransactionDesc: description.substring(0, 13) // Max 13 characters
       };
 

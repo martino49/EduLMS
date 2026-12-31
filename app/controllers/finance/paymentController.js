@@ -1,7 +1,7 @@
 const Payment = require('../../models/Payment');
 const Student = require('../../models/Student');
 const mpesaService = require('../../services/mpesaService');
-const { Generators } = require('../../utils');
+const { Generators, Validators } = require('../../utils');
 
 // Safaricom's callback body: { Body: { stkCallback: {...} } }
 const parseStkCallback = (body) => {
@@ -30,11 +30,20 @@ const paymentController = {
         return res.status(404).json({ success: false, message: 'Student not found' });
       }
 
+      // STK prompt display: the handset shows the account reference, so it
+      // carries surname + admission number (e.g. "OMONDI STU001"); the
+      // surname doubles as the transaction description
+      const admissionNo = String(student.student_id || student.id);
+      const fullName = String(student.name || '').trim().replace(/\s+/g, ' ');
+      const nameParts = fullName ? fullName.split(' ') : [];
+      const surname = nameParts.length ? nameParts[nameParts.length - 1] : '';
+      const stkAccount = `${surname} ${admissionNo}`.trim().substring(0, 20);
+
       const mpesaResponse = await mpesaService.initiateSTKPush(
         phoneNumber,
         amount,
-        student.student_id || String(student.id),
-        description || 'EduLMS fee payment'
+        stkAccount,
+        surname || description || 'EduLMS fee payment'
       );
 
       if (!mpesaResponse.success) {
@@ -49,11 +58,11 @@ const paymentController = {
         student_id: studentId,
         amount,
         payment_method: 'mpesa',
-        payer_phone: phoneNumber,
+        payer_phone: Validators.formatPhone(phoneNumber) || phoneNumber,
         checkout_request_id: mpesaResponse.checkoutRequestID,
         merchant_request_id: mpesaResponse.merchantRequestID,
         transaction_reference: mpesaResponse.checkoutRequestID,
-        description: description || 'EduLMS fee payment',
+        description: `${description || 'Fee payment'} - ${fullName || 'Student'} (${admissionNo})`,
         status: 'pending'
       });
 
