@@ -215,7 +215,7 @@
                                         <small class="text-muted"><%= student.studentId %> • <%= student.program %></small>
                                     </div>
                                     <div class="text-end">
-                                        <div class="fw-bold text-danger">KES <%= student.feeBalance %></div>
+                                        <div class="fw-bold text-danger">KES <%= Number(student.feeBalance || 0).toLocaleString() %></div>
                                         <small class="text-muted">Overdue</small>
                                     </div>
                                 </div>

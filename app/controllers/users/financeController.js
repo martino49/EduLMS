@@ -164,7 +164,7 @@ const financeController = {
   dashboard: async (req, res) => {
     const timeframe = req.query.timeframe || 'month';
     try {
-      const [financialOverview, recentPayments, feeStructures, outstandingSummary] = await Promise.all([
+      const [financialOverview, recentPayments, feeStructures] = await Promise.all([
         FinanceOfficer.getFinancialOverview(timeframe),
         db.query(`
           SELECT
@@ -179,20 +179,7 @@ const financeController = {
           ORDER BY p.created_at DESC
           LIMIT 10
         `).then(([r]) => r),
-        FinanceOfficer.getFeeStructures({ is_active: 1 }, 1, 5),
-        db.query(`
-          SELECT
-            COUNT(DISTINCT u.id) as students_with_balance,
-            SUM(fs.amount) as total_fees_due,
-            COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as total_collected,
-            (SUM(fs.amount) - COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0)) as total_outstanding
-          FROM users u
-          CROSS JOIN fee_structures fs
-          LEFT JOIN payments p ON u.id = p.student_id AND p.fee_structure_id = fs.id
-          WHERE u.role_id = (SELECT id FROM roles WHERE name = 'student')
-            AND u.is_active = 1
-            AND fs.is_active = 1
-        `).then(([r]) => r)
+        FinanceOfficer.getFeeStructures({ is_active: 1 }, 1, 5)
       ]);
 
       // The dashboard template expects revenue buckets and chart series
@@ -226,33 +213,17 @@ const financeController = {
       );
       const pendingPayments = pendingPaymentsResult[0].count;
 
-      // students with the largest outstanding balances (dashboard list)
-      const [outstandingFeesResult] = await db.query(`
-        SELECT
-          u.id as student_id,
-          u.name as student_name,
-          u.student_id as student_number,
-          u.email,
-          COALESCE(SUM(fs.amount), 0) as total_due,
-          COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as total_paid,
-          COALESCE(SUM(fs.amount), 0) - COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0) as feeBalance
-        FROM users u
-        CROSS JOIN fee_structures fs
-        LEFT JOIN payments p ON u.id = p.student_id AND p.fee_structure_id = fs.id
-        WHERE u.role_id = (SELECT id FROM roles WHERE name = 'student')
-          AND u.is_active = 1
-          AND fs.is_active = 1
-        GROUP BY u.id, u.name, u.student_id, u.email
-        HAVING feeBalance > 0
-        ORDER BY feeBalance DESC
-        LIMIT 5
-      `);
+      // Students with the largest outstanding balances — canonical fee rules
+      // (department-scoped fees + course fees minus allocated/unallocated
+      // payments and waivers), same source as the outstanding/aging pages
+      const debtors = await computeOutstanding();
       // the template expects student.user.* and student.studentId
-      const outstandingFees = outstandingFeesResult.map((row) => ({
+      const outstandingFees = debtors.slice(0, 5).map((row) => ({
         ...row,
-        studentId: row.student_number,
-        program: row.department || '-',
-        user: { firstName: row.student_name, lastName: '', email: row.email || '' }
+        feeBalance: row.balance,
+        studentId: row.student_id || '',
+        program: row.ageDays != null ? row.ageDays + 'd oldest' : 'open balance',
+        user: { firstName: row.name, lastName: '', email: row.email || '' }
       }));
 
       res.render('finance/dashboard', {
@@ -261,7 +232,6 @@ const financeController = {
         financialOverview,
         recentPayments: recentPayments.map(shapePayment),
         feeStructures: feeStructures.feeStructures,
-        outstandingSummary: outstandingSummary[0] || {},
         timeframe,
         revenue,
         paymentStats,
@@ -279,7 +249,6 @@ const financeController = {
         financialOverview: {},
         recentPayments: [],
         feeStructures: [],
-        outstandingSummary: {},
         revenue: { today: 0, week: 0, month: 0, total: 0 },
         paymentStats: { labels: [], revenue: [], counts: [] },
         paymentMethods: [],

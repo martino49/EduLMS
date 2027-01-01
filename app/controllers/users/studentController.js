@@ -21,10 +21,15 @@ const Helpers = {
 
   formatDate: (date) => date ? new Date(date).toLocaleDateString() : '',
 
-  // Calculate progress for a course (you'll need to implement this based on your logic)
-  calculateCourseProgress: (courseId, studentId) => {
-    // This is a placeholder - implement based on your progress tracking logic
-    return Math.floor(Math.random() * 100); // Random progress for demo
+  // Course progress = share of published assignments actually submitted
+  // (same rule as app/utils/helpers.js; the old random placeholder fed the
+  // dashboard progress rings and made completedCourses permanently zero)
+  calculateCourseProgress: (completed, total) => {
+    const done = Number(completed);
+    const all = Number(total);
+    if (!Number.isFinite(all) || all <= 0) return 0;
+    if (!Number.isFinite(done) || done <= 0) return 0;
+    return Math.min(100, Math.round((done / all) * 100));
   }
 };
 
@@ -197,15 +202,37 @@ exports.dashboard = async (req, res) => {
       schoolAnnouncements = annRows || [];
     } catch { /* announcements optional */ }
 
-    // Get certificates count (placeholder - implement based on your logic)
-    const certificatesCount = completedCourses;
+    // Real approved-certificate count (issue -> approve workflow)
+    const [certRows] = await db.query(
+      "SELECT COUNT(*) as n FROM certificates WHERE student_id = ? AND status = 'approved'",
+      [studentId]
+    );
+    const certificatesCount = Number(certRows[0].n || 0);
 
-    // Get achievements (placeholder - implement based on your achievements system)
-    const achievements = [
-      { title: 'First Course', icon: 'book' },
-      { title: 'Perfect Score', icon: 'star' },
-      { title: 'Quick Learner', icon: 'bolt' }
-    ].slice(0, 3); // Just show first 3 for demo
+    // Achievement badges derived from real records only (no invented gamification)
+    const [perfectRows] = await db.query(
+      `SELECT 1 FROM grades
+       WHERE student_id = ? AND points_earned IS NOT NULL AND max_points > 0
+         AND points_earned >= max_points LIMIT 1`,
+      [studentId]
+    );
+    const submittedCount = coursesWithProgress.reduce((sum, c) => sum + Number(c.completed_assignments || 0), 0);
+    const achievements = [];
+    if (enrolledCourses.length > 0) {
+      achievements.push({ title: `Enrolled in ${enrolledCourses.length} course${enrolledCourses.length === 1 ? '' : 's'}`, icon: 'book' });
+    }
+    if (submittedCount > 0) {
+      achievements.push({ title: `${submittedCount} assignment${submittedCount === 1 ? '' : 's'} submitted`, icon: 'paper-plane' });
+    }
+    if (completedCourses > 0) {
+      achievements.push({ title: `${completedCourses} course${completedCourses === 1 ? '' : 's'} completed`, icon: 'graduation-cap' });
+    }
+    if (perfectRows.length > 0) {
+      achievements.push({ title: 'Perfect score earned', icon: 'star' });
+    }
+    if (certificatesCount > 0) {
+      achievements.push({ title: `${certificatesCount} certificate${certificatesCount === 1 ? '' : 's'} earned`, icon: 'certificate' });
+    }
 
     res.render('student/dashboard', {
       title: 'Student Dashboard - EduLMS',
