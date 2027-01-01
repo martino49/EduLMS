@@ -17,8 +17,16 @@ const FOLDERS = {
 };
 
 const ensureDirs = () => {
-  for (const dir of Object.values(FOLDERS)) {
-    fs.mkdirSync(dir, { recursive: true });
+  // Vercel's filesystem is read-only (only /tmp is writable): creating these
+  // at module load crashes the cold start (ENOENT) and kills every request
+  // with FUNCTION_INVOCATION_FAILED. Skip there, and never fail boot anywhere.
+  if (process.env.VERCEL) return;
+  try {
+    for (const dir of Object.values(FOLDERS)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+  } catch (err) {
+    console.warn('Upload directory setup skipped:', err.message);
   }
 };
 ensureDirs();
