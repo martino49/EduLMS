@@ -27,6 +27,24 @@ built for educational institutions.
   reset codes (no links). Email is optional: with no mail credentials
   configured the app runs normally and codes are printed to the server console
 
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Landing page](docs/screenshots/01-landing.png) | ![Login](docs/screenshots/02-login.png) |
+| *Landing page* | *Login* |
+| ![Admin dashboard](docs/screenshots/03-admin-dashboard.png) | ![Users](docs/screenshots/04-admin-users.png) |
+| *Admin dashboard* | *Users* |
+| ![Courses](docs/screenshots/05-admin-courses.png) | ![Enrollments](docs/screenshots/06-admin-enrollments.png) |
+| *Courses* | *Enrollments* |
+| ![Finance](docs/screenshots/07-admin-finance.png) | ![Grades](docs/screenshots/08-admin-grades.png) |
+| *Finance* | *Grades* |
+| ![System health](docs/screenshots/09-admin-health.png) | |
+| *System health* | |
+
+Captured against the seeded development database with `npm run screenshots`
+(playwright-core + the system Edge browser — no browser download required).
+
 ## Tech Stack
 
 - **Backend**: Node.js, Express.js
