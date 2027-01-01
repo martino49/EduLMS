@@ -30,7 +30,7 @@
 %>
 
 <% if (allMessages.length > 0) { %>
-    <div class="flash-messages-container position-fixed top-0 start-50 translate-middle-x mt-3" style="z-index: 9999; min-width: 400px; max-width: 90vw;">
+    <div class="flash-messages-container position-fixed top-0 end-0 p-3" style="z-index: 1080; max-width: 400px;">
         <% allMessages.forEach(message => { %>
             <div class="alert alert-<%= message.type %> alert-dismissible fade show shadow-lg mb-2" role="alert">
                 <div class="d-flex align-items-center">
@@ -45,27 +45,26 @@
     </div>
 
     <script>
-        // Auto-dismiss alerts after 5 seconds
+        // Top-right toasts: slide in from the right, auto-dismiss after 4 seconds
         document.addEventListener('DOMContentLoaded', function() {
-            const alerts = document.querySelectorAll('.alert');
-            alerts.forEach(alert => {
-                setTimeout(() => {
-                    if (alert.parentElement) {
-                        const bsAlert = new bootstrap.Alert(alert);
-                        bsAlert.close();
-                    }
-                }, 5000);
-            });
-            
-            // Add smooth entrance animation
-            alerts.forEach((alert, index) => {
-                alert.style.transform = 'translateY(-20px)';
+            const alerts = document.querySelectorAll('.flash-messages-container .alert');
+            alerts.forEach(function (alert, index) {
+                alert.style.transform = 'translateX(110%)';
                 alert.style.opacity = '0';
-                setTimeout(() => {
-                    alert.style.transition = 'all 0.3s ease';
-                    alert.style.transform = 'translateY(0)';
+                alert.style.transition = 'transform 0.25s ease, opacity 0.25s ease';
+                setTimeout(function () {
+                    alert.style.transform = 'translateX(0)';
                     alert.style.opacity = '1';
-                }, index * 100);
+                }, 30 + index * 80);
+                setTimeout(function () {
+                    if (alert.parentElement) {
+                        if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
+                            bootstrap.Alert.getOrCreateInstance(alert).close();
+                        } else {
+                            alert.remove();
+                        }
+                    }
+                }, 4000);
             });
         });
     </script>

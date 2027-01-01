@@ -102,6 +102,14 @@
                         </button>
                     </div>
                     <div class="form-text">Password must be at least 8 characters long.</div>
+                    <div class="mt-2 d-flex flex-wrap gap-2 small" id="pwdRules">
+                        <span class="pwd-rule text-muted" data-rule="length"><i class="far fa-circle me-1"></i>8+ characters</span>
+                        <span class="pwd-rule text-muted" data-rule="lower"><i class="far fa-circle me-1"></i>lowercase</span>
+                        <span class="pwd-rule text-muted" data-rule="upper"><i class="far fa-circle me-1"></i>uppercase</span>
+                        <span class="pwd-rule text-muted" data-rule="digit"><i class="far fa-circle me-1"></i>number</span>
+                        <span class="pwd-rule text-muted" data-rule="special"><i class="far fa-circle me-1"></i>special (@$!%*?&amp;)</span>
+                        <span class="pwd-rule text-muted" data-rule="match"><i class="far fa-circle me-1"></i>passwords match</span>
+                    </div>
                 </div>
                 <div class="mb-3">
                     <label for="confirmPassword" class="form-label">Confirm Password *</label>
@@ -123,7 +131,8 @@
                     <button type="button" class="btn btn-outline-secondary px-4 wizard-back">
                         <i class="fas fa-arrow-left me-2"></i>Back
                     </button>
-                    <button type="submit" class="btn btn-primary px-4">
+                    <button type="submit" class="btn btn-primary px-4" id="registerSubmit" disabled
+                        title="Meet every password requirement and accept the terms to enable this button">
                         <i class="fas fa-user-plus me-2"></i>Create Account
                     </button>
                 </div>
@@ -243,5 +252,51 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+
+    // Live password-strength checklist + gated submit button: the button
+    // stays disabled until every rule passes and the terms box is checked
+    (function () {
+        var pwdInput = document.getElementById('password');
+        var confirmInput = document.getElementById('confirmPassword');
+        var termsInput = document.getElementById('terms');
+        var submitBtn = document.getElementById('registerSubmit');
+        if (!pwdInput || !submitBtn) return;
+
+        var rules = {
+            length: function (v) { return v.length >= 8; },
+            lower: function (v) { return /[a-z]/.test(v); },
+            upper: function (v) { return /[A-Z]/.test(v); },
+            digit: function (v) { return /\d/.test(v); },
+            special: function (v) { return /[@$!%*?&]/.test(v); },
+            match: function (v) { return v.length > 0 && v === (confirmInput ? confirmInput.value : ''); }
+        };
+
+        function evaluate() {
+            var v = pwdInput.value;
+            var allOk = true;
+            document.querySelectorAll('#pwdRules .pwd-rule').forEach(function (el) {
+                var ok = !!(rules[el.dataset.rule] && rules[el.dataset.rule](v));
+                var icon = el.querySelector('i');
+                el.classList.toggle('text-success', ok);
+                el.classList.toggle('text-muted', !ok);
+                if (icon) {
+                    icon.classList.toggle('fa-check-circle', ok);
+                    icon.classList.toggle('fas', ok);
+                    icon.classList.toggle('fa-circle', !ok);
+                    icon.classList.toggle('far', !ok);
+                }
+                if (!ok) allOk = false;
+            });
+            var termsOk = termsInput ? termsInput.checked : true;
+            var enabled = allOk && termsOk;
+            submitBtn.disabled = !enabled;
+            submitBtn.title = enabled ? '' : 'Meet every password requirement and accept the terms to enable this button';
+        }
+
+        pwdInput.addEventListener('input', evaluate);
+        if (confirmInput) confirmInput.addEventListener('input', evaluate);
+        if (termsInput) termsInput.addEventListener('change', evaluate);
+        evaluate();
+    })();
 });
 </script>

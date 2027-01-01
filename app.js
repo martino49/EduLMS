@@ -193,8 +193,14 @@ app.use(async (req, res, next) => {
 // Session configuration
 const SESSION_FALLBACK_SECRET = 'edu-lms-session-secret-key-2024';
 if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
-  console.error('SESSION_SECRET must be set in production (cookies are signed with it).');
-  process.exit(1);
+  if (process.env.VERCEL) {
+    // Serverless: exiting here kills every invocation (FUNCTION_INVOCATION_FAILED).
+    // Warn loudly and fall back — set SESSION_SECRET in the Vercel project env.
+    console.warn('WARNING: SESSION_SECRET is not set — using the repo fallback. Set it in Vercel project environment variables!');
+  } else {
+    console.error('SESSION_SECRET must be set in production (cookies are signed with it).');
+    process.exit(1);
+  }
 }
 
 app.use(session({
@@ -336,28 +342,34 @@ app.use(notFoundHandler);
 // Error handling middleware (must be registered last)
 app.use(errorHandler);
 
-// Graceful shutdown handling - Use the imported gracefulShutdown
-process.on('SIGINT', () => {
-  console.log('\nReceived SIGINT. Shutting down gracefully...');
-  gracefulShutdown();
-});
+// Graceful shutdown + crash handlers — LOCAL SERVER ONLY.
+// On serverless (Vercel) the platform manages the lifecycle: a SIGTERM or
+// stray rejection here would process.exit() and kill live invocations
+// (500 FUNCTION_INVOCATION_FAILED), so nothing is registered when the
+// module is loaded as a function (require.main !== module).
+if (require.main === module) {
+  process.on('SIGINT', () => {
+    console.log('\nReceived SIGINT. Shutting down gracefully...');
+    gracefulShutdown();
+  });
 
-process.on('SIGTERM', () => {
-  console.log('\nReceived SIGTERM. Shutting down gracefully...');
-  gracefulShutdown();
-});
+  process.on('SIGTERM', () => {
+    console.log('\nReceived SIGTERM. Shutting down gracefully...');
+    gracefulShutdown();
+  });
 
-// Unhandled promise rejection handler
-process.on('unhandledRejection', (err) => {
-  console.log('Unhandled Promise Rejection:', err);
-  gracefulShutdown();
-});
+  // Unhandled promise rejection handler
+  process.on('unhandledRejection', (err) => {
+    console.log('Unhandled Promise Rejection:', err);
+    gracefulShutdown();
+  });
 
-// Uncaught exception handler
-process.on('uncaughtException', (err) => {
-  console.log('Uncaught Exception:', err);
-  gracefulShutdown();
-});
+  // Uncaught exception handler
+  process.on('uncaughtException', (err) => {
+    console.log('Uncaught Exception:', err);
+    gracefulShutdown();
+  });
+}
 
 const PORT = process.env.PORT || 3000;
 

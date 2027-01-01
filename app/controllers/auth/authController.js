@@ -155,8 +155,7 @@ const authController = {
           console.error('Session regenerate error:', regenerateErr);
           return res.redirect('/auth/login');
         }
-        req.flash('success_msg', 'You have been logged out successfully.');
-        res.redirect('/auth/login');
+      res.redirect('/auth/login');
       });
     });
   },
