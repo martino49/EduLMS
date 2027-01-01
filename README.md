@@ -29,18 +29,21 @@ built for educational institutions.
 
 ## Screenshots
 
-| | |
-| --- | --- |
-| ![Landing page](docs/screenshots/01-landing.png) | ![Login](docs/screenshots/02-login.png) |
-| *Landing page* | *Login* |
-| ![Admin dashboard](docs/screenshots/03-admin-dashboard.png) | ![Users](docs/screenshots/04-admin-users.png) |
-| *Admin dashboard* | *Users* |
-| ![Courses](docs/screenshots/05-admin-courses.png) | ![Enrollments](docs/screenshots/06-admin-enrollments.png) |
-| *Courses* | *Enrollments* |
-| ![Finance](docs/screenshots/07-admin-finance.png) | ![Grades](docs/screenshots/08-admin-grades.png) |
-| *Finance* | *Grades* |
-| ![System health](docs/screenshots/09-admin-health.png) | |
-| *System health* | |
+Scroll sideways — one screen at a time:
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-landing.png" width="880" alt="Landing page"><br><em>01 · Landing page</em></td>
+    <td align="center"><img src="docs/screenshots/02-login.png" width="880" alt="Login"><br><em>02 · Login</em></td>
+    <td align="center"><img src="docs/screenshots/03-admin-dashboard.png" width="880" alt="Admin dashboard"><br><em>03 · Admin dashboard</em></td>
+    <td align="center"><img src="docs/screenshots/04-admin-users.png" width="880" alt="Users"><br><em>04 · Users</em></td>
+    <td align="center"><img src="docs/screenshots/05-admin-courses.png" width="880" alt="Courses"><br><em>05 · Courses</em></td>
+    <td align="center"><img src="docs/screenshots/06-admin-enrollments.png" width="880" alt="Enrollments"><br><em>06 · Enrollments</em></td>
+    <td align="center"><img src="docs/screenshots/07-admin-finance.png" width="880" alt="Finance overview"><br><em>07 · Finance overview</em></td>
+    <td align="center"><img src="docs/screenshots/08-admin-grades.png" width="880" alt="Grades"><br><em>08 · Grades</em></td>
+    <td align="center"><img src="docs/screenshots/09-admin-health.png" width="880" alt="System health"><br><em>09 · System health</em></td>
+  </tr>
+</table>
 
 Captured against the seeded development database with `npm run screenshots`
 (playwright-core + the system Edge browser — no browser download required).
