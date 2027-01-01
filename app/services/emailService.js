@@ -1,11 +1,19 @@
 const nodemailer = require('nodemailer');
+const fs = require('fs');
+const path = require('path');
 
 // HTML-escape interpolated email data (names, links, messages)
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Small email-optimized logo, embedded as a CID attachment so it displays
+// even where clients block remote images (and without needing APP_URL
+// reachability — localhost URLs are meaningless to recipients)
+const LOGO_PATH = path.join(__dirname, '../../public/img/logo-email.png');
+
 class EmailService {
     constructor() {
         this.transporter = null;
+        this.logoEmbedded = fs.existsSync(LOGO_PATH);
         this.initializeTransporter();
     }
 
@@ -59,6 +67,8 @@ class EmailService {
         const supportEmail = process.env.SUPPORT_EMAIL || '';
         const year = new Date().getFullYear();
         const logoUrl = `${appUrl}/img/logo.png`;
+        // CID when the logo file is present (embedded attachment), URL otherwise
+        const logoSrc = this.logoEmbedded ? 'cid:edulms-logo' : logoUrl;
         const FONT = 'Arial, Helvetica, sans-serif';
         const name = esc(String(data.name || '').trim()) || 'there';
         const role = esc(String(data.role || 'student'));
@@ -133,7 +143,7 @@ class EmailService {
 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
 <tr>
 <td style="padding-right:12px;">
-<img src="${logoUrl}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
+<img src="${logoSrc}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
 </td>
 <td style="color:#ffffff;font-size:20px;font-weight:bold;font-family:${FONT};">${esc(siteName)}</td>
 </tr>
@@ -252,7 +262,9 @@ Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}"
                 subject: subject,
                 html: html,
                 text: text,
-                attachments: attachments
+                attachments: this.logoEmbedded
+                    ? [...attachments, { filename: 'logo.png', path: LOGO_PATH, cid: 'edulms-logo' }]
+                    : attachments
             };
 
             const result = await this.transporter.sendMail(mailOptions);
