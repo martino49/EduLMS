@@ -22,13 +22,13 @@ officer operations on the `/finance` mount (documented in
 | POST | `/payments/mpesa-callback` | (Daraja) | Receives the STK result callback; `ResultCode 0` marks the payment `completed` and stores `mpesa_receipt` |
 | GET | `/payments/history` | authenticated | Payment history JSON |
 | GET | `/payments/stats` | admin, finance | Aggregated payment statistics |
-| GET | `/payments/my-payments` | student | The caller's own payments |
 | GET | `/payments/:paymentId/verify` | admin, finance | Verification endpoint (manual verification is normally done via `POST /finance/payments/verify/:id`) |
 | GET | `/payments/:paymentId/receipt` | authenticated | **PDF receipt** download (PDFKit) |
 | GET | `/payments/:id` | authenticated | Single payment as JSON |
 
-Route ordering note: literal paths (`/history`, `/stats`, `/my-payments`) are
-registered before the `/:id` catch-all so they are never shadowed.
+Route ordering note: literal paths (`/history`, `/stats`) are registered
+before the `/:id` catch-all so they are never shadowed. Student payment lists
+live in the student portal (`/student/payments`, `/student/payments/outstanding`).
 
 ## Callback contract (Daraja)
 

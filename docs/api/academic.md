@@ -1,145 +1,185 @@
-# Academic API
+# Academic API & Routes
 
-The academic mounts are JSON APIs that power the role portals and the public
-catalog. All authenticated mounts require a session; role rules are noted per
-route group. Responses use the envelope `{ success: true, data: ... }` (or
-`{ success: false, message }` on errors).
+> **Structure note:** the old flat routers (`/assignments`, `/submissions`,
+> `/grades`, `/enrollments` at the site root) were removed — every workflow
+> now lives under the role portals (`/student`, `/instructor`, `/admin`),
+> each mounted with authentication + role middleware. This document maps the
+> current academic routes. Auth is in [auth.md](auth.md), user management in
+> [users.md](users.md), payments in [payments.md](payments.md) and
+> [finance.md](finance.md).
 
-## `/courses` — public catalog + course operations
-
-| Method | Path | Notes |
-| --- | --- | --- |
-| GET | `/courses/public` | Active courses (JSON list) |
-| GET | `/courses/public/:courseId` | One active course |
-| GET | `/courses/` | Course list with filters (`category`, `instructor`, `level`, `search`) |
-| GET | `/courses/available` | Courses available to the caller |
-| GET | `/courses/:courseId` | Course detail |
-| POST | `/courses/:courseId/enroll` | Enroll the caller (student) |
-| POST | `/courses/:courseId/drop` | Drop enrollment |
-| GET/POST | `/courses/:courseId/materials` | List / upload materials (instructor/admin) |
-| GET | `/courses/:courseId/materials/:materialId` | Download a material |
-| DELETE | `/courses/:courseId/materials/:materialId` | Delete a material |
-| GET/POST | `/courses/:courseId/reviews` | Reviews |
-| POST | `/courses/create` | Create course (admin) |
-| PUT/DELETE | `/courses/:courseId` | Update / delete course |
-| GET/POST | `/courses/:courseId/announcements` | Announcements |
-| GET/POST | `/courses/:courseId/progress` | Course progress |
-| GET | `/courses/search/:query` | Search courses |
-| GET | `/courses/category/:categoryId` | By category |
-| GET | `/courses/instructor/:instructorId` | By instructor |
-| POST | `/courses/:courseId/complete` | Mark the caller's enrollment complete (sets `completion_date`) |
-| GET | `/courses/:courseId/certificate` | Certificate JSON for a completed enrollment: `{certificate_code: "CERT-<course>-<student>-<ts36>", student_name, course_title, final_grade, ...}`. Business errors (not enrolled / not complete) return 400 |
-
-## `/assignments` — assignment lifecycle (instructor/admin)
-
-List, detail, create, update, delete, publish/unpublish, per-course listing,
-submission listing, submission view/update/delete, grading
-(`POST /assignments/submissions/:submissionId/grade`), file downloads,
-analytics and statistics endpoints.
-
-## `/submissions` — submission operations
+## Public pages & catalog
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/submissions/:assignmentId/submit` | Submit work (multipart for file assignments; JSON falls through to text). Enforces published status, enrollment, and one-submission rule |
-| GET/PUT/DELETE | `/submissions/:submissionId` | View / update / delete own submission |
-| GET | `/submissions/history/:assignmentId/:studentId?` | Submission history |
-| GET | `/submissions/:submissionId/download/:fileId` | Download attached file |
-| GET | `/submissions/assignment/:assignmentId` | All submissions for an assignment |
-| POST | `/submissions/:submissionId/grade` | Grade a submission |
-| GET | `/submissions/course/:courseId` | Course submissions |
-| GET | `/submissions/my-submissions` | Caller's submissions |
+| GET | `/courses` | Public course catalog |
+| GET | `/programs`, `/library`, `/calendar`, `/about`, `/contact`, `/features`, `/privacy`, `/terms`, `/help` | Public info pages |
+| GET | `/status` | JSON `{ status: "operational", ... }` |
+| GET | `/health` | JSON `{ status: "OK", database: "Connected", ... }` (app-level) |
+| GET | `/dashboard` | Redirects to the caller's role dashboard (auth required) |
 
-## `/grades`
+## Shared material download
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/grades/student-gradebook/:studentId?` | Gradebook (defaults to caller) |
-| GET | `/grades/course/:courseId` | Course grades |
-| POST | `/grades/submission/:submissionId/grade` | Grade one submission |
-| POST | `/grades/assignment/:assignmentId/bulk-grade` | Bulk grade |
-| PUT | `/grades/:gradeId/assignment/:assignmentId` | Update a grade |
-| GET | `/grades/stats/course/:courseId` | Grade statistics |
-| GET | `/grades/export/course/:courseId/:format?` | Export grades (csv/excel) |
+| GET | `/courses/materials/:materialId/download` | Authorized, app-proxied download. Access: course instructor, enrolled student, or admin (403 otherwise; login redirect for anonymous). Streams from the Blob store on serverless or disk locally; opens **inline** with the material title as the filename. |
 
-Admin inline editing lives at `POST /admin/academic/grades/update/:gradeId`
-(see [Users API](users.md) for admin routes).
+## Student portal (`/student`)
 
-## `/enrollments`
+### Courses & enrolment
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/enrollments/my-enrollments` | Caller's enrollments |
-| POST | `/enrollments/self-enroll` | Self-enroll |
-| PUT | `/enrollments/:enrollmentId/drop` | Drop |
-| PUT | `/enrollments/:enrollmentId/status` | Change status (admin/instructor) |
-| GET | `/enrollments/course/:courseId` | Course roster |
-| POST | `/enrollments/enroll-student` | Enroll a specific student (admin) |
-| POST | `/enrollments/bulk-enroll` | Bulk enroll (admin) |
-| GET | `/enrollments/stats` | Enrollment statistics |
+| GET | `/student/courses` | Enrolled courses |
+| GET | `/student/courses/enroll` | Available courses to enrol in |
+| GET | `/student/courses/:courseId` | Course view: materials, announcements |
+| POST | `/student/courses/:courseId/enroll` | Enrol (enrollment enforcement) |
+| POST | `/student/programs/:programId/enroll` | Enrol in a program |
+| GET | `/student/courses/:courseId/certificate` | Completion certificate page |
+| POST | `/student/courses/:courseId/evaluate` | Course evaluation/rating |
 
-## `/notifications` — notification center (admin, finance_officer)
-
-| Method | Path | Notes |
-| --- | --- | --- |
-| GET | `/notifications/` | Center list (pagination, filters: type, search) |
-| GET/POST | `/notifications/create` | Compose form / send (audience: `all`, `students`, `instructors`, or specific user ids) |
-| GET | `/notifications/:id` | Notification detail |
-| DELETE | `/notifications/:id` | Delete |
-| POST | `/notifications/bulk-action` | Bulk operations |
-| POST | `/notifications/:id/read` | Mark the caller's notification read (JSON) |
-
-Per-role inboxes: `/student/notifications`, `/instructor/notifications`.
-
-## `/system` — system administration (admin only)
+### Assignments & submissions
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/system/settings` | System settings page |
-| GET | `/system/audit-logs` | Audit log viewer (JSON `details` render safely) |
-| POST | `/system/audit-logs/clear` | Clear all audit logs (confirm-protected in UI) |
-| GET | `/system/audit-logs/export` | Download all logs as CSV (max 5000 rows) |
-| GET | `/system/backup` | Backup guidance page |
-| GET | `/system/system-health` | Live health: user/course/payment/assignment counts, database status, uptime |
+| GET | `/student/assignments` | Assignment list |
+| GET | `/student/assignments/:assignmentId` | Detail + own submission state |
+| POST | `/student/assignments/:assignmentId/submit` | Submit work: multipart file field `file` + `submission_text`; `save_draft=1` stores a draft. Enforces published status, active enrolment, cohort restriction, the one-submission rule, per-assignment `max_file_size` and `allowed_extensions`. Files are auto-compressed (images) and stored via the storage service (Blob on serverless, disk locally). |
 
-The admin console mirrors these at `/admin/system/*` (same views, admin
-layout).
+### Grades & records
 
-## Timetable & Cohorts
-
-Weekly class schedule per course — `timetable_entries` table
-(`course_id`, `teacher_id`, `day_of_week` 1-7, `start_time`, `end_time`,
-`room`, `cohort_id` nullable).
-
-Cohorts (`cohorts` table: `course_id`, `teacher_id`, `name`,
-`intake_period`, `start_date`, `end_date`, `status` open|active|completed|
-archived) model course sections / intake groups — one course can run for
-several groups across several enrolment periods (after-school style).
-`enrollments.cohort_id` links a student to a specific group; the unique key
-is `(student_id, course_id, cohort_id)`, so the same course can be taken in
-multiple periods.
-
-| Method | Path | Roles |
+| Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/admin/cohorts` | admin — cohort list + create form |
-| POST | `/admin/cohorts/create` | admin — teacher attached from the course |
-| POST | `/admin/cohorts/:id/edit` | admin |
-| POST | `/admin/cohorts/:id/delete` | admin — blocked while students are enrolled; otherwise detaches timetable/assignment references |
-| GET | `/instructor/timetable` | instructor — own courses' entries + add form (optional cohort) |
-| POST | `/instructor/timetable/create` | instructor — own courses only; cohort must belong to the course |
-| POST | `/instructor/timetable/delete/:id` | instructor — own entries only |
-| GET | `/admin/timetable` | admin — all entries + add form (any active course, optional cohort) |
-| POST | `/admin/timetable/create` | admin |
-| POST | `/admin/timetable/delete/:id` | admin |
-| GET | `/student/timetable` | student — read-only; shows course-level entries plus entries for the student's enrolled cohorts |
+| GET | `/student/grades` | Grades overview |
+| GET | `/student/grades/transcript` | Full transcript |
+| GET | `/student/grades/progress` | Progress summary |
+| GET | `/student/grades/course-grades` | Per-course grades |
+| GET | `/student/certificates` | Issued certificates |
+| GET | `/student/profile/academic-record` | Academic record page |
+| GET | `/student/id-card` | Printable ID card |
+| GET | `/student/attendance`, `/student/attendance/checkin` | Attendance + check-in |
+| GET | `/student/timetable`, `/student/calendar` | Schedule views |
 
-## Calendars (role portals)
+## Instructor portal (`/instructor`)
 
-| Method | Path | Roles | Behavior |
-| --- | --- | --- | --- |
-| GET | `/student/calendar` | student | This week's class occurrences (cohort-aware), published assignment deadlines for enrolled courses (last 7 days + upcoming), and the student's cohort start/end dates |
-| GET | `/instructor/calendar` | instructor | Same class/deadline events for their own courses, plus their cohorts with live enrollment counts |
+### Courses
 
-Both pages share `partials/calendar-events.ejs` (grouped day list with
-Class/Deadline/Cohort badges, overdue highlighting) and embed the weekly
-timetable grid.
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET/POST | `/instructor/courses/create` | Create course |
+| GET/POST | `/instructor/courses/:courseId/edit` | Edit course |
+| POST | `/instructor/courses/:courseId/status` | Activate/deactivate |
+| GET | `/instructor/courses/:courseId/students` | Enrolled students |
+| POST | `/instructor/courses/:courseId/students/:studentId/notes` | Save student note |
+| POST | `/instructor/courses/:courseId/certificates/issue` | Issue certificates (admin approves) |
+| GET | `/instructor/courses/:courseId/progress` | Course progress |
+| GET | `/instructor/courses/:courseId/ratings` | Rating trends |
+
+### Course materials (uploads)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/instructor/courses/:courseId/materials` | Materials list (with download + delete) |
+| POST | `/instructor/courses/:courseId/materials` | Single upload — field `material_file`, ≤ 25 MB; images auto-compressed; stored via the storage service |
+| POST | `/instructor/courses/:courseId/materials/bulk` | Bulk upload — field `material_files`, up to 10 files |
+| POST | `/instructor/courses/:courseId/materials/:materialId/delete` | Delete material + its stored file/blob |
+
+Students download materials through `/courses/materials/:id/download` (see
+above) — there is no separate student-side file route.
+
+### Announcements
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET/POST | `/instructor/courses/:courseId/announcements` | List/create |
+| POST | `/instructor/courses/:courseId/announcements/:announcementId/delete` | Delete |
+
+### Assignments
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/instructor/assignments` | List (filters: course/status) |
+| GET/POST | `/instructor/assignments/create` | Create — sets `submission_type` (`text`/`file`/`both`), `max_file_size`, `allowed_extensions`, due date |
+| GET/POST | `/instructor/assignments/:assignmentId/edit` | Edit |
+| POST | `/instructor/assignments/:assignmentId/status` | Publish/unpublish |
+| POST | `/instructor/assignments/:assignmentId/delete` | Delete |
+| POST | `/instructor/assignments/:assignmentId/duplicate` | Duplicate for another course/cohort |
+
+### Submissions & grading
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/instructor/submissions` | All submissions (filters) |
+| GET | `/instructor/submissions/assignment/:assignmentId` | Submissions for one assignment |
+| GET | `/instructor/submissions/:submissionId` | View one (text + attachment link) |
+| GET/POST | `/instructor/submissions/:submissionId/grade` | Grade one |
+| POST | `/instructor/submissions/bulk-grade` | Grade many at once |
+| GET | `/instructor/submissions/:submissionId/download` | Download the student's file — app-proxied (Blob on serverless), original filename preserved |
+| POST | `/instructor/upload/grades` | CSV grade import |
+| GET | `/instructor/download/template/:templateType` | CSV import templates |
+
+### Gradebook & reports
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/instructor/gradebook` | Gradebook home |
+| GET | `/instructor/grades/gradebook/:courseId` | Per-course gradebook |
+| GET | `/instructor/grades/manage`, `/grades/entry`, POST `/grades/entry` | Manage/enter grades |
+| GET | `/instructor/grades/report`, `/grades/generate-pdf` | Reports (PDF export) |
+
+### Rubrics
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/instructor/rubrics` | List |
+| POST | `/instructor/rubrics/create` | Create |
+| POST | `/instructor/rubrics/:id/delete` | Delete |
+
+### Attendance
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET/POST | `/instructor/attendance/take` | Take attendance (manual/QR) |
+| GET | `/instructor/attendance/view`, `/attendance/reports` | View/report |
+| GET | `/instructor/attendance/qr` | QR for check-in |
+| GET | `/instructor/attendance/export.csv` | CSV export |
+
+### Analytics & communication
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/instructor/analytics` (+ `/analytics/courses`, `/analytics/students`, `/analytics/performance`) | Analytics dashboards |
+| GET | `/instructor/api/courses/stats`, `/api/assignments/stats`, `/api/students/performance`, `/api/submissions/pending` | JSON stats for the dashboards |
+| GET | `/instructor/communication/students` | Student contact list |
+| POST | `/instructor/communication/send-message` | Send message/announcement |
+
+### Schedule
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/instructor/schedule`, `/instructor/timetable`, `/instructor/calendar` | Schedule views |
+| POST | `/instructor/timetable/create`, `/timetable/delete/:id` | Manage entries |
+| GET | `/instructor/calendar/export.ics` | Calendar export |
+
+## Admin portal (`/admin`) — academic oversight
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/admin/enrollments`, `/admin/assignments`, `/admin/grades`, `/admin/submissions` | Oversight lists |
+| GET | `/admin/academic/assignments`, `/academic/enrollments`, `/academic/submissions` | Academic views |
+| GET | `/admin/academic/grades-overview` | Grade overview |
+| POST | `/admin/academic/grades/update/:gradeId` | Correct a grade |
+| — | `/admin/users`, `/admin/courses`, `/admin/cohorts`, `/admin/departments`, `/admin/programs`, `/admin/timetable`, `/admin/certificates` (approve/decline), `/admin/announcements`, `/admin/export/*.csv`, `/admin/waivers` | Full CRUD/exports — see [users.md](users.md) and the admin guide |
+
+## Notifications (shared mount)
+
+Mounted at `/notifications` (any authenticated user):
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/notifications` | Inbox |
+| GET/POST | `/notifications/create` | Compose |
+| GET/DELETE | `/notifications/:id` | View/delete |
+
+Role portals also expose their own notification views (`/student/notifications`,
+`/instructor/notifications`, ...) built on the same data.

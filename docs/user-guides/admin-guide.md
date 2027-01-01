@@ -97,7 +97,8 @@ instructors, or selected users; view details; bulk actions; delete.
 - The public site (`/`, `/courses`, `/calendar`, `/programs`, `/library`)
   renders live data — the catalog, calendar deadlines, and program links all
   come from the database.
-- `npm run migrate` is destructive (drops 19 tables) — never run it against
-  a database with real data. See docs/setup.md.
+- `npm run migrate` is destructive (drops 33 tables and recreates the full
+  36-table schema) — never run it against a database with real data. See
+  docs/setup.md.
 - Admins can enter the finance portal (`/finance`) directly for officer-level
   operations.
