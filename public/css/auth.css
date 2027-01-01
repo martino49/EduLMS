@@ -86,6 +86,51 @@
     border-bottom: none;
 }
 
+/* Demo account toggle + clickable account rows (dev-only login helper) */
+.demo-account-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 0.4rem 0.65rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+    color: #333;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.demo-account-btn:hover {
+    background-color: #f1f5f9;
+    border-color: #004289;
+}
+
+.demo-account-btn.active {
+    background-color: #eaf6e7;
+    border-color: #35A321;
+}
+
+.demo-filled {
+    animation: demo-filled-flash 1.2s ease;
+}
+
+@keyframes demo-filled-flash {
+    0% {
+        box-shadow: 0 0 0 3px rgba(53, 163, 33, 0.45);
+        border-color: #35A321;
+    }
+
+    100% {
+        box-shadow: none;
+    }
+}
+
+.demo-fill-feedback {
+    font-weight: 500;
+}
+
 .verification-success,
 .verification-expired,
 .verification-invalid,

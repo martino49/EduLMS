@@ -61,28 +61,45 @@
                                     class="text-decoration-none">Sign up</a></p>
                         </div>
 
-<!-- Demo Accounts: development seed only; no passwords are printed on the page -->
-<% if (process.env.NODE_ENV !== 'production') { %>
-<div class="demo-accounts mt-4">
-<div class="card">
-<div class="card-body">
-<h6 class="card-title">Demo Accounts</h6>
-<div class="demo-account-list">
-<div class="demo-account">
-<strong>Admin:</strong> admin@edulms.com
+<!-- Test Accounts: shown ONLY when NODE_ENV is explicitly 'development';
+     hidden in production and anywhere NODE_ENV is unset.
+     Hidden behind a toggle button; clicking an account fills the sign-in
+     form (seeded accounts from `npm run seed`, password: password123). -->
+<% if (process.env.NODE_ENV === 'development') { %>
+<div class="demo-toggle-wrap mt-4 text-center">
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="demo-toggle"
+        aria-expanded="false" aria-controls="demo-accounts-panel">
+        <i class="fas fa-user-shield me-2"></i>Use Demo Account
+    </button>
 </div>
-<div class="demo-account">
-<strong>Student:</strong> student@edulms.com
-</div>
-<div class="demo-account">
-<strong>Instructor:</strong> instructor@edulms.com
-</div>
-<div class="demo-account text-muted small">
-  Seeded password: run <code>npm run seed</code> output / scripts/seed.js
-</div>
-</div>
-</div>
-</div>
+<div class="demo-accounts mt-3 d-none" id="demo-accounts-panel">
+    <div class="card">
+        <div class="card-body">
+            <h6 class="card-title">Test Accounts <span class="text-muted small">(password:
+                    <code>password123</code>)</span></h6>
+            <p class="text-muted small mb-2">Click an account to fill the sign-in form automatically.</p>
+            <div class="demo-account-list">
+                <button type="button" class="demo-account-btn" data-email="admin@edulms.com"
+                    data-password="password123">
+                    <strong>Admin</strong> &mdash; admin@edulms.com
+                </button>
+                <button type="button" class="demo-account-btn" data-email="student@edulms.com"
+                    data-password="password123">
+                    <strong>Student</strong> &mdash; student@edulms.com
+                </button>
+                <button type="button" class="demo-account-btn" data-email="instructor@edulms.com"
+                    data-password="password123">
+                    <strong>Instructor</strong> &mdash; instructor@edulms.com
+                </button>
+                <button type="button" class="demo-account-btn" data-email="finance@edulms.com"
+                    data-password="password123">
+                    <strong>Finance</strong> &mdash; finance@edulms.com
+                </button>
+            </div>
+            <div class="demo-fill-feedback small text-success mt-2 d-none" id="demo-fill-feedback"
+                role="status"></div>
+        </div>
+    </div>
 </div>
 <% } %>
     </div>
@@ -90,6 +107,47 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        // Demo accounts: toggle panel, click an account to fill the form
+        const demoToggle = document.getElementById('demo-toggle');
+        const demoPanel = document.getElementById('demo-accounts-panel');
+        const demoFeedback = document.getElementById('demo-fill-feedback');
+
+        if (demoToggle && demoPanel) {
+            demoToggle.addEventListener('click', function () {
+                const nowHidden = demoPanel.classList.toggle('d-none');
+                this.setAttribute('aria-expanded', String(!nowHidden));
+                this.innerHTML = nowHidden
+                    ? '<i class="fas fa-user-shield me-2"></i>Use Demo Account'
+                    : '<i class="fas fa-times me-2"></i>Hide Demo Accounts';
+            });
+        }
+
+        document.querySelectorAll('.demo-account-btn').forEach(button => {
+            button.addEventListener('click', function () {
+                const emailInput = document.getElementById('email');
+                const passwordInput = document.getElementById('password');
+                if (!emailInput || !passwordInput) return;
+
+                emailInput.value = this.dataset.email;
+                passwordInput.value = this.dataset.password;
+
+                document.querySelectorAll('.demo-account-btn.active').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+
+                [emailInput, passwordInput].forEach(el => {
+                    el.classList.remove('demo-filled');
+                    void el.offsetWidth; // restart the highlight animation
+                    el.classList.add('demo-filled');
+                });
+
+                if (demoFeedback) {
+                    demoFeedback.textContent = this.dataset.email + ' filled in — press Sign In.';
+                    demoFeedback.classList.remove('d-none');
+                }
+                emailInput.focus();
+            });
+        });
+
         // Toggle password visibility
         document.querySelectorAll('.toggle-password').forEach(button => {
             button.addEventListener('click', function () {
