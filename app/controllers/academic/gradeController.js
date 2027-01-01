@@ -426,7 +426,7 @@ const gradeController = {
         });
       }
 
-      const csvData = convertGradesToCSV(grades, course);
+      const csvData = convertGradesToCSV(grades);
 
       const filename = `grades-${sanitizeFilename(course.course_code)}-${Helpers.formatDate(new Date())}.csv`;
 
@@ -468,17 +468,6 @@ async function getCourseForAssignment(assignmentId) {
   return rows[0] || null;
 }
 
-// One grade row per submission: update when it exists, insert when it does not
-async function saveGradeRow(gradeData) {
-  const existing = await db.query('SELECT id FROM grades WHERE submission_id = ?', [gradeData.submission_id]);
-
-  if (existing.length > 0) {
-    await Grade.update(existing[0].id, gradeData);
-    return existing[0].id;
-  }
-
-  return Grade.create(gradeData);
-}
 
 function round2(value) {
   const number = Number(value);
@@ -512,65 +501,7 @@ function gradePointsFromPercentage(percentage) {
   return 0.0;
 }
 
-// Course credits keyed by course id, for the GPA
-async function getCreditsByCourse(courseIds) {
-  const creditsByCourse = {};
-  if (courseIds.length === 0) return creditsByCourse;
 
-  const rows = await db.query('SELECT id, credits FROM courses WHERE id IN (?)', [courseIds]);
-  for (const row of rows) {
-    creditsByCourse[row.id] = Number(row.credits) || 0;
-  }
-
-  return creditsByCourse;
-}
-
-// Grade rows grouped per course, with the overall percentage for each
-function buildCourseGradebook(rows, creditsByCourse) {
-  const byCourse = {};
-
-  for (const row of rows) {
-    const key = row.course_id;
-
-    if (!byCourse[key]) {
-      byCourse[key] = {
-        course_id: row.course_id,
-        course_code: row.course_code,
-        course_title: row.course_title,
-        credits: creditsByCourse[row.course_id] || 0,
-        grade: null,
-        letterGrade: null,
-        assignments: []
-      };
-    }
-
-    byCourse[key].assignments.push({
-      id: row.id,
-      assignment_id: row.assignment_id,
-      assignment_title: row.assignment_title,
-      max_points: Number(row.max_points),
-      points_earned: Number(row.points_earned),
-      grade: row.grade,
-      feedback: row.feedback,
-      graded_at: row.graded_at
-    });
-  }
-
-  return Object.values(byCourse)
-    .map((course) => {
-      const percentage = percentageOf(
-        course.assignments.reduce((sum, a) => sum + a.points_earned, 0),
-        course.assignments.reduce((sum, a) => sum + a.max_points, 0)
-      );
-
-      return {
-        ...course,
-        grade: percentage,
-        letterGrade: percentage === null ? null : Helpers.getGradeFromPercentage(percentage)
-      };
-    })
-    .sort((a, b) => a.course_title.localeCompare(b.course_title));
-}
 
 // Grade rows grouped per student, with the overall percentage for each
 function buildStudentExport(rows) {
@@ -615,7 +546,7 @@ function csvCell(value) {
   return `"${guarded.replace(/"/g, '""')}"`;
 }
 
-function convertGradesToCSV(grades, course) {
+function convertGradesToCSV(grades) {
   const headers = ['Student ID', 'Name', 'Overall Grade', 'Letter Grade'];
 
   // Get all assignment titles

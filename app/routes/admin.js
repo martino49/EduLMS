@@ -444,7 +444,7 @@ router.get('/users/:id/change-password', (req, res, next) => {
 }, adminController.showChangePassword);
 router.post('/users/:id/change-password', adminController.changePassword);
 
-// User active/inactive toggle (JSON, used by admin-scripts)
+// User active/inactive toggle (JSON)
 router.post('/users/:id/status', adminController.toggleUserStatus);
 
 // Lightweight system health probe (JSON)

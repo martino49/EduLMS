@@ -2151,7 +2151,7 @@ const AdminController = {
     }
   },
 
-  // JSON active/inactive toggle (used by admin-scripts.ejs)
+  // JSON active/inactive toggle
   async toggleUserStatus(req, res) {
     try {
       const { id } = req.params;
