@@ -26,13 +26,9 @@ router.post('/:assignmentId/submit', (req, res, next) => {
       })
       .catch(next);
   }, submissionController.submitAssignment);
-// Student's own submissions (registered before /:submissionId to avoid shadowing)
-router.get('/my-submissions', submissionController.getMySubmissions);
-
 router.get('/:submissionId', submissionController.getStudentSubmission);
 router.put('/:submissionId', submissionController.updateSubmission);
 router.delete('/:submissionId', submissionController.deleteSubmission);
-router.get('/history/:assignmentId/:studentId?', submissionController.getSubmissionHistory);
 
 // File download routes
 router.get('/:submissionId/download/:fileId', submissionController.downloadSubmissionFile);

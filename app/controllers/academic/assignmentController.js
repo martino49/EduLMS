@@ -530,33 +530,6 @@ const assignmentController = {
   },
 
   // Unpublish assignment (instructor/admin only)
-  unpublishAssignment: async (req, res) => {
-    try {
-      const assignmentId = req.params.assignmentId;
-
-      // Only the course's instructor (or an admin) may unpublish its assignments
-      if (!(await canManageAssignment(assignmentId, req.user))) {
-        return res.status(403).json({
-          success: false,
-          message: 'You do not have permission to manage this assignment'
-        });
-      }
-
-      await Assignment.update(assignmentId, { status: 'draft' });
-
-      res.json({
-        success: true,
-        message: 'Assignment unpublished successfully'
-      });
-    } catch (error) {
-      console.error('Unpublish assignment error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error unpublishing assignment',
-        error: error.message
-      });
-    }
-  },
 
   // Get submissions for an assignment (instructor/admin only)
   getSubmissions: async (req, res) => {
@@ -727,33 +700,6 @@ const assignmentController = {
   },
 
   // Get assignment statistics (instructor/admin only)
-  getAssignmentStatistics: async (req, res) => {
-    try {
-      const assignmentId = req.params.assignmentId;
-
-      // Only the course's instructor (or an admin) may see its statistics
-      if (!(await canManageAssignment(assignmentId, req.user))) {
-        return res.status(403).json({
-          success: false,
-          message: 'You do not have permission to manage this assignment'
-        });
-      }
-
-      const statistics = await Assignment.getStatistics(assignmentId);
-
-      res.json({
-        success: true,
-        data: statistics
-      });
-    } catch (error) {
-      console.error('Get assignment statistics error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error loading assignment statistics',
-        error: error.message
-      });
-    }
-  }
 };
 
 module.exports = assignmentController;

@@ -1,154 +1,12 @@
 const db = require('../../../config/database');
 const Enrollment = require('../../models/Enrollment');
 const Course = require('../../models/Course');
-const Student = require('../../models/Student');
 const { ROLES } = require('../../../config/constants');
 
 // The enrollments.status enum (see config/constants ENROLLMENT_STATUS)
 const VALID_STATUSES = ['active', 'inactive', 'completed', 'dropped'];
 
-// Enrollment.create rejects with these reasons for expected conditions
-// (duplicate, full course, course not open yet) rather than an internal error
-const ENROLLMENT_REJECTIONS = new Set([
-  'Student is already enrolled in this course',
-  'Course not found or not available for enrollment',
-  'Course has reached maximum capacity',
-  'Course has not started yet'
-]);
-
 const enrollmentController = {
-  // Enroll a student in a course (instructor of the course, or admin)
-  enrollStudent: async (req, res) => {
-    try {
-      const { courseId, studentId } = req.body;
-
-      if (!courseId || !studentId) {
-        return res.status(400).json({
-          success: false,
-          message: 'Course ID and Student ID are required'
-        });
-      }
-
-      const course = await Course.findById(courseId);
-      if (!course || course.status !== 'active') {
-        return res.status(404).json({
-          success: false,
-          message: 'Course not found or not active'
-        });
-      }
-
-      if (!canManageEnrollmentsFor(course, req.user)) {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied. You can only enroll students in courses you teach.'
-        });
-      }
-
-      // The student record lives in users; findByUserId also proves the role
-      const student = await Student.findByUserId(studentId);
-      if (!student) {
-        return res.status(404).json({
-          success: false,
-          message: 'Student not found'
-        });
-      }
-
-      // create() owns the duplicate, capacity and start-date checks
-      const result = await Enrollment.create({
-        student_id: studentId,
-        course_id: courseId,
-        status: 'active'
-      });
-
-      const enrollment = await Enrollment.findById(result.enrollmentId);
-
-      res.status(201).json({
-        success: true,
-        message: result.reactivated
-          ? 'Student enrollment reactivated successfully'
-          : 'Student enrolled successfully',
-        data: enrollment
-      });
-    } catch (error) {
-      console.error('Enroll student error:', error);
-
-      if (ENROLLMENT_REJECTIONS.has(error.message)) {
-        return res.status(400).json({
-          success: false,
-          message: error.message
-        });
-      }
-
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
-    }
-  },
-
-  // Student self-enrollment
-  selfEnroll: async (req, res) => {
-    try {
-      const { courseId } = req.body;
-      const studentId = req.user.id;
-
-      if (!courseId) {
-        return res.status(400).json({
-          success: false,
-          message: 'Course ID is required'
-        });
-      }
-
-      if (req.user.role_name !== ROLES.STUDENT) {
-        return res.status(403).json({
-          success: false,
-          message: 'Only students can self-enroll in a course'
-        });
-      }
-
-      const course = await Course.findById(courseId);
-      if (!course || course.status !== 'active') {
-        return res.status(404).json({
-          success: false,
-          message: 'Course not found or not active'
-        });
-      }
-
-      // create() owns the duplicate, capacity and start-date checks
-      const result = await Enrollment.create({
-        student_id: studentId,
-        course_id: courseId,
-        status: 'active'
-      });
-
-      const enrollment = await Enrollment.findById(result.enrollmentId);
-
-      res.status(201).json({
-        success: true,
-        message: result.reactivated
-          ? 'Enrollment reactivated successfully'
-          : 'Enrolled in course successfully',
-        data: enrollment
-      });
-    } catch (error) {
-      console.error('Self-enroll error:', error);
-
-      if (ENROLLMENT_REJECTIONS.has(error.message)) {
-        return res.status(400).json({
-          success: false,
-          message: error.message
-        });
-      }
-
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
-    }
-  },
-
   // Get enrollments for a course (instructor of the course, or admin)
   getCourseEnrollments: async (req, res) => {
     try {
@@ -197,36 +55,6 @@ const enrollmentController = {
   },
 
   // Get enrollments for a student (a student always sees only their own)
-  getStudentEnrollments: async (req, res) => {
-    try {
-      const studentId = req.user.role_name === ROLES.STUDENT
-        ? req.user.id
-        : (req.query.studentId || req.user.id);
-
-      const page = parseInt(req.query.page) || 1;
-      const limit = parseInt(req.query.limit) || 20;
-      const { status } = req.query;
-
-      const enrollmentsData = await Enrollment.findAll({ student_id: studentId, status }, page, limit);
-
-      res.status(200).json({
-        success: true,
-        data: {
-          enrollments: enrollmentsData.enrollments,
-          totalPages: enrollmentsData.totalPages,
-          currentPage: enrollmentsData.page,
-          total: enrollmentsData.total
-        }
-      });
-    } catch (error) {
-      console.error('Get student enrollments error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
-    }
-  },
 
   // Update enrollment status (and the grade, for instructors and admins only)
   updateEnrollmentStatus: async (req, res) => {
@@ -374,69 +202,6 @@ const enrollmentController = {
   },
 
   // Bulk enroll students in a course (instructor of the course, or admin)
-  bulkEnrollStudents: async (req, res) => {
-    try {
-      const { courseId, studentIds } = req.body;
-
-      if (!studentIds || !Array.isArray(studentIds)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Student IDs array is required'
-        });
-      }
-
-      const course = await Course.findById(courseId);
-      if (!course) {
-        return res.status(404).json({
-          success: false,
-          message: 'Course not found'
-        });
-      }
-
-      if (!canManageEnrollmentsFor(course, req.user)) {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied. You can only enroll students in courses you teach.'
-        });
-      }
-
-      const results = {
-        successful: [],
-        failed: []
-      };
-
-      for (const studentId of studentIds) {
-        try {
-          // create() owns the duplicate, capacity and start-date checks
-          await Enrollment.create({
-            student_id: studentId,
-            course_id: courseId,
-            status: 'active'
-          });
-
-          results.successful.push(studentId);
-        } catch (error) {
-          results.failed.push({
-            studentId,
-            error: error.message
-          });
-        }
-      }
-
-      res.status(200).json({
-        success: true,
-        message: `Bulk enrollment completed. Successful: ${results.successful.length}, Failed: ${results.failed.length}`,
-        data: results
-      });
-    } catch (error) {
-      console.error('Bulk enroll error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
-    }
-  },
 
   // Get enrollment statistics (admin/instructor only)
   getEnrollmentStats: async (req, res) => {

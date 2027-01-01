@@ -147,8 +147,7 @@ const mounted = {
   'users/studentController': ['dashboard', 'enrollInCourse', 'getGrades'],
   'academic/courseController': ['listCourses', 'enrollInCourse'],
   'academic/assignmentController': ['listAssignments', 'createAssignment'],
-  'academic/enrollmentController': ['selfEnroll', 'enrollStudent'],
-  'academic/gradeController': ['gradeSubmission', 'getStudentGradebook'],
+  'academic/gradeController': ['gradeSubmission'],
   'academic/submissionController': ['submitAssignment', 'getAssignmentSubmissions'],
   'finance/paymentController': ['processMpesaPayment', 'handleMpesaCallback'],
   'system/notificationController': ['getNotifications', 'createNotification']

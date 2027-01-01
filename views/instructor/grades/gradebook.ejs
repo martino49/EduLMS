@@ -19,6 +19,69 @@
         </div>
     </div>
 
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0 text-primary fw-bold text-uppercase small"><i class="fas fa-file-csv me-2"></i>CSV Grade Import</h5>
+            <a href="/instructor/download/template/grades" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-download me-1"></i>Download Template
+            </a>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-2">
+                One row per grade: <code>student_id,assignment_id,points</code> — the 5-column template
+                (with email) also works. Rows only apply to assignments you own and students who already submitted.
+            </p>
+            <form id="csvGradeForm">
+                <textarea class="form-control font-monospace mb-2" id="csvGradeText" rows="4"
+                    placeholder="STU001,1,85&#10;STU002,1,72"></textarea>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button type="submit" class="btn btn-sm btn-primary" id="csvGradeBtn">
+                        <i class="fas fa-upload me-1"></i>Import Grades
+                    </button>
+                    <span class="small" id="csvGradeResult"></span>
+                </div>
+            </form>
+        </div>
+    </div>
+
+<script>
+(function () {
+  var form = document.getElementById('csvGradeForm');
+  if (!form) return;
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var csv = document.getElementById('csvGradeText').value.trim();
+    var out = document.getElementById('csvGradeResult');
+    var btn = document.getElementById('csvGradeBtn');
+    if (!csv) { out.textContent = 'Paste CSV content first.'; out.className = 'small text-danger'; return; }
+    btn.disabled = true;
+    out.textContent = 'Importing...';
+    out.className = 'small text-muted';
+    fetch('/instructor/upload/grades', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ csv: csv })
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j && j.success) {
+          out.textContent = 'Imported ' + j.imported + ', skipped ' + j.skipped +
+            (j.errors && j.errors.length ? ' — first: ' + j.errors[0] : '');
+          out.className = 'small ' + (j.imported > 0 ? 'text-success' : 'text-warning');
+        } else {
+          out.textContent = (j && (j.message || j.error)) || 'Import failed.';
+          out.className = 'small text-danger';
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        out.textContent = 'Network error — import failed.';
+        out.className = 'small text-danger';
+      });
+  });
+})();
+</script>
+
     <% if (selectedCourse) { %>
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-white py-3">

@@ -2,8 +2,12 @@
         <!-- Course Info Card -->
         <div class="col-md-8">
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-white py-3">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                     <h5 class="mb-0 text-primary fw-bold">Course Overview</h5>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-course-msg
+                        data-course-id="<%= course.id %>" data-course-title="<%= course.title %>">
+                        <i class="fas fa-paper-plane me-1"></i>Message Students
+                    </button>
                 </div>
                 <div class="card-body">
                     <h2 class="h4 mb-3 font-outfit">
@@ -261,3 +265,104 @@
             </div>
         </div>
     </div>
+
+<div class="modal fade" id="courseMsgModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header">
+                <h6 class="modal-title"><i class="fas fa-paper-plane me-2"></i>Message Students</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2 fw-bold" id="cmCourseName">—</div>
+                <div class="text-muted small mb-3" id="cmHint"></div>
+                <div class="mb-3">
+                    <label class="form-label" for="cmTitle">Title *</label>
+                    <input type="text" class="form-control" id="cmTitle" maxlength="255"
+                        placeholder="e.g. Week 3 materials posted">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="cmMessage">Message *</label>
+                    <textarea class="form-control" id="cmMessage" rows="4" maxlength="2000"
+                        placeholder="Write your announcement..."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="cmType">Type</label>
+                    <select class="form-select" id="cmType">
+                        <option value="info" selected>Info</option>
+                        <option value="success">Success</option>
+                        <option value="warning">Warning</option>
+                        <option value="error">Error</option>
+                    </select>
+                </div>
+                <div class="d-none small mt-2" id="cmError"></div>
+                <div class="d-none small mt-2" id="cmResult"></div>
+                <div class="d-grid">
+                    <button type="button" class="btn btn-primary" id="cmSendBtn">
+                        <i class="fas fa-paper-plane me-1"></i>Send to course students
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+  var modalEl = document.getElementById('courseMsgModal');
+  if (!modalEl || typeof bootstrap === 'undefined') return;
+  var modal = new bootstrap.Modal(modalEl);
+  var courseId = null;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-course-msg]'), function (btn) {
+    btn.addEventListener('click', function () {
+      courseId = btn.dataset.courseId;
+      document.getElementById('cmCourseName').textContent = btn.dataset.courseTitle || '';
+      document.getElementById('cmTitle').value = '';
+      document.getElementById('cmMessage').value = '';
+      document.getElementById('cmType').value = 'info';
+      var errEl = document.getElementById('cmError');
+      var resEl = document.getElementById('cmResult');
+      errEl.className = 'd-none small mt-2';
+      resEl.className = 'd-none small mt-2';
+      document.getElementById('cmHint').textContent = 'Counting enrolled students...';
+      document.getElementById('cmSendBtn').disabled = false;
+      fetch('/instructor/communication/students?courseId=' + encodeURIComponent(courseId), { headers: { accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var n = (j && j.success && j.students) ? j.students.length : 0;
+          document.getElementById('cmHint').textContent = n + ' active student' + (n === 1 ? '' : 's') + ' in this course will receive it.';
+        })
+        .catch(function () { document.getElementById('cmHint').textContent = ''; });
+      modal.show();
+    });
+  });
+  document.getElementById('cmSendBtn').addEventListener('click', function () {
+    var title = document.getElementById('cmTitle').value.trim();
+    var message = document.getElementById('cmMessage').value.trim();
+    var err = document.getElementById('cmError');
+    function showErr(msg) { err.textContent = msg; err.className = 'alert alert-danger py-2 px-3 small'; }
+    if (!title || !message) { showErr('Title and message are required.'); return; }
+    var btn = document.getElementById('cmSendBtn');
+    btn.disabled = true;
+    fetch('/instructor/communication/send-message', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ courseId: courseId, title: title, message: message, type: document.getElementById('cmType').value })
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.success) {
+          var res = document.getElementById('cmResult');
+          res.textContent = 'Sent to ' + j.sent + ' student' + (j.sent === 1 ? '' : 's') + ' — visible in their notifications.';
+          res.className = 'alert alert-success py-2 px-3 small';
+        } else {
+          showErr((j && (j.message || j.error)) || 'Could not send the message.');
+          btn.disabled = false;
+        }
+      })
+      .catch(function () {
+        showErr('Network error — message not sent.');
+        btn.disabled = false;
+      });
+  });
+})();
+</script>

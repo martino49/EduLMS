@@ -146,30 +146,6 @@ const deleteNotification = async (req, res) => {
     }
 };
 
-const bulkAction = async (req, res) => {
-    try {
-        const { action, ids } = req.body;
-        const idList = Array.isArray(ids) ? ids.map(Number).filter(Boolean) : [];
-
-        if (idList.length === 0) {
-            return res.status(400).json({ success: false, message: 'No notifications selected' });
-        }
-
-        const placeholders = idList.map(() => '?').join(', ');
-        if (action === 'mark-read') {
-            await db.query(`UPDATE notifications SET status = 'read' WHERE id IN (${placeholders})`, idList);
-        } else if (action === 'delete') {
-            await db.query(`DELETE FROM notifications WHERE id IN (${placeholders})`, idList);
-        } else {
-            return res.status(400).json({ success: false, message: 'Unknown action' });
-        }
-
-        res.json({ success: true, message: 'Bulk action completed' });
-    } catch (error) {
-        console.error('Bulk action error:', error);
-        res.status(500).json({ success: false, message: 'Error in bulk action' });
-    }
-};
 
 const markRead = async (req, res) => {
     try {
@@ -190,6 +166,5 @@ module.exports = {
     createNotification,
     getNotificationDetails,
     deleteNotification,
-    bulkAction,
     markRead
 };

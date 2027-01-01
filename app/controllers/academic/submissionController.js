@@ -365,7 +365,7 @@ submitAssignment: async (req, res) => {
       // A missing file on disk is a 404, not a 500
       try {
         await fileService.getFileInfo(submission.file_path);
-      } catch (fileError) {
+      } catch {
         return res.status(404).json({
           success: false,
           message: 'File not found'
@@ -389,86 +389,8 @@ submitAssignment: async (req, res) => {
   },
 
   // Get submission history for a student on one assignment
-  getSubmissionHistory: async (req, res) => {
-    try {
-      const { assignmentId, studentId } = req.params;
-
-      // A student may only ever ask for their own history
-      let targetStudentId = studentId || req.user.id;
-      if (req.user.role_name === ROLES.STUDENT) {
-        if (studentId && Number(studentId) !== Number(req.user.id)) {
-          return res.status(403).json({
-            success: false,
-            message: 'Access denied'
-          });
-        }
-        targetStudentId = req.user.id;
-      }
-
-      // Instructors may only look at assignments of courses they teach
-      const assignment = await Assignment.findById(assignmentId);
-      if (!assignment) {
-        return res.status(404).json({
-          success: false,
-          message: 'Assignment not found'
-        });
-      }
-
-      const isInstructor = await isCourseInstructor(assignment.course_id, req.user.id);
-      if (!isInstructor && req.user.role_name !== ROLES.ADMIN && req.user.role_name !== ROLES.STUDENT) {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied'
-        });
-      }
-
-      const submissionsData = await Submission.findAll({
-        assignment_id: assignmentId,
-        student_id: targetStudentId
-      });
-
-      res.status(200).json({
-        success: true,
-        data: {
-          submissions: submissionsData.submissions,
-          total: submissionsData.total
-        }
-      });
-    } catch (error) {
-      console.error('Get submission history error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: error.message
-      });
-    }
-  },
 
   // Get student's own submissions
-  getMySubmissions: async (req, res) => {
-    try {
-      const filters = {};
-      if (req.query.courseId) filters.course_id = req.query.courseId;
-      if (req.query.status) filters.status = req.query.status;
-
-      const submissions = await Submission.getStudentSubmissions(req.user.id, filters);
-
-      res.status(200).json({
-        success: true,
-        data: {
-          submissions,
-          total: submissions.length
-        }
-      });
-    } catch (error) {
-      console.error('Get my submissions error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error loading submissions',
-        error: error.message
-      });
-    }
-  },
 
   // Grade submission (instructor only)
   gradeSubmission: async (req, res) => {

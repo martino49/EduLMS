@@ -254,24 +254,6 @@ const paymentController = {
   },
 
   // The signed-in student's own payments
-  getMyPayments: async (req, res) => {
-    try {
-      const page = parseInt(req.query.page, 10) || 1;
-      const limit = parseInt(req.query.limit, 10) || 10;
-      const filters = { student_id: req.user.id };
-      if (req.query.status) filters.status = req.query.status;
-
-      const { payments, total } = await Payment.findAll(filters, page, limit);
-
-      res.status(200).json({
-        success: true,
-        data: { payments, totalPages: Math.max(1, Math.ceil(total / limit)), currentPage: page, total }
-      });
-    } catch (error) {
-      console.error('Get my payments error:', error);
-      res.status(500).json({ success: false, message: 'Internal server error', error: error.message });
-    }
-  },
 
   // Payment statistics for dashboards
   getPaymentStats: async (req, res) => {

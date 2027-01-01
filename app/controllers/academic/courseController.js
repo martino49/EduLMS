@@ -397,48 +397,8 @@ const courseController = {
   },
 
   // Get course reviews
-  getCourseReviews: async (req, res) => {
-    try {
-      const courseId = req.params.courseId;
-      const reviews = await Course.getReviews(courseId);
-
-      res.json({
-        success: true,
-        data: reviews
-      });
-    } catch (error) {
-      console.error('Get course reviews error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error loading course reviews',
-        error: error.message
-      });
-    }
-  },
 
   // Submit course review
-  submitReview: async (req, res) => {
-    try {
-      const courseId = req.params.courseId;
-      const studentId = req.user.id;
-      const reviewData = req.body;
-
-      const reviewId = await Course.addReview(courseId, studentId, reviewData);
-
-      res.json({
-        success: true,
-        message: 'Review submitted successfully',
-        data: { reviewId }
-      });
-    } catch (error) {
-      console.error('Submit review error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error submitting review',
-        error: error.message
-      });
-    }
-  },
 
   // Get course announcements
   getAnnouncements: async (req, res) => {

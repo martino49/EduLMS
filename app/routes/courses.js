@@ -21,10 +21,6 @@ router.post('/:courseId/drop', courseController.dropCourse);
 router.get('/:courseId/materials', courseController.getCourseMaterials);
 router.get('/:courseId/materials/:materialId', courseController.downloadMaterial);
 
-// Course reviews and ratings
-router.get('/:courseId/reviews', courseController.getCourseReviews);
-router.post('/:courseId/reviews', courseController.submitReview);
-
 // Instructor-only routes
 router.post('/create', 
   hasAnyRole(['admin', 'instructor']), 

@@ -32,12 +32,6 @@ router.get('/:paymentId/verify',
 
 router.get('/:paymentId/receipt', paymentController.generateReceipt);
 
-// Student-specific routes
-router.get('/my-payments', 
-  hasAnyRole(['student']), 
-  paymentController.getMyPayments
-);
-
 // Get specific payment
 router.get('/:id', paymentController.getPaymentById);
 

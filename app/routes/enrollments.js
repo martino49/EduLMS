@@ -7,8 +7,6 @@ const { isAuthenticated, hasAnyRole } = require('../middleware/auth');
 router.use(isAuthenticated);
 
 // Student enrollment management
-router.get('/my-enrollments', enrollmentController.getStudentEnrollments);
-router.post('/self-enroll', enrollmentController.selfEnroll);
 router.put('/:enrollmentId/drop', enrollmentController.dropEnrollment);
 router.put('/:enrollmentId/status', enrollmentController.updateEnrollmentStatus);
 
@@ -16,16 +14,6 @@ router.put('/:enrollmentId/status', enrollmentController.updateEnrollmentStatus)
 router.get('/course/:courseId', 
   hasAnyRole(['admin', 'instructor']), 
   enrollmentController.getCourseEnrollments
-);
-
-router.post('/enroll-student', 
-  hasAnyRole(['admin', 'instructor']), 
-  enrollmentController.enrollStudent
-);
-
-router.post('/bulk-enroll', 
-  hasAnyRole(['admin', 'instructor']), 
-  enrollmentController.bulkEnrollStudents
 );
 
 // Enrollment statistics

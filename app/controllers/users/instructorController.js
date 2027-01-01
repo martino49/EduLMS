@@ -2910,13 +2910,19 @@ res.render('instructor/analytics', {
 
       const lines = csv.split(/\r?\n/).filter(l => l.trim());
       const first = lines[0].toLowerCase();
+      // The downloadable template is 5-column (student_id,email,assignment_id,points_earned,feedback);
+      // plain 3-column rows (student_id,assignment_id,points) are also accepted
+      const hasEmailCol = first.includes('email');
       const rows = (first.includes('student') || first.includes('email')) ? lines.slice(1) : lines;
 
       const result = { imported: 0, skipped: 0, errors: [] };
 
       for (const line of rows) {
         const cols = line.split(',').map(s => s.trim());
-        const [studentKey, assignmentId, pointsRaw] = cols;
+        const studentKey = cols[0];
+        const assignmentId = hasEmailCol ? cols[2] : cols[1];
+        const pointsRaw = hasEmailCol ? cols[3] : cols[2];
+        const rowFeedback = (hasEmailCol ? cols[4] : cols[3]) || '';
         const points = Number(pointsRaw);
 
         try {
@@ -2964,7 +2970,7 @@ res.render('instructor/analytics', {
           await Instructor.gradeSubmission(sRows[0].id, instructorId, {
             points_earned: points,
             grade: letterFor(points, aRows[0].max_points),
-            feedback: cols[4] || ''
+            feedback: rowFeedback
           });
           result.imported++;
         } catch (e) {

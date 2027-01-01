@@ -38,11 +38,6 @@ router.post('/:assignmentId/publish',
   assignmentController.publishAssignment
 );
 
-router.post('/:assignmentId/unpublish', 
-  hasAnyRole(['admin', 'instructor']), 
-  assignmentController.unpublishAssignment
-);
-
 // Submission management (instructor only)
 router.get('/:assignmentId/submissions', 
   hasAnyRole(['admin', 'instructor']), 
@@ -66,11 +61,6 @@ router.get('/submissions/:submissionId/download', assignmentController.downloadS
 router.get('/:assignmentId/analytics', 
   hasAnyRole(['admin', 'instructor']), 
   assignmentController.getAssignmentAnalytics
-);
-
-router.get('/:assignmentId/statistics', 
-  hasAnyRole(['admin', 'instructor']), 
-  assignmentController.getAssignmentStatistics
 );
 
 module.exports = router;
