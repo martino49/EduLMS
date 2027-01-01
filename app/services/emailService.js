@@ -101,12 +101,25 @@ class EmailService {
             note: ''
         };
 
+        // Bulletproof button: VML for Outlook (desktop/Windows), normal
+        // anchor-link button everywhere else via the standard mso conditional
         const buttonHtml = t.button ? `
+<!--[if mso]>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 22px;"><tr>
+<td align="center" style="border-radius:8px;background-color:#004289;">
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${esc(t.button.url)}" style="height:46px;v-text-anchor:middle;width:230px;" arcsize="17%" stroke="f" fillcolor="#004289">
+<w:anchorlock/>
+<center style="color:#ffffff;display:block;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;line-height:46px;text-align:center;">${esc(t.button.text)}</center>
+</v:roundrect>
+</td></tr></table>
+<![endif]-->
+<!--[if !mso]><!-->
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 22px;">
 <tr><td style="border-radius:8px;background-color:#004289;">
 <a href="${esc(t.button.url)}" target="_blank" style="display:inline-block;padding:13px 34px;font-family:${FONT};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;">${esc(t.button.text)}</a>
 </td></tr>
-</table>` : '';
+</table>
+<!--<![endif]-->` : '';
         const noteHtml = t.note ? `<p style="margin:0;font-size:13px;line-height:20px;color:#64748b;">${esc(t.note)}</p>` : '';
         const supportHtml = supportEmail ? ` &middot; <a href="mailto:${esc(supportEmail)}" style="color:#004289;text-decoration:none;">${esc(supportEmail)}</a>` : '';
 
@@ -116,13 +129,15 @@ class EmailService {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>${esc(t.title)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#eef2f7;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+<body style="margin:0;padding:0;background-color:#eef2f7;color-scheme:light;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;max-width:0;opacity:0;">${esc(t.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eef2f7;padding:28px 12px;">
 <tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
 <tr>
 <td style="background-color:#004289;padding:24px 32px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
