@@ -26,11 +26,11 @@ jobs:
           node-version: "22"
           cache: npm
 
-      # --ignore-scripts: the test + lint suite is pure JS (no native modules),
-      # so we skip building bcrypt/canvas/sharp — faster and more reliable.
-      # (Runtime uses bcryptjs, never native bcrypt — verified.)
+      # Standard npm ci (scripts enabled) — the unused native deps
+      # (bcrypt/canvas/sequelize) were pruned from package.json; sharp ships
+      # prebuilt binaries via optional deps.
       - name: Install dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci
 
       - name: Lint (ESLint)
         run: npm run lint
@@ -80,7 +80,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci
 
       - name: Build schema (scripts/migrate.js)
         run: npm run migrate
