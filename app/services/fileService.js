@@ -2,9 +2,24 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs').promises;
 const fsSync = require('fs');
-const sharp = require('sharp');
 const archiver = require('archiver');
 const { Generators, Validators, Helpers } = require('../utils');
+
+// sharp is loaded lazily: if its native binary cannot load (e.g. the platform
+// package is missing on the host), only image-processing calls fail with a
+// clear error. A top-level require would crash the serverless cold start and
+// take down every route (FUNCTION_INVOCATION_FAILED).
+let sharpModule;
+function getSharp() {
+  if (!sharpModule) {
+    try {
+      sharpModule = require('sharp');
+    } catch (err) {
+      throw new Error(`sharp image library unavailable on this server: ${err.message}`);
+    }
+  }
+  return sharpModule;
+}
 
 class FileService {
   constructor() {
@@ -250,7 +265,7 @@ class FileService {
         quality = 80
       } = options;
 
-      await sharp(buffer)
+      await getSharp()(buffer)
         .resize(maxWidth, maxHeight, {
           fit: 'inside',
           withoutEnlargement: true
@@ -412,7 +427,7 @@ class FileService {
       // Ensure thumbnail directory exists
       await fs.mkdir(path.dirname(thumbnailPath), { recursive: true });
 
-      await sharp(filePath)
+      await getSharp()(filePath)
         .resize(width, height, {
           fit: 'cover',
           position: 'center'
