@@ -7,6 +7,9 @@ built for educational institutions.
 
 - **Multi-role system**: Admin, Instructor, Student, Finance Officer
 - **Course management**: create, manage, and enroll in courses
+- **Course materials & assignment submissions**: file uploads with automatic
+  image compression, stored in Vercel Blob (serverless) or on local disk, and
+  served through access-controlled download routes
 - **Assignments**: file/text submissions with grading
 - **Attendance tracking** and grade management
 - **M-Pesa payments**: fee structures, STK push, payment reports
@@ -19,8 +22,10 @@ built for educational institutions.
   cohort dates in one place
 - **Certificates**: course completion certificates
 - **Audit logging** of user activity with CSV export
-- **System health**: live database and usage dashboard
-- **Email and SMS notifications**
+- **System health**: live database and usage dashboard (`GET /health`)
+- **Email and SMS notifications** — email flows use 6-digit verification and
+  reset codes (no links). Email is optional: with no mail credentials
+  configured the app runs normally and codes are printed to the server console
 
 ## Tech Stack
 
@@ -29,6 +34,8 @@ built for educational institutions.
 - **Template engine**: EJS (express-ejs-layouts)
 - **Auth**: Passport.js (local strategy), express-session, role-based middleware
 - **Payments**: M-Pesa STK Push (Daraja)
+- **File storage**: Vercel Blob on serverless, local disk in development
+- **Image optimization**: sharp (automatic resize + compression on upload)
 - **PDF**: PDFKit
 - **Security**: helmet CSP, express-rate-limit, bcrypt password hashing
 
@@ -53,7 +60,7 @@ cp .env.example .env
 
 # Create the schema and seed the database
 # WARNING: npm run migrate is for FRESH installs only — it drops and
-# recreates 19 tables (users, roles, courses, payments, ...).
+# recreates 36 tables (users, roles, courses, payments, ...).
 # Never run it against a database that holds real data. See docs/setup.md.
 npm run migrate
 npm run seed
@@ -69,19 +76,49 @@ npm run dev
 NODE_ENV=production npm start
 ```
 
-The server runs on `PORT` (default 3000; it falls back to `30001` if the port
-is busy). `GET /status` reports database health as JSON.
+The server runs on `PORT` (default 3000; it tries the next port if busy).
+`GET /health` reports database health as JSON.
 
 ## Default Accounts
 
-Created by `npm run seed` (change the passwords immediately):
+Created by `npm run seed` (development only — change the passwords immediately):
 
-| Role           | Email                     | Password    |
-| -------------- | ------------------------- | ----------- |
-| Admin          | admin@edulms.com          | password123 |
-| Instructor     | instructor@edulms.com     | password123 |
-| Student        | student@edulms.com        | password123 |
-| Finance Officer | finance@edulms.com       | password123 |
+| Role            | Email                  | Password    |
+| --------------- | ---------------------- | ----------- |
+| Admin           | admin@edulms.com       | password123 |
+| Instructor      | instructor@edulms.com  | password123 |
+| Student         | student@edulms.com     | password123 |
+| Finance Officer | finance@edulms.com     | password123 |
+
+The login page lists these test accounts only when `NODE_ENV=development`;
+they are hidden in production deployments.
+
+## File Uploads & Storage
+
+Uploads (course materials, assignment submissions) work in two modes, chosen
+automatically by `app/services/storageService.js`:
+
+- **Serverless (Vercel)**: multer stages files in `/tmp`, then they are stored
+  in a **Vercel Blob** store. The store is linked to the project in the Vercel
+  dashboard, which injects `BLOB_READ_WRITE_TOKEN` — no manual key handling.
+- **Local development**: files are stored under `public/uploads/` as before.
+
+Every uploaded image is optimized automatically
+(`app/services/compressionService.js`): dimensions capped at 1920px, JPEG/WebP
+re-encoded at quality 80, PNG at maximum lossless effort. Non-image files
+(PDF, DOC, ZIP, text) pass through untouched — they are already-compressed
+formats. The optimizer never fails an upload, and the smaller of
+original/optimized is always kept.
+
+Downloads always stream through authorized app routes rather than direct blob
+links (some ISP DNS resolvers route blob CDNs to unreachable edges, and the
+app routes add access control):
+
+- `/courses/materials/:id/download` — course instructor, enrolled students, admin
+- `/instructor/submissions/:id/download` — owning instructor (original filename preserved)
+
+> **Platform limit**: Vercel rejects request bodies larger than ~4.5 MB before
+> the application runs, so uploads on serverless are effectively capped there.
 
 ## Tests & Quality
 
@@ -102,13 +139,14 @@ every push to `master`.
 ## Project Structure
 
 ```
-app.js                 Application entry point
+app.js                 Express app (local server; module export for serverless)
+server.js              Vercel entry: loads the app, reports boot failures clearly
 app/
   controllers/         Route handlers (auth, users, academic, finance, system)
   middleware/          Auth, roles, layout locals, error handling, uploads
   models/              Data access layer
   routes/              Express routers (auth, admin, student, instructor, ...)
-  services/            Email, SMS, M-Pesa, PDF, notifications
+  services/            Email, SMS, M-Pesa, PDF, notifications, storage, compression
   utils/               Formatters, generators, validators
   validators/          express-validator rules per domain
 config/                Database pool, passport, constants
@@ -132,11 +170,35 @@ public/                Static assets
 | [docs/api/academic.md](docs/api/academic.md) | Courses, assignments, submissions, grades, enrollments, notifications, system, timetable |
 | [docs/user-guides/](docs/user-guides/) | Role walkthroughs: student, instructor, finance, admin |
 
-## Deployment
+## Deployment (Vercel)
 
-`vercel.json` targets the Node serverless function. Note the serverless
-constraints: write local files only when `VERCEL` is not set (see the logging
-setup in `app.js`), and provide `DB_*` variables plus a managed MySQL database.
+The app runs as a Node serverless function: `server.js` is the entry point
+(wired in `vercel.json`), and every push to `master` redeploys from GitHub.
+Production: https://edulms-iota.vercel.app
+
+Required project environment variables (Vercel → Project → Settings →
+Environment Variables):
+
+| Variable | Purpose |
+| --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | MySQL database (e.g. AlwaysData) |
+| `SESSION_SECRET` | Session cookie signing — any long random string |
+| `APP_URL` | Public site URL (used in emails and links) |
+| `MPESA_ENVIRONMENT`, `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_BUSINESS_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_CALLBACK_URL` | Daraja credentials (sandbox or production) |
+| `BLOB_READ_WRITE_TOKEN` | File storage — added automatically when a Vercel Blob store is linked to the project |
+| `EMAIL_USER`, `EMAIL_PASSWORD` (+ optional `EMAIL_HOST/PORT/SECURE`) | Optional; leave unset to run without email |
+
+Serverless constraints the code already handles:
+
+- The filesystem is read-only except `/tmp`: uploads stage there, and no log
+  files or upload directories are created at boot on Vercel.
+- `server.js` wraps the app load and reports boot failures as JSON instead of
+  an opaque `FUNCTION_INVOCATION_FAILED`.
+- Requests larger than ~4.5 MB are rejected by the platform before the app runs.
+
+For a fresh production database run `npm run migrate` once (fresh installs
+only — it drops and recreates all tables), then create accounts via
+registration or the seed script.
 
 ## License
 
