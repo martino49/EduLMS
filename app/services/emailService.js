@@ -71,34 +71,34 @@ class EmailService {
         const logoSrc = this.logoEmbedded ? 'cid:edulms-logo' : logoUrl;
         const FONT = 'Arial, Helvetica, sans-serif';
         const name = esc(String(data.name || '').trim()) || 'there';
-        const role = esc(String(data.role || 'student'));
 
         const templates = {
             welcome: {
                 title: `Welcome to ${siteName}`,
-                preheader: `Your ${siteName} account is ready — verify your email to secure it.`,
+                preheader: `Your ${siteName} account is ready — your 6-digit verification code is inside.`,
                 heading: `Welcome to ${siteName}!`,
                 body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
-<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Your ${role} account has been created. Here are your details:</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Your ${esc(siteName)} account has been created. You can sign in right away — verifying your email address is optional.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
 <tr><td style="padding:16px 20px;font-family:${FONT};font-size:14px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">
-<strong style="color:#0f172a;">Email:</strong> ${esc(data.email)}<br>
-<strong style="color:#0f172a;">Role:</strong> ${role}
+<strong style="color:#0f172a;">Email:</strong> ${esc(data.email)}
 </td></tr>
 </table>`,
                 code: data.code ? String(data.code) : null,
+                codeLabel: 'YOUR VERIFICATION CODE',
                 note: data.code
-                    ? 'Enter this code on the "Verify Your Email" page — it expires in 24 hours. You can log in right away.'
+                    ? 'This code expires in 24 hours. Enter it on the "Verify Your Email" page in the app.'
                     : 'You can log in now and start exploring the platform.'
             },
             'password-reset': {
                 title: 'Password Reset Code',
-                preheader: `Your 6-digit ${siteName} password reset code.`,
+                preheader: `Your ${siteName} code expires in 15 minutes.`,
                 heading: 'Your Password Reset Code',
                 body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
-<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">You can set a new password for your ${esc(siteName)} account. Click the button below to choose a new password:</p>`,
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Use the code below to set a new password for your ${esc(siteName)} account:</p>`,
                 code: data.code ? String(data.code) : null,
-                note: "Enter this code on the reset page — it expires in 15 minutes. If you didn't request this, you can safely ignore this email."
+                codeLabel: 'YOUR RESET CODE',
+                note: "Enter this code together with your email address on the reset page. It expires in 15 minutes — if you didn't request this, you can safely ignore this email."
             }
         };
 
@@ -115,7 +115,8 @@ class EmailService {
         // survive link-mangling clients; monospace, no letter-spacing for
         // Outlook compatibility)
         const codeHtml = t.code ? `
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px 0 22px;">
+<p style="margin:4px 0 8px;font-size:12px;font-weight:bold;color:#64748b;text-align:center;font-family:${FONT};">${esc(t.codeLabel || 'Your code')}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 0 22px;">
 <tr><td align="center" style="background-color:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:14px 30px;">
 <span style="font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:bold;color:#004289;">${esc(t.code)}</span>
 </td></tr>
@@ -184,18 +185,18 @@ Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}"
         const footer = `\n\n--\n(c) ${year} ${siteName} - automated message, please do not reply.`;
 
         if (templateName === 'welcome') {
-            let text = `Welcome to ${siteName}!\n\nHi ${name},\n\nYour ${data.role || 'student'} account has been created.\nEmail: ${data.email || ''}\nRole: ${data.role || 'student'}\n`;
+            let text = `Welcome to ${siteName}!\n\nHi ${name},\n\nYour account has been created.\nEmail: ${data.email || ''}\nYou can sign in right away - verifying your email address is optional.\n`;
             if (data.code) {
-                text += `\nYour verification code (expires in 24 hours):\n\n    ${data.code}\n\nEnter it on the "Verify Your Email" page. You can log in right away.`;
+                text += `\nYOUR VERIFICATION CODE (expires in 24 hours):\n\n    ${data.code}\n\nEnter it on the "Verify Your Email" page in the app.`;
             } else {
                 text += '\nYou can log in now and start exploring the platform.';
             }
             return text + footer;
         }
         if (templateName === 'password-reset') {
-            let text = `Password reset code\n\nHi ${name},\n\nUse this code to set a new password for your ${siteName} account:\n`;
+            let text = `Password reset code\n\nHi ${name},\n\nUse the code below to set a new password for your ${siteName} account:\n`;
             if (data.code) {
-                text += `\n    ${data.code}\n\nIt expires in 15 minutes. Enter it on the reset page.\n\nIf you didn't request this, you can safely ignore this email.`;
+                text += `\nYOUR RESET CODE\n\n    ${data.code}\n\nEnter it together with your email address on the reset page.\nIt expires in 15 minutes.\n\nIf you didn't request this, you can safely ignore this email.`;
             }
             return text + footer;
         }
@@ -211,7 +212,6 @@ Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}"
         const templateData = {
             name: user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim(),
             email: user.email,
-            role: user.role,
             code: verificationCode
         };
 
