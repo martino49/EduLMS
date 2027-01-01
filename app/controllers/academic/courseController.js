@@ -1,6 +1,51 @@
 const Course = require('../../models/Course');
+const { pool: db } = require('../../../config/database');
+const storageService = require('../../services/storageService');
 
 const courseController = {
+  // Download a course material. Files are streamed THROUGH the app (never a
+  // direct blob-CDN link): some ISP DNS resolvers route the blob CDN to
+  // unreachable edges, while Vercel functions fetch blobs from within
+  // Vercel's own network. Also enforces access: course instructor, enrolled
+  // student, or admin only.
+  downloadMaterial: async (req, res) => {
+    try {
+      const [rows] = await db.query(
+        `SELECT m.id, m.file_path, m.is_external, m.external_url,
+                c.id AS course_id, c.teacher_id
+         FROM course_materials m
+         JOIN courses c ON m.course_id = c.id
+         WHERE m.id = ?`,
+        [req.params.materialId]
+      );
+      if (!rows.length) {
+        return res.status(404).send('Material not found');
+      }
+      const mat = rows[0];
+      const role = String((req.user && req.user.role_name) || '').toLowerCase();
+      const allowed = role === 'admin' || mat.teacher_id === req.user.id;
+      if (!allowed) {
+        const [enr] = await db.query(
+          "SELECT id FROM enrollments WHERE course_id = ? AND student_id = ? AND status = 'active'",
+          [mat.course_id, req.user.id]
+        );
+        if (!enr.length) {
+          return res.status(403).send('Access denied');
+        }
+      }
+      if (mat.is_external) {
+        if (!mat.external_url) return res.status(404).send('This material has no link');
+        return res.redirect(mat.external_url);
+      }
+      if (!mat.file_path) {
+        return res.status(404).send('This material has no file');
+      }
+      await storageService.streamToResponse(res, mat.file_path);
+    } catch (error) {
+      console.error('Download material error:', error.message);
+      if (!res.headersSent) res.status(500).send('Error downloading material');
+    }
+  },
   // List all courses (with pagination and filtering)
   listCourses: async (req, res) => {
     try {

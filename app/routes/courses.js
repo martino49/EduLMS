@@ -11,4 +11,8 @@ router.use(isAuthenticated);
 // references) and were removed; portal routers own all course workflows.
 router.get('/', courseController.listCourses);
 
+// Authorized, app-proxied material download (works on Vercel regardless of
+// how the client's DNS resolves the blob CDN; enforces enrollment/ownership)
+router.get('/materials/:materialId/download', courseController.downloadMaterial);
+
 module.exports = router;
