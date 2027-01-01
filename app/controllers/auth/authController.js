@@ -80,8 +80,8 @@ const authController = {
       await sendVerificationEmail({ id: userId, name, email }, 'student', verifyToken);
 
       // New students join a currently open cohort window automatically
-      const { assignOpenCohort } = require('../../services/cohortService');
-      await assignOpenCohort(userId);
+      const cohortService = require('../../services/cohortService');
+      await cohortService.assignOpenCohort(userId);
 
       req.flash('success_msg', 'Registration successful! You can now login — check your email to verify your address.');
       res.redirect('/auth/login');

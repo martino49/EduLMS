@@ -401,8 +401,8 @@ const AdminController = {
 
       // Students created while a cohort window is open join it automatically
       if (roleId === 2) {
-        const { assignOpenCohort } = require('../../services/cohortService');
-        await assignOpenCohort(userResult.insertId);
+        const cohortService = require('../../services/cohortService');
+        await cohortService.assignOpenCohort(userResult.insertId);
       }
 
       req.flash('success', `User created successfully! Temporary password: ${tempPassword}`);
@@ -1486,8 +1486,8 @@ const AdminController = {
             [name, email.toLowerCase(), hashedPassword, roleId, studentId, teacherId, employeeId]
           );
           if (roleId === 2) {
-            const { assignOpenCohort } = require('../../services/cohortService');
-            await assignOpenCohort(insResult.insertId);
+            const cohortService = require('../../services/cohortService');
+            await cohortService.assignOpenCohort(insResult.insertId);
           }
           created.push(`${email} (${tempPassword})`);
         } catch (e) {
