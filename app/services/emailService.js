@@ -68,10 +68,10 @@ class EmailService {
                 title: `Welcome to ${siteName}`,
                 preheader: `Your ${siteName} account is ready — verify your email to secure it.`,
                 heading: `Welcome to ${siteName}!`,
-                body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
-<p style="margin:0 0 20px;font-size:15px;line-height:24px;color:#334155;">Your ${role} account has been created. Here are your details:</p>
+                body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Your ${role} account has been created. Here are your details:</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-<tr><td style="padding:16px 20px;font-family:${FONT};font-size:14px;line-height:24px;color:#334155;">
+<tr><td style="padding:16px 20px;font-family:${FONT};font-size:14px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">
 <strong style="color:#0f172a;">Email:</strong> ${esc(data.email)}<br>
 <strong style="color:#0f172a;">Role:</strong> ${role}
 </td></tr>
@@ -85,8 +85,8 @@ class EmailService {
                 title: 'Reset Your Password',
                 preheader: `Set a new password for your ${siteName} account.`,
                 heading: 'Reset Your Password',
-                body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
-<p style="margin:0 0 20px;font-size:15px;line-height:24px;color:#334155;">You can set a new password for your ${esc(siteName)} account. Click the button below to choose a new password:</p>`,
+                body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">You can set a new password for your ${esc(siteName)} account. Click the button below to choose a new password:</p>`,
                 button: data.resetLink ? { text: 'Set New Password', url: data.resetLink } : null,
                 note: "This link expires in 1 hour. If you didn't request this, you can safely ignore this email — nothing will change."
             }
@@ -96,7 +96,7 @@ class EmailService {
             title: `Notification from ${siteName}`,
             preheader: `A notification from your ${siteName} account.`,
             heading: 'Notification',
-            body: `<p style="margin:0;font-size:15px;line-height:24px;color:#334155;">${esc(data.message || `This is a notification from your ${siteName} account.`)}</p>`,
+            body: `<p style="margin:0;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">${esc(data.message || `This is a notification from your ${siteName} account.`)}</p>`,
             button: null,
             note: ''
         };
@@ -105,7 +105,7 @@ class EmailService {
         // anchor-link button everywhere else via the standard mso conditional
         const buttonHtml = t.button ? `
 <!--[if mso]>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 22px;"><tr>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px 0 22px;"><tr>
 <td align="center" style="border-radius:8px;background-color:#004289;">
 <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${esc(t.button.url)}" style="height:46px;v-text-anchor:middle;width:230px;" arcsize="17%" stroke="f" fillcolor="#004289">
 <w:anchorlock/>
@@ -114,13 +114,13 @@ class EmailService {
 </td></tr></table>
 <![endif]-->
 <!--[if !mso]><!-->
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 22px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px 0 22px;">
 <tr><td style="border-radius:8px;background-color:#004289;">
 <a href="${esc(t.button.url)}" target="_blank" style="display:inline-block;padding:13px 34px;font-family:${FONT};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;">${esc(t.button.text)}</a>
 </td></tr>
 </table>
 <!--<![endif]-->` : '';
-        const noteHtml = t.note ? `<p style="margin:0;font-size:13px;line-height:20px;color:#64748b;">${esc(t.note)}</p>` : '';
+        const noteHtml = t.note ? `<p style="margin:0;font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:#64748b;">${esc(t.note)}</p>` : '';
         const supportHtml = supportEmail ? ` &middot; <a href="mailto:${esc(supportEmail)}" style="color:#004289;text-decoration:none;">${esc(supportEmail)}</a>` : '';
 
         return `<!DOCTYPE html>
@@ -134,18 +134,18 @@ class EmailService {
 <title>${esc(t.title)}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#eef2f7;color-scheme:light;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;max-width:0;opacity:0;">${esc(t.preheader)}</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;">${esc(t.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eef2f7;padding:28px 12px;">
 <tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
 <tr>
-<td style="background-color:#004289;padding:24px 32px;">
+<td style="background-color:#004289;padding:24px 32px;border-radius:12px 12px 0 0;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
 <tr>
 <td style="padding-right:12px;">
 <img src="${logoUrl}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
 </td>
-<td style="color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:0.3px;font-family:${FONT};">${esc(siteName)}</td>
+<td style="color:#ffffff;font-size:20px;font-weight:bold;font-family:${FONT};">${esc(siteName)}</td>
 </tr>
 </table>
 </td>
@@ -153,15 +153,15 @@ class EmailService {
 <tr><td style="height:4px;line-height:4px;font-size:0;background-color:#35A321;">&nbsp;</td></tr>
 <tr>
 <td style="padding:32px;">
-<h1 style="margin:0 0 18px;font-family:${FONT};font-size:22px;line-height:28px;color:#0f172a;">${esc(t.heading)}</h1>
+<h1 style="margin:0 0 18px;font-family:${FONT};font-size:22px;line-height:28px;mso-line-height-rule:exactly;color:#0f172a;">${esc(t.heading)}</h1>
 ${t.body}
 ${buttonHtml}
 ${noteHtml}
 </td>
 </tr>
 <tr>
-<td style="padding:20px 32px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
-<p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:#64748b;">
+<td style="padding:20px 32px;background-color:#f8fafc;border-top:1px solid #e2e8f0;border-radius:0 0 12px 12px;">
+<p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;mso-line-height-rule:exactly;color:#64748b;">
 &copy; ${year} ${esc(siteName)}${supportHtml}<br>
 Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}" style="color:#004289;text-decoration:none;">${esc(appUrl.replace(/^https?:\/\//, ''))}</a>
 </p>
