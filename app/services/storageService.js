@@ -12,6 +12,7 @@ const path = require('path');
 const fsp = require('fs').promises;
 const os = require('os');
 const { Generators } = require('../utils');
+const compressionService = require('./compressionService');
 
 const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
 
@@ -47,25 +48,40 @@ const isRemoteRef = (ref) => typeof ref === 'string' && /^https?:\/\//i.test(ref
 async function persistUpload(file, folder) {
     if (!file) return null;
 
-    if (!isBlobEnabled()) {
-        if (process.env.VERCEL) {
-            throw new Error('File storage is not configured on this deployment: link a Vercel Blob store to the project (adds BLOB_READ_WRITE_TOKEN), then redeploy.');
-        }
-        const rel = path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/');
-        return { ref: rel, storage: 'local' };
+    if (!isBlobEnabled() && process.env.VERCEL) {
+        throw new Error('File storage is not configured on this deployment: link a Vercel Blob store to the project (adds BLOB_READ_WRITE_TOKEN), then redeploy.');
     }
 
-    // blob mode: read the /tmp-staged file and push it to the blob store
+    // Read the multer-staged file once and run it through the optimizer, so
+    // both storage modes benefit from compression.
+    const original = await fsp.readFile(file.path);
+    const opt = await compressionService.optimizeBuffer(original, {
+        mimetype: file.mimetype,
+        originalname: file.originalname
+    });
+    if (opt.optimized) {
+        const savedPct = Math.round((1 - opt.optimizedSize / opt.originalSize) * 100);
+        console.log(`Compressed ${file.originalname || 'upload'}: ${opt.originalSize} -> ${opt.optimizedSize} bytes (-${savedPct}%)${opt.resized ? ` [resized to max ${compressionService.MAX_DIMENSION}px]` : ''}`);
+    }
+
+    if (!isBlobEnabled()) {
+        if (opt.optimized) {
+            await fsp.writeFile(file.path, opt.buffer);
+        }
+        const rel = path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/');
+        return { ref: rel, storage: 'local', size: opt.buffer.length, optimized: opt.optimized };
+    }
+
+    // blob mode: push the (optimized) bytes to the blob store
     const { put } = require('@vercel/blob');
     const key = buildBlobKey(folder, file.originalname || file.filename);
-    const buffer = await fsp.readFile(file.path);
-    const result = await put(key, buffer, {
+    const result = await put(key, opt.buffer, {
         access: 'public',
         addRandomSuffix: false,
         contentType: file.mimetype || 'application/octet-stream'
     });
     await fsp.unlink(file.path).catch(() => { });
-    return { ref: result.url, storage: 'blob', key: result.pathname };
+    return { ref: result.url, storage: 'blob', key: result.pathname, size: opt.buffer.length, optimized: opt.optimized };
 }
 
 /**

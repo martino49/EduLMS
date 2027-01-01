@@ -662,7 +662,7 @@ module.exports = {
       await db.query(
         `INSERT INTO course_materials (course_id, title, description, file_type, file_path, file_size, is_external)
          VALUES (?, ?, ?, ?, ?, ?, 0)`,
-        [courseId, title, description || null, ext ? ext.slice(1) : 'file', fileRef, req.file.size || null]
+        [courseId, title, description || null, ext ? ext.slice(1) : 'file', fileRef, stored.size || req.file.size || null]
       );
 
       req.flash('success_msg', 'Material uploaded');
@@ -707,7 +707,7 @@ module.exports = {
         await db.query(
           `INSERT INTO course_materials (course_id, title, description, file_type, file_path, file_size, is_external)
            VALUES (?, ?, ?, ?, ?, ?, 0)`,
-          [courseId, title.slice(0, 255), description, ext ? ext.slice(1) : 'file', fileRef, file.size || null]
+          [courseId, title.slice(0, 255), description, ext ? ext.slice(1) : 'file', fileRef, stored.size || file.size || null]
         );
         count++;
       }

@@ -466,9 +466,11 @@ exports.submitAssignment = async (req, res) => {
     // a blob URL on Vercel, or the uploads-relative path locally (same shape
     // as the old relPath, so drafts/resubmits keep working unchanged).
     let relPath = null;
+    let storedSize = null;
     if (file) {
       const stored = await storageService.persistUpload(file, 'submissions');
       relPath = stored ? stored.ref : null;
+      storedSize = stored && stored.size != null ? stored.size : file.size;
     }
 
     if (isDraftSave) {
@@ -476,13 +478,13 @@ exports.submitAssignment = async (req, res) => {
         await db.query(
           `UPDATE submissions SET submission_text = ?, file_path = COALESCE(?, file_path), file_name = COALESCE(?, file_name),
            file_size = COALESCE(?, file_size), status = 'draft' WHERE id = ?`,
-          [submissionText || null, relPath, file ? file.originalname : null, file ? file.size : null, existingRow.id]
+          [submissionText || null, relPath, file ? file.originalname : null, storedSize, existingRow.id]
         );
       } else {
         await db.query(
           `INSERT INTO submissions (assignment_id, student_id, submission_text, file_path, file_name, file_size, status, is_late, submitted_at)
            VALUES (?, ?, ?, ?, ?, ?, 'draft', 0, NULL)`,
-          [assignmentId, studentId, submissionText || null, relPath, file ? file.originalname : null, file ? file.size : null]
+          [assignmentId, studentId, submissionText || null, relPath, file ? file.originalname : null, storedSize]
         );
       }
       req.flash('success_msg', 'Draft saved — submit before the deadline to send it to your instructor');
@@ -503,7 +505,7 @@ exports.submitAssignment = async (req, res) => {
         `UPDATE submissions SET submission_text = COALESCE(?, submission_text), file_path = COALESCE(?, file_path),
          file_name = COALESCE(?, file_name), file_size = COALESCE(?, file_size), status = ?, is_late = ?, submitted_at = NOW()
          WHERE id = ?`,
-        [submissionText || null, relPath, file ? file.originalname : null, file ? file.size : null,
+        [submissionText || null, relPath, file ? file.originalname : null, storedSize,
          isLate ? 'late' : 'submitted', isLate ? 1 : 0, existingRow.id]
       );
     } else {
@@ -516,7 +518,7 @@ exports.submitAssignment = async (req, res) => {
         submissionText || null,
         relPath,
         file ? file.originalname : null,
-        file ? file.size : null,
+        storedSize,
         isLate ? 'late' : 'submitted',
         isLate ? 1 : 0
       ]);
