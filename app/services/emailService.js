@@ -66,10 +66,13 @@ class EmailService {
         const appUrl = process.env.APP_URL || 'http://localhost:3000';
         const supportEmail = process.env.SUPPORT_EMAIL || '';
         const year = new Date().getFullYear();
-        const logoUrl = `${appUrl}/img/logo.png`;
-        // CID when the logo file is present (embedded attachment), URL otherwise
-        const logoSrc = this.logoEmbedded ? 'cid:edulms-logo' : logoUrl;
         const FONT = 'Arial, Helvetica, sans-serif';
+        // Header branding: the embedded white wordmark (logo-email.png, rasterized
+        // from logo-dark.svg) reads on the navy band — the navy logo.png would
+        // vanish on it. Plain white text is the fallback if the image is missing.
+        const logoImg = this.logoEmbedded
+            ? `<img src="cid:edulms-logo" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">`
+            : `<span style="color:#ffffff;font-size:20px;font-weight:bold;font-family:${FONT};">${esc(siteName)}</span>`;
         const name = esc(String(data.name || '').trim()) || 'there';
 
         const templates = {
@@ -141,14 +144,7 @@ class EmailService {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
 <tr>
 <td style="background-color:#004289;padding:24px 32px;border-radius:12px 12px 0 0;">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0">
-<tr>
-<td style="padding-right:12px;">
-<img src="${logoSrc}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
-</td>
-<td style="color:#ffffff;font-size:20px;font-weight:bold;font-family:${FONT};">${esc(siteName)}</td>
-</tr>
-</table>
+${logoImg}
 </td>
 </tr>
 <tr><td style="height:4px;line-height:4px;font-size:0;background-color:#35A321;">&nbsp;</td></tr>
