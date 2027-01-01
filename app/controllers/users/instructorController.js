@@ -2,9 +2,8 @@ const { pool: db } = require('../../../config/database');
 const Instructor = require('../../models/Instructor');
 const Attendance = require('../../models/Attendance');
 const { asyncHandler } = require('../../middleware/errorHandler');
-const fs = require('fs');
 const path = require('path');
-const { UPLOAD_ROOT } = require('../../middleware/upload');
+const storageService = require('../../services/storageService');
 
 // Letter grade from a percentage, aligned with the grade-points bands
 const letterFor = (points, max) => {
@@ -623,14 +622,8 @@ module.exports = {
         [req.params.materialId, req.params.courseId]
       );
       if (matRows.length && !matRows[0].is_external && matRows[0].file_path) {
-        const diskPath = path.join(UPLOAD_ROOT, path.relative('uploads', matRows[0].file_path));
-        if (fs.existsSync(diskPath)) {
-          try {
-            fs.unlinkSync(diskPath);
-          } catch (unlinkErr) {
-            console.error('Material file unlink error:', unlinkErr.message);
-          }
-        }
+        // Removes from the blob store (blob URLs) or from disk (local paths)
+        await storageService.deleteStored(matRows[0].file_path);
       }
       req.flash('success_msg', 'Material deleted');
       res.redirect(`/instructor/courses/${req.params.courseId}/materials`);
@@ -661,14 +654,15 @@ module.exports = {
         return res.redirect(`/instructor/courses/${courseId}/materials`);
       }
 
-      // Store the web-servable path (uploads are mounted at /uploads)
-      const webPath = 'uploads/' + path.relative(UPLOAD_ROOT, req.file.path).split(path.sep).join('/');
+      // Persist into permanent storage: blob URL on Vercel, uploads path locally
+      const stored = await storageService.persistUpload(req.file, 'materials');
+      const fileRef = stored.storage === 'blob' ? stored.ref : 'uploads/' + stored.ref;
       const ext = path.extname(req.file.originalname || '').toLowerCase();
 
       await db.query(
         `INSERT INTO course_materials (course_id, title, description, file_type, file_path, file_size, is_external)
          VALUES (?, ?, ?, ?, ?, ?, 0)`,
-        [courseId, title, description || null, ext ? ext.slice(1) : 'file', webPath, req.file.size || null]
+        [courseId, title, description || null, ext ? ext.slice(1) : 'file', fileRef, req.file.size || null]
       );
 
       req.flash('success_msg', 'Material uploaded');
@@ -705,14 +699,15 @@ module.exports = {
 
       let count = 0;
       for (const file of files) {
-        const webPath = 'uploads/' + path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/');
+        const stored = await storageService.persistUpload(file, 'materials');
+        const fileRef = stored.storage === 'blob' ? stored.ref : 'uploads/' + stored.ref;
         const ext = path.extname(file.originalname || '').toLowerCase();
         const baseName = path.basename(file.originalname || 'resource', ext) || 'resource';
         const title = titlePrefix ? `${titlePrefix} — ${baseName}` : baseName;
         await db.query(
           `INSERT INTO course_materials (course_id, title, description, file_type, file_path, file_size, is_external)
            VALUES (?, ?, ?, ?, ?, ?, 0)`,
-          [courseId, title.slice(0, 255), description, ext ? ext.slice(1) : 'file', webPath, file.size || null]
+          [courseId, title.slice(0, 255), description, ext ? ext.slice(1) : 'file', fileRef, file.size || null]
         );
         count++;
       }
@@ -1184,7 +1179,7 @@ module.exports = {
       const [rows] = await db.query(`
         SELECT s.id, s.submitted_at, s.status, s.is_late, s.submission_text,
                s.file_name, s.file_size,
-               CASE WHEN s.file_path IS NULL THEN NULL ELSE CONCAT('uploads/', s.file_path) END as file_path,
+               CASE WHEN s.file_path IS NULL THEN NULL WHEN s.file_path LIKE 'http%' THEN s.file_path ELSE CONCAT('uploads/', s.file_path) END as file_path,
                u.name as student_name, u.email as student_email, u.student_id,
                a.id as assignment_id, a.title as assignment_title, a.max_points, a.due_date,
                c.id as course_id, c.title as course_title, c.course_code,
@@ -1231,7 +1226,7 @@ module.exports = {
       const [rows] = await db.query(`
         SELECT s.id, s.submitted_at, s.status, s.is_late, s.submission_text,
                s.file_name, s.file_size,
-               CASE WHEN s.file_path IS NULL THEN NULL ELSE CONCAT('uploads/', s.file_path) END as file_path,
+               CASE WHEN s.file_path IS NULL THEN NULL WHEN s.file_path LIKE 'http%' THEN s.file_path ELSE CONCAT('uploads/', s.file_path) END as file_path,
                u.name as student_name, u.email as student_email, u.student_id,
                a.id as assignment_id, a.title as assignment_title, a.max_points, a.due_date,
                c.id as course_id, c.title as course_title, c.course_code,
@@ -1747,19 +1742,15 @@ module.exports = {
         return res.redirect(`/instructor/submissions/${submissionId}`);
       }
 
-      // Path-traversal guard: the resolved path must stay inside UPLOAD_ROOT
-      const root = path.resolve(UPLOAD_ROOT);
-      const abs = path.resolve(root, rows[0].file_path);
-      if (!abs.startsWith(root)) {
-        req.flash('error_msg', 'Invalid file path');
-        return res.redirect('/instructor/submissions');
-      }
-      if (!fs.existsSync(abs)) {
-        req.flash('error_msg', 'File not found on disk');
+      // Blob refs are proxied (keeping the student's original filename);
+      // local refs stream from disk with the same traversal guard as before.
+      try {
+        await storageService.streamToResponse(res, rows[0].file_path, rows[0].file_name);
+      } catch (streamErr) {
+        console.error('Submission download error:', streamErr.message);
+        req.flash('error_msg', 'File not found or storage unavailable');
         return res.redirect(`/instructor/submissions/${submissionId}`);
       }
-
-      res.download(abs, rows[0].file_name || path.basename(abs));
     } catch (error) {
       console.error('Download submission error:', error);
       req.flash('error_msg', 'Error downloading submission');

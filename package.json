@@ -20,6 +20,7 @@
     "build:css": "node scripts/minify-css.js"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "archiver": "^8.0.0",
     "axios": "^1.6.2",
     "bcryptjs": "^2.4.3",

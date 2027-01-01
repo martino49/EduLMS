@@ -4,23 +4,27 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { Generators } = require('../utils');
+const storageService = require('../services/storageService');
 
-const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
+// Local mode: files land in public/uploads as before. Serverless/blob mode:
+// multer stages them in writable /tmp subfolders and storageService.persistUpload
+// moves them into the blob store (the project directory is read-only on Vercel).
+const UPLOAD_ROOT = storageService.UPLOAD_ROOT;
+const STORAGE_ROOT = storageService.stagingRoot();
 
 const FOLDERS = {
-  submissions: path.join(UPLOAD_ROOT, 'submissions'),
-  assignments: path.join(UPLOAD_ROOT, 'assignments'),
-  materials: path.join(UPLOAD_ROOT, 'course-materials'),
-  courses: path.join(UPLOAD_ROOT, 'courses'),
-  profiles: path.join(UPLOAD_ROOT, 'profiles'),
-  documents: path.join(UPLOAD_ROOT, 'documents')
+  submissions: path.join(STORAGE_ROOT, 'submissions'),
+  assignments: path.join(STORAGE_ROOT, 'assignments'),
+  materials: path.join(STORAGE_ROOT, 'course-materials'),
+  courses: path.join(STORAGE_ROOT, 'courses'),
+  profiles: path.join(STORAGE_ROOT, 'profiles'),
+  documents: path.join(STORAGE_ROOT, 'documents')
 };
 
 const ensureDirs = () => {
-  // Vercel's filesystem is read-only (only /tmp is writable): creating these
-  // at module load crashes the cold start (ENOENT) and kills every request
-  // with FUNCTION_INVOCATION_FAILED. Skip there, and never fail boot anywhere.
-  if (process.env.VERCEL) return;
+  // Never fail boot over directory setup: on serverless the project directory
+  // is read-only (that used to crash the cold start with ENOENT), while /tmp
+  // staging folders are writable and must exist for multer.
   try {
     for (const dir of Object.values(FOLDERS)) {
       fs.mkdirSync(dir, { recursive: true });

@@ -55,6 +55,14 @@ module.exports = async function (req, res, next) {
   res.locals.app_env = process.env.NODE_ENV || 'development';
 
   // 4b. Shared view helpers (views call these during render)
+  // Stored-file href: blob URLs pass through as-is; local references
+  // ('uploads/materials/x.pdf' or '/uploads/...') get a leading slash.
+  res.locals.fileHref = (ref) => {
+    if (!ref) return '';
+    const s = String(ref);
+    if (/^https?:\/\//i.test(s)) return s;
+    return s.startsWith('/') ? s : '/' + s;
+  };
   res.locals.getPaymentMethodIcon = (method) => {
     const icons = {
       mpesa: 'mobile-alt',

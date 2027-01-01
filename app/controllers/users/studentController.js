@@ -1,9 +1,7 @@
 const { pool: db } = require('../../../config/database');
 const Attendance = require('../../models/Attendance');
+const storageService = require('../../services/storageService');
 const fs = require('fs');
-const path = require('path');
-
-const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
 
 // Add helpers for initials and data formatting
 const Helpers = {
@@ -457,12 +455,20 @@ exports.submitAssignment = async (req, res) => {
     const submissionText = (req.body.submission_text || '').trim();
     const needsFile = assignment.submission_type === 'file' || assignment.submission_type === 'both';
     const file = req.file;
-    const relPath = file ? path.relative(UPLOAD_ROOT, file.path).split(path.sep).join('/') : null;
 
     if (file && Number(file.size) > Number(assignment.max_file_size || 10 * 1024 * 1024)) {
       await fs.promises.unlink(file.path).catch(() => {});
       req.flash('error_msg', `File is larger than the ${Math.round((assignment.max_file_size || 10485760) / 1048576)}MB limit`);
       return res.redirect(`/student/assignments/${assignmentId}`);
+    }
+
+    // Persist the attachment into permanent storage before referencing it:
+    // a blob URL on Vercel, or the uploads-relative path locally (same shape
+    // as the old relPath, so drafts/resubmits keep working unchanged).
+    let relPath = null;
+    if (file) {
+      const stored = await storageService.persistUpload(file, 'submissions');
+      relPath = stored ? stored.ref : null;
     }
 
     if (isDraftSave) {
