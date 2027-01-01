@@ -108,12 +108,18 @@ async function deleteStored(ref) {
     } catch { /* already gone */ }
 }
 
+// Header-safe filename: strip newline injection, quotes, and path separators
+const safeFilename = (name) => String(name || '')
+    .replace(/[\r\n"\\/:*?"<>|]/g, '')
+    .trim() || 'download';
+
 /**
  * Stream a stored reference to an Express response.
- * Blob refs are proxied through the function so downloads keep the original
- * filename (Content-Disposition); local refs stream from disk.
+ * Blob refs are proxied through the function (the client never needs to
+ * reach the blob CDN directly); local refs stream from disk.
+ * @param {string} disposition 'attachment' (download) or 'inline' (view in browser)
  */
-async function streamToResponse(res, ref, downloadName) {
+async function streamToResponse(res, ref, downloadName, disposition = 'attachment') {
     if (isRemoteRef(ref)) {
         const upstream = await fetch(ref);
         if (!upstream.ok) {
@@ -124,8 +130,7 @@ async function streamToResponse(res, ref, downloadName) {
         const { Readable } = require('stream');
         res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
         if (downloadName) {
-            const safe = String(downloadName).replace(/["\\\r\n]/g, '');
-            res.setHeader('Content-Disposition', `attachment; filename="${safe}"`);
+            res.setHeader('Content-Disposition', `${disposition}; filename="${safeFilename(downloadName)}"`);
         }
         const len = upstream.headers.get('content-length');
         if (len) res.setHeader('Content-Length', len);
@@ -140,6 +145,13 @@ async function streamToResponse(res, ref, downloadName) {
         const err = new Error('Invalid file path');
         err.statusCode = 400;
         throw err;
+    }
+    if (disposition === 'inline') {
+        if (downloadName) {
+            res.setHeader('Content-Disposition', `inline; filename="${safeFilename(downloadName)}"`);
+        }
+        res.sendFile(abs);
+        return;
     }
     res.download(abs, downloadName || path.basename(abs));
 }

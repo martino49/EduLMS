@@ -40,7 +40,12 @@ const courseController = {
       if (!mat.file_path) {
         return res.status(404).send('This material has no file');
       }
-      await storageService.streamToResponse(res, mat.file_path);
+      // Open in the browser (inline) with a title-based filename so saved
+      // copies are named after the material, not the generated blob key.
+      const [titleRows] = await db.query('SELECT title FROM course_materials WHERE id = ?', [mat.id]);
+      const ext = (mat.file_path.match(/\.[a-z0-9]{1,10}$/i) || [''])[0];
+      const name = `${(titleRows[0] && titleRows[0].title) || 'material'}${ext}`;
+      await storageService.streamToResponse(res, mat.file_path, name.slice(0, 120), 'inline');
     } catch (error) {
       console.error('Download material error:', error.message);
       if (!res.headersSent) res.status(500).send('Error downloading material');
