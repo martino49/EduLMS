@@ -1,5 +1,8 @@
 const nodemailer = require('nodemailer');
 
+// HTML-escape interpolated email data (names, links, messages)
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 class EmailService {
     constructor() {
         this.transporter = null;
@@ -45,107 +48,143 @@ class EmailService {
     }
 
     /**
-     * Simple template rendering
+     * Professional email templates — table-based layout with inline styles
+     * (email-client safe), EduLMS brand palette (navy #004289, green #35A321),
+     * logo + text header, hidden preheader, dynamic footer. All interpolated
+     * data is HTML-escaped.
      */
     renderTemplate(templateName, data) {
+        const siteName = process.env.SITE_NAME || 'EduLMS';
+        const appUrl = process.env.APP_URL || 'http://localhost:3000';
+        const supportEmail = process.env.SUPPORT_EMAIL || '';
+        const year = new Date().getFullYear();
+        const logoUrl = `${appUrl}/img/logo.png`;
+        const FONT = 'Arial, Helvetica, sans-serif';
+        const name = esc(String(data.name || '').trim()) || 'there';
+        const role = esc(String(data.role || 'student'));
+
         const templates = {
-            'welcome': `
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <style>
-                        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }
-                        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                        .header { background: linear-gradient(135deg, #007bff, #0056b3); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-                        .content { padding: 30px; background: #f9f9f9; border-radius: 0 0 10px 10px; }
-                        .footer { padding: 20px; text-align: center; color: #666; font-size: 12px; }
-                        .button { display: inline-block; background: #007bff; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin: 15px 0; }
-                    </style>
-                </head>
-                <body>
-                    <div class="container">
-                        <div class="header">
-                            <h1>Welcome to EduLMS!</h1>
-                            <p>Your Educational Learning Management System</p>
-                        </div>
-                        <div class="content">
-                            <h2>Hello ${data.name || ''},</h2>
-                            <p>Welcome to EduLMS! Your account has been successfully created.</p>
-                            
-                            <div style="background: white; padding: 20px; border-radius: 5px; margin: 20px 0;">
-                                <p><strong>Account Details:</strong></p>
-                                <p>Email: ${data.email || ''}</p>
-                                <p>Role: ${data.role || ''}</p>
-                            </div>
-
-                            ${data.verificationLink ? `
-                            <p>To get started, please verify your email address:</p>
-                            <p style="text-align: center;">
-                                <a href="${data.verificationLink}" class="button">Verify Email Address</a>
-                            </p>
-                            ` : ''}
-
-                            <p>You can now log in to your account and start exploring the platform.</p>
-                        </div>
-                        <div class="footer">
-                            <p>&copy; 2024 EduLMS - Educational Learning Management System</p>
-                        </div>
-                    </div>
-                </body>
-                </html>
-            `,
-
-            'password-reset': `
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <style>
-                        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }
-                        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                        .header { background: linear-gradient(135deg, #dc3545, #c82333); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-                        .content { padding: 30px; background: #f9f9f9; border-radius: 0 0 10px 10px; }
-                        .footer { padding: 20px; text-align: center; color: #666; font-size: 12px; }
-                        .button { display: inline-block; background: #dc3545; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin: 15px 0; }
-                    </style>
-                </head>
-                <body>
-                    <div class="container">
-                        <div class="header">
-                            <h1>Password Reset Request</h1>
-                            <p>EduLMS Account Security</p>
-                        </div>
-                        <div class="content">
-                            <h2>Hello ${data.name || ''},</h2>
-                                <p>You can set a new password for your EduLMS account.</p>
-                            
-                            <p>Click the button below to set a new password:</p>
-                            
-                            <p style="text-align: center;">
-                                <a href="${data.resetLink || '#'}" class="button">Reset Your Password</a>
-                            </p>
-
-                            <p><strong>This link will expire in 1 hour.</strong></p>
-                            <p>If you didn't request this, please ignore this email.</p>
-                        </div>
-                        <div class="footer">
-                            <p>&copy; 2024 EduLMS - Educational Learning Management System</p>
-                        </div>
-                    </div>
-                </body>
-                </html>
-            `
+            welcome: {
+                title: `Welcome to ${siteName}`,
+                preheader: `Your ${siteName} account is ready — verify your email to secure it.`,
+                heading: `Welcome to ${siteName}!`,
+                body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;color:#334155;">Your ${role} account has been created. Here are your details:</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+<tr><td style="padding:16px 20px;font-family:${FONT};font-size:14px;line-height:24px;color:#334155;">
+<strong style="color:#0f172a;">Email:</strong> ${esc(data.email)}<br>
+<strong style="color:#0f172a;">Role:</strong> ${role}
+</td></tr>
+</table>`,
+                button: data.verificationLink ? { text: 'Verify Email Address', url: data.verificationLink } : null,
+                note: data.verificationLink
+                    ? 'This verification link expires in 24 hours. You can log in right away — verifying your email helps keep your account secure.'
+                    : 'You can log in now and start exploring the platform.'
+            },
+            'password-reset': {
+                title: 'Reset Your Password',
+                preheader: `Set a new password for your ${siteName} account.`,
+                heading: 'Reset Your Password',
+                body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;color:#334155;">You can set a new password for your ${esc(siteName)} account. Click the button below to choose a new password:</p>`,
+                button: data.resetLink ? { text: 'Set New Password', url: data.resetLink } : null,
+                note: "This link expires in 1 hour. If you didn't request this, you can safely ignore this email — nothing will change."
+            }
         };
 
-        return templates[templateName] || `
-            <!DOCTYPE html>
-            <html>
-            <body>
-                <h2>Hello ${data.name || 'User'},</h2>
-                <p>${data.message || 'This is a notification from EduLMS.'}</p>
-                <p>&copy; 2024 EduLMS</p>
-            </body>
-            </html>
-        `;
+        const t = templates[templateName] || {
+            title: `Notification from ${siteName}`,
+            preheader: `A notification from your ${siteName} account.`,
+            heading: 'Notification',
+            body: `<p style="margin:0;font-size:15px;line-height:24px;color:#334155;">${esc(data.message || `This is a notification from your ${siteName} account.`)}</p>`,
+            button: null,
+            note: ''
+        };
+
+        const buttonHtml = t.button ? `
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 22px;">
+<tr><td style="border-radius:8px;background-color:#004289;">
+<a href="${esc(t.button.url)}" target="_blank" style="display:inline-block;padding:13px 34px;font-family:${FONT};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;">${esc(t.button.text)}</a>
+</td></tr>
+</table>` : '';
+        const noteHtml = t.note ? `<p style="margin:0;font-size:13px;line-height:20px;color:#64748b;">${esc(t.note)}</p>` : '';
+        const supportHtml = supportEmail ? ` &middot; <a href="mailto:${esc(supportEmail)}" style="color:#004289;text-decoration:none;">${esc(supportEmail)}</a>` : '';
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>${esc(t.title)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef2f7;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;max-width:0;opacity:0;">${esc(t.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eef2f7;padding:28px 12px;">
+<tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+<tr>
+<td style="background-color:#004289;padding:24px 32px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td style="padding-right:12px;">
+<img src="${logoUrl}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
+</td>
+<td style="color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:0.3px;font-family:${FONT};">${esc(siteName)}</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr><td style="height:4px;line-height:4px;font-size:0;background-color:#35A321;">&nbsp;</td></tr>
+<tr>
+<td style="padding:32px;">
+<h1 style="margin:0 0 18px;font-family:${FONT};font-size:22px;line-height:28px;color:#0f172a;">${esc(t.heading)}</h1>
+${t.body}
+${buttonHtml}
+${noteHtml}
+</td>
+</tr>
+<tr>
+<td style="padding:20px 32px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
+<p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:#64748b;">
+&copy; ${year} ${esc(siteName)}${supportHtml}<br>
+Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}" style="color:#004289;text-decoration:none;">${esc(appUrl.replace(/^https?:\/\//, ''))}</a>
+</p>
+</td>
+</tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+    }
+
+    /**
+     * Plain-text alternative (spam-filter friendly, accessible fallback)
+     */
+    renderTextTemplate(templateName, data) {
+        const siteName = process.env.SITE_NAME || 'EduLMS';
+        const year = new Date().getFullYear();
+        const name = (data.name || '').trim() || 'there';
+        const footer = `\n\n--\n(c) ${year} ${siteName} - automated message, please do not reply.`;
+
+        if (templateName === 'welcome') {
+            let text = `Welcome to ${siteName}!\n\nHi ${name},\n\nYour ${data.role || 'student'} account has been created.\nEmail: ${data.email || ''}\nRole: ${data.role || 'student'}\n`;
+            if (data.verificationLink) {
+                text += `\nVerify your email address (link expires in 24 hours):\n${data.verificationLink}\n\nYou can log in right away - verifying helps keep your account secure.`;
+            } else {
+                text += '\nYou can log in now and start exploring the platform.';
+            }
+            return text + footer;
+        }
+        if (templateName === 'password-reset') {
+            let text = `Reset your password\n\nHi ${name},\n\nYou can set a new password for your ${siteName} account.\n`;
+            if (data.resetLink) {
+                text += `\nSet a new password (link expires in 1 hour):\n${data.resetLink}\n\nIf you didn't request this, you can safely ignore this email.`;
+            }
+            return text + footer;
+        }
+        return (data.message || `This is a notification from your ${siteName} account.`) + footer;
     }
 
     /**
@@ -200,12 +239,15 @@ class EmailService {
             }
 
             const html = this.renderTemplate(templateName, data);
+            const text = this.renderTextTemplate(templateName, data);
+            const siteName = process.env.SITE_NAME || 'EduLMS';
 
             const mailOptions = {
-                from: process.env.EMAIL_USER,
+                from: `"${siteName}" <${process.env.EMAIL_USER}>`,
                 to: to,
                 subject: subject,
                 html: html,
+                text: text,
                 attachments: attachments
             };
 
