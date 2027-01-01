@@ -11,8 +11,7 @@ const anonymous = [
   ['/', 200],
   ['/health', 200],
   ['/auth/login', 200],
-  ['/auth/register', 200],
-  ['/courses/public', 200]
+  ['/auth/register', 200]
 ];
 
 // role pages must resolve for their own role
@@ -20,7 +19,7 @@ const perRole = {
   'student@edulms.com': [
     '/student/dashboard', '/student/courses', '/student/courses/enroll',
     '/student/assignments', '/student/grades', '/student/attendance',
-    '/student/payments', '/student/notifications', '/student/profile', '/courses/public'
+    '/student/payments', '/student/notifications', '/student/profile'
   ],
   'instructor@edulms.com': [
     '/instructor/dashboard', '/instructor/courses', '/instructor/assignments',

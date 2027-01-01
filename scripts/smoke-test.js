@@ -145,10 +145,7 @@ const mounted = {
   'users/financeController': ['dashboard', 'paymentRecords', 'showEditFee', 'processManualPayment'],
   'users/instructorController': ['dashboard', 'updateProfile', 'showGradeSubmission', 'gradeSubmission'],
   'users/studentController': ['dashboard', 'enrollInCourse', 'getGrades'],
-  'academic/courseController': ['listCourses', 'enrollInCourse'],
-  'academic/assignmentController': ['listAssignments', 'createAssignment'],
-  'academic/gradeController': ['gradeSubmission'],
-  'academic/submissionController': ['submitAssignment', 'getAssignmentSubmissions'],
+  'academic/courseController': ['listCourses'],
   'finance/paymentController': ['processMpesaPayment', 'handleMpesaCallback'],
   'system/notificationController': ['getNotifications', 'createNotification']
 };

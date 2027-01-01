@@ -1,70 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const courseController = require('../controllers/academic/courseController');
-const { isAuthenticated, hasAnyRole } = require('../middleware/auth');
+const { isAuthenticated } = require('../middleware/auth');
 
-// Public course routes (accessible without authentication)
-router.get('/public', courseController.listPublicCourses);
-router.get('/public/:courseId', courseController.viewPublicCourse);
-
-// Apply authentication middleware to all other routes
+// Apply authentication middleware to all routes
 router.use(isAuthenticated);
 
-// Course browsing and enrollment
+// Course catalog page (target of the homepage "Explore courses" links).
+// The former JSON/REST endpoints under /courses were dead (zero UI
+// references) and were removed; portal routers own all course workflows.
 router.get('/', courseController.listCourses);
-router.get('/available', courseController.availableCourses);
-router.get('/:courseId', courseController.viewCourse);
-router.post('/:courseId/enroll', courseController.enrollInCourse);
-router.post('/:courseId/drop', courseController.dropCourse);
-
-// Course materials (requires enrollment or instructor access)
-router.get('/:courseId/materials', courseController.getCourseMaterials);
-router.get('/:courseId/materials/:materialId', courseController.downloadMaterial);
-
-// Instructor-only routes
-router.post('/create', 
-  hasAnyRole(['admin', 'instructor']), 
-  courseController.createCourse
-);
-
-router.put('/:courseId', 
-  hasAnyRole(['admin', 'instructor']), 
-  courseController.updateCourse
-);
-
-router.delete('/:courseId', 
-  hasAnyRole(['admin', 'instructor']), 
-  courseController.deleteCourse
-);
-
-router.post('/:courseId/materials', 
-  hasAnyRole(['admin', 'instructor']), 
-  courseController.uploadMaterial
-);
-
-router.delete('/:courseId/materials/:materialId', 
-  hasAnyRole(['admin', 'instructor']), 
-  courseController.deleteMaterial
-);
-
-// Course announcements
-router.get('/:courseId/announcements', courseController.getAnnouncements);
-router.post('/:courseId/announcements', 
-  hasAnyRole(['admin', 'instructor']), 
-  courseController.createAnnouncement
-);
-
-// Course progress tracking
-router.get('/:courseId/progress', courseController.getCourseProgress);
-router.post('/:courseId/progress', courseController.updateProgress);
-
-// Search and filter courses
-router.get('/search/:query', courseController.searchCourses);
-router.get('/category/:categoryId', courseController.getCoursesByCategory);
-router.get('/instructor/:instructorId', courseController.getCoursesByInstructor);
-
-// Course completion and certificates
-router.get('/:courseId/certificate', courseController.generateCertificate);
-router.post('/:courseId/complete', courseController.markCourseComplete);
 
 module.exports = router;

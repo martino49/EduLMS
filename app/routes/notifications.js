@@ -36,7 +36,6 @@ router.get('/create', notificationController.getCreateNotification);
 router.post('/create', notificationController.createNotification);
 router.get('/:id', notificationController.getNotificationDetails);
 router.delete('/:id', notificationController.deleteNotification);
-router.post('/:id/read', notificationController.markRead);
 
 console.log('Notification routes configured');
 

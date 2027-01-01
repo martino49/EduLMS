@@ -322,12 +322,9 @@ app.use('/student', ensureAuthenticated, requireRole(['student']), require('./ap
 app.use('/instructor', ensureAuthenticated, requireRole(['instructor']), require('./app/routes/instructor'));
 app.use('/finance', ensureAuthenticated, requireRole(['admin', 'finance_officer']), require('./app/routes/finance'));
 
-// Academic routes
+// Academic routes (catalog page only — the legacy per-entity routers were
+// removed; every workflow now lives in the role portals)
 app.use('/courses', require('./app/routes/courses'));
-app.use('/assignments', ensureAuthenticated, require('./app/routes/assignments'));
-app.use('/submissions', ensureAuthenticated, require('./app/routes/submissions'));
-app.use('/grades', ensureAuthenticated, require('./app/routes/grades'));
-app.use('/enrollments', ensureAuthenticated, require('./app/routes/enrollments'));
 
 // Finance routes
 app.use('/payments', require('./app/routes/payments'));

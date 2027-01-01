@@ -147,24 +147,10 @@ const deleteNotification = async (req, res) => {
 };
 
 
-const markRead = async (req, res) => {
-    try {
-        await db.query(
-            "UPDATE notifications SET status = 'read' WHERE id = ? AND user_id = ?",
-            [req.params.id, req.user.id]
-        );
-        res.json({ success: true });
-    } catch (error) {
-        console.error('Mark read error:', error);
-        res.status(500).json({ success: false, message: 'Error updating notification' });
-    }
-};
-
 module.exports = {
     getNotifications,
     getCreateNotification,
     createNotification,
     getNotificationDetails,
-    deleteNotification,
-    markRead
+    deleteNotification
 };

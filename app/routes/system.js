@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const SystemSetting = require('../models/SystemSetting');
 const AuditLog = require('../models/AuditLog');
 
 // Import notification routes with error handling
@@ -18,20 +17,8 @@ try {
 // Mount the routes
 router.use('/notifications', notificationRoutes);
 
-// Other system routes
-router.get('/settings', async (req, res) => {
-    res.locals.pageTitle = 'System Settings';
-    try {
-        const rows = await SystemSetting.findAll();
-        const settings = {};
-        (rows || []).forEach(r => { settings[r.setting_key] = r.setting_value; });
-        res.render('admin/system/settings', { title: 'System Settings', settings });
-    } catch (error) {
-        console.error('Load settings error:', error);
-        res.render('admin/system/settings', { title: 'System Settings', settings: {} });
-    }
-});
-
+// System routes — audit-log surface only. Settings/backup/health live under
+// /admin/system/* (admin.js shadows), which is what the admin UI links to.
 router.get('/audit-logs', async (req, res) => {
     res.locals.pageTitle = 'System Audit Logs';
     try {
@@ -89,61 +76,6 @@ router.get('/audit-logs/export', async (req, res) => {
         console.error('Export audit logs error:', error);
         req.flash('error_msg', 'Error exporting audit logs');
         res.redirect('/system/audit-logs');
-    }
-});
-
-router.get('/backup', (req, res) => {
-    res.locals.pageTitle = 'Backup & Restore';
-    res.render('admin/system/backup', { title: 'Backup & Restore' });
-});
-
-router.get('/system-health', async (req, res) => {
-    res.locals.pageTitle = 'System Health';
-    const database = require('../../config/database');
-    let metrics = {
-        totalUsers: 0,
-        totalCourses: 0,
-        totalPayments: 0,
-        totalAssignments: 0,
-        databaseStatus: 'Unhealthy',
-        serverUptime: '-'
-    };
-    try {
-        const health = await database.checkDatabaseHealth();
-        const [users, courses, payments, assignments] = await Promise.all([
-            database.query('SELECT COUNT(*) as n FROM users'),
-            database.query('SELECT COUNT(*) as n FROM courses'),
-            database.query('SELECT COUNT(*) as n FROM payments'),
-            database.query('SELECT COUNT(*) as n FROM assignments')
-        ]);
-        const upSec = Math.floor(process.uptime());
-        const uptimeStr = upSec >= 3600
-            ? `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`
-            : `${Math.floor(upSec / 60)}m ${upSec % 60}s`;
-        metrics = {
-            totalUsers: users[0].n,
-            totalCourses: courses[0].n,
-            totalPayments: payments[0].n,
-            totalAssignments: assignments[0].n,
-            databaseStatus: health.healthy ? 'Healthy' : 'Unhealthy',
-            serverUptime: uptimeStr
-        };
-        res.render('admin/system/system-health', {
-            title: 'System Health',
-            metrics,
-            health,
-            uptime: process.uptime(),
-            memory: process.memoryUsage()
-        });
-    } catch (error) {
-        console.error('System health check error:', error);
-        res.render('admin/system/system-health', {
-            title: 'System Health',
-            metrics,
-            health: { healthy: false, error: error.message },
-            uptime: process.uptime(),
-            memory: process.memoryUsage()
-        });
     }
 });
 
