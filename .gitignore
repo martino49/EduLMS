@@ -84,6 +84,7 @@ public/documents/
 audit_results.txt
 errors.txt
 filestructure.txt
+.email-previews/
 
 # OS generated files
 .DS_Store

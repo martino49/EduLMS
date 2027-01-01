@@ -79,12 +79,7 @@ class EmailService {
                 preheader: `Your ${siteName} account is ready — your 6-digit verification code is inside.`,
                 heading: `Welcome to ${siteName}!`,
                 body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
-<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Your ${esc(siteName)} account has been created. You can sign in right away — verifying your email address is optional.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-<tr><td style="padding:16px 20px;font-family:${FONT};font-size:14px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">
-<strong style="color:#0f172a;">Email:</strong> ${esc(data.email)}
-</td></tr>
-</table>`,
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Your ${esc(siteName)} account has been created. You can sign in right away — verifying your email address is optional.</p>`,
                 code: data.code ? String(data.code) : null,
                 codeLabel: 'YOUR VERIFICATION CODE',
                 note: data.code
@@ -116,9 +111,9 @@ class EmailService {
         // survive link-mangling clients; monospace, no letter-spacing for
         // Outlook compatibility)
         const codeHtml = t.code ? `
-<p style="margin:4px 0 8px;font-size:12px;font-weight:bold;color:#64748b;text-align:center;font-family:${FONT};">${esc(t.codeLabel || 'Your code')}</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 0 22px;">
-<tr><td align="center" style="background-color:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:14px 30px;">
+<p style="margin:4px 0 8px;font-size:12px;font-weight:bold;color:#64748b;font-family:${FONT};">${esc(t.codeLabel || 'Your code')}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;">
+<tr><td style="background-color:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:14px 30px;">
 <span style="font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:bold;color:#004289;">${esc(t.code)}</span>
 </td></tr>
 </table>` : '';
@@ -141,7 +136,7 @@ class EmailService {
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
 <tr>
-<td style="padding:24px 32px;border-radius:12px 12px 0 0;">
+<td style="background-color:#ffffff;padding:24px 32px;border-radius:12px 12px 0 0;">
         <img src="${logoSrc}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
         </td>
 </tr>
@@ -179,7 +174,7 @@ Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}"
         const footer = `\n\n--\n(c) ${year} ${siteName} - automated message, please do not reply.`;
 
         if (templateName === 'welcome') {
-            let text = `Welcome to ${siteName}!\n\nHi ${name},\n\nYour account has been created.\nEmail: ${data.email || ''}\nYou can sign in right away - verifying your email address is optional.\n`;
+            let text = `Welcome to ${siteName}!\n\nHi ${name},\n\nYour account has been created.\nYou can sign in right away - verifying your email address is optional.\n`;
             if (data.code) {
                 text += `\nYOUR VERIFICATION CODE (expires in 24 hours):\n\n    ${data.code}\n\nEnter it on the "Verify Your Email" page in the app.`;
             } else {
