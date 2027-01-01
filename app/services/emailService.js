@@ -141,7 +141,7 @@ class EmailService {
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
 <tr>
-<td style="background-color:#ffffff;padding:24px 32px;border-radius:12px 12px 0 0;">
+<td style="padding:24px 32px;border-radius:12px 12px 0 0;">
         <img src="${logoSrc}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
         </td>
 </tr>
