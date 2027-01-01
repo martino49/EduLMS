@@ -14,6 +14,8 @@
     "test:auth": "node scripts/auth-flow-check.js",
     "test:attendance": "node scripts/attendance-check.js",
     "migrate": "node scripts/migrate.js",
+    "check:env": "node scripts/check-env.js",
+    "check:env:prod": "node scripts/check-env.js --production",
     "seed": "node scripts/seed.js",
     "build:css": "node scripts/minify-css.js"
   },

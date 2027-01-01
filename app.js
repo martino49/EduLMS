@@ -411,6 +411,21 @@ const startServer = async (port) => {
   }
 };
 
+// Launch-day guard: warn loudly (never crash) when the schema is missing or
+// the database is unreachable, so a fresh/misconfigured deployment shows a
+// clear diagnostic in the logs instead of mysterious 500s.
+(async () => {
+  try {
+    const { pool } = require('./config/database');
+    const [rows] = await pool.query("SHOW TABLES LIKE 'users'");
+    if (!rows.length) {
+      console.warn('WARNING: database schema missing — run "npm run migrate" against this database.');
+    }
+  } catch (e) {
+    console.warn('WARNING: database not reachable at startup:', e.message);
+  }
+})();
+
 // Start the server only if run directly (local development)
 if (require.main === module) {
   startServer(PORT);
