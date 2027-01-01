@@ -50,7 +50,25 @@ const gradePointsFor = (points, max) => {
 const Generators = {
   generateStudentId: () => `STU${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`,
   generateInstructorId: () => `INS${new Date().getFullYear()}${Math.floor(100 + Math.random() * 900)}`,
-  generatePassword: () => 'Welcome123!',
+  // Cryptographically random temporary password (was the hardcoded 'Welcome123!'
+  // shared by every admin-created user — a standing credential leak). Meets the
+  // app's own policy: 12 chars with upper, lower, digit and special.
+  generatePassword: () => {
+    const crypto = require('crypto');
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const specials = '@$!%*?&';
+    const all = upper + lower + digits + specials;
+    const pick = (s) => s[crypto.randomInt(s.length)];
+    const chars = [pick(upper), pick(lower), pick(digits), pick(specials)];
+    for (let i = 0; i < 8; i++) chars.push(pick(all));
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    return chars.join('');
+  },
   generateReportId: (prefix) => `${prefix}${Date.now().toString().slice(-8)}`
 };
 
@@ -359,11 +377,18 @@ const AdminController = {
   // Add New User
   async createUser(req, res) {
     try {
-      const { name, email, role, phone } = req.body;
+      const { name, email, role, phone, admissionNumber, department, qualifications } = req.body;
 
       // Validate required fields
       if (!name || !email || !role) {
         req.flash('error', 'Name, email, and role are required');
+        return res.redirect('/admin/users/create');
+      }
+
+      // Normalize + format-check the email (same contract as the self-registration validator)
+      const cleanEmail = String(email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        req.flash('error', 'A valid email address is required');
         return res.redirect('/admin/users/create');
       }
 
@@ -382,7 +407,9 @@ const AdminController = {
         employeeId = idGeneratorService.generateId('EMP', 6);
       } else if (role === 'student') {
         roleId = 2;
-        studentId = idGeneratorService.generateId('STU', 6);
+        // Admin may supply an admission number; otherwise generate one
+        const adm = admissionNumber ? String(admissionNumber).trim().slice(0, 50) : '';
+        studentId = adm || idGeneratorService.generateId('STU', 6);
       } else if (role === 'instructor') {
         roleId = 3;
         teacherId = idGeneratorService.generateId('INS', 6);
@@ -394,15 +421,39 @@ const AdminController = {
 
       // Insert user with actual schema
       const [userResult] = await pool.execute(
-        `INSERT INTO users (name, email, password, role_id, phone, student_id, teacher_id, employee_id, is_active) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [name, email, hashedPassword, roleId, phone, studentId, teacherId, employeeId, 1]
+        `INSERT INTO users (name, email, password, role_id, phone, student_id, teacher_id, employee_id, department, qualification, is_active) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          name, cleanEmail, hashedPassword, roleId, phone ? String(phone).trim() : null,
+          studentId, teacherId, employeeId,
+          department ? String(department).trim().slice(0, 100) : null,
+          qualifications ? String(qualifications).trim().slice(0, 2000) : null,
+          1
+        ]
       );
 
       // Students created while a cohort window is open join it automatically
       if (roleId === 2) {
         const cohortService = require('../../services/cohortService');
         await cohortService.assignOpenCohort(userResult.insertId);
+      }
+
+      // Welcome email with a password-setup link (same token mechanism as
+      // forgot-password, 1h expiry to match the template's promise); the
+      // temporary password flashed to the admin stays as the in-person fallback
+      try {
+        const crypto = require('crypto');
+        const SystemSetting = require('../../models/SystemSetting');
+        const emailService = require('../../services/emailService');
+        const welcomeToken = crypto.randomBytes(32).toString('hex');
+        await SystemSetting.set(
+          `password_reset:${welcomeToken}`,
+          JSON.stringify({ userId: userResult.insertId, email: cleanEmail, expiresAt: Date.now() + 60 * 60 * 1000 })
+        );
+        await emailService.sendPasswordResetEmail({ name, email: cleanEmail }, welcomeToken);
+        console.log(`Welcome password-setup link for ${cleanEmail}: ${process.env.APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${welcomeToken}`);
+      } catch (mailError) {
+        console.error('Welcome email failed for created user:', mailError.message);
       }
 
       req.flash('success', `User created successfully! Temporary password: ${tempPassword}`);

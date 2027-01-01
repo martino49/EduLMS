@@ -116,7 +116,7 @@ class EmailService {
                         </div>
                         <div class="content">
                             <h2>Hello ${data.name || ''},</h2>
-                            <p>We received a request to reset your password.</p>
+                                <p>You can set a new password for your EduLMS account.</p>
                             
                             <p>Click the button below to set a new password:</p>
                             
