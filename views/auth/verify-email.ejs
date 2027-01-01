@@ -1,61 +1,69 @@
 <div class="auth-container">
     <div class="auth-card">
+        <%
+            var hasSuccessMsg = (typeof success_msg !== 'undefined' && success_msg && success_msg.length > 0);
+            var hasInfo = (typeof success !== 'undefined' && success && success.length > 0);
+            var hasErrors = (typeof error_msg !== 'undefined' && error_msg && error_msg.length > 0);
+        %>
         <div class="auth-header text-center mb-4">
             <img src="/img/logo.png" alt="EduLMS Logo" class="auth-logo">
-            
-            <% const isVerified = (typeof verified !== 'undefined' && verified) || (typeof success_msg !== 'undefined' && success_msg && success_msg.length > 0); %>
-            <% const isExpired = typeof expired !== 'undefined' && expired; %>
-            <% const isInvalid = typeof invalid !== 'undefined' && invalid; %>
-            <% const emailValue = (typeof email !== 'undefined' && email) ? email : ''; %>
-            <% if (isVerified) { %>
-                <div class="verification-success">
-                    <i class="fas fa-check-circle fa-3x mb-3"></i>
-                    <h2 class="auth-title">Email Verified!</h2>
-                    <p class="auth-subtitle">Your email has been successfully verified.</p>
-                </div>
-            <% } else if (isExpired) { %>
-                <div class="verification-expired">
-                    <i class="fas fa-exclamation-triangle fa-3x mb-3"></i>
-                    <h2 class="auth-title">Verification Link Expired</h2>
-                    <p class="auth-subtitle">This verification link has expired.</p>
-                </div>
-            <% } else if (isInvalid) { %>
-                <div class="verification-invalid">
-                    <i class="fas fa-times-circle fa-3x mb-3"></i>
-                    <h2 class="auth-title">Invalid Verification Link</h2>
-                    <p class="auth-subtitle">This verification link is invalid.</p>
-                </div>
+            <% if (hasSuccessMsg) { %>
+                <h2 class="auth-title">Email Verified!</h2>
+                <p class="auth-subtitle">Your email address has been confirmed.</p>
             <% } else { %>
-                <div class="verification-pending">
-                    <i class="fas fa-envelope fa-3x mb-3"></i>
-                    <h2 class="auth-title">Verify Your Email</h2>
-                    <p class="auth-subtitle">Please check your email for verification instructions.</p>
-                </div>
+                <h2 class="auth-title">Verify Your Email</h2>
+                <p class="auth-subtitle">Enter the 6-digit code from your welcome email</p>
             <% } %>
         </div>
-        
-        <div class="text-center">
-            <% if (isVerified) { %>
+
+        <% if (hasSuccessMsg) { %>
+            <div class="text-center py-3">
+                <i class="fas fa-check-circle fa-3x text-success mb-3 d-block"></i>
                 <a href="/auth/login" class="btn btn-primary">
                     <i class="fas fa-sign-in-alt me-2"></i>Proceed to Login
                 </a>
-            <% } else if (isExpired || isInvalid) { %>
-                <form action="/auth/resend-verification" method="POST" class="d-inline">
-                    <input type="hidden" name="email" value="<%= emailValue %>">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-paper-plane me-2"></i>Resend Verification Email
-                    </button>
-                </form>
-            <% } else { %>
-                <form action="/auth/resend-verification" method="POST" class="d-inline">
-                    <input type="hidden" name="email" value="<%= emailValue %>">
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="fas fa-paper-plane me-2"></i>Resend Email
-                    </button>
-                </form>
+            </div>
+        <% } else { %>
+            <% if (hasErrors) { %>
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <%= error_msg %>
+                </div>
             <% } %>
-        </div>
-        
+            <% if (hasInfo) { %>
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <%= success %>
+                </div>
+            <% } %>
+
+            <form action="/auth/verify-email" method="POST" class="auth-form" id="verifyForm">
+                <div class="mb-3">
+                    <label for="email" class="form-label">Email Address *</label>
+                    <input type="email" class="form-control" id="email" name="email" required
+                           value="<%= typeof email !== 'undefined' && email ? email : '' %>">
+                </div>
+                <div class="mb-3">
+                    <label for="code" class="form-label">6-Digit Code *</label>
+                    <input type="text" class="form-control text-center" id="code" name="code" required
+                           inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code"
+                           placeholder="&#8211;&#8211;&#8211;&#8211;&#8211;&#8211;"
+                           style="font-family:'Courier New',Courier,monospace;font-size:1.5rem;letter-spacing:8px;">
+                    <div class="form-text">Codes expire after 24 hours.</div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mb-3">
+                    <i class="fas fa-check-circle me-2"></i>Verify Email
+                </button>
+            </form>
+
+            <form action="/auth/resend-verification" method="POST" class="text-center" id="resendForm">
+                <input type="hidden" name="email" id="resendEmail" value="">
+                <button type="submit" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-paper-plane me-1"></i>Resend Code
+                </button>
+            </form>
+        <% } %>
+
         <div class="auth-footer text-center mt-4">
             <p class="mb-0">
                 <a href="/auth/login" class="text-decoration-none">Back to Login</a>
@@ -64,3 +72,32 @@
     </div>
 </div>
 
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var codeInput = document.getElementById('code');
+    if (codeInput) {
+        codeInput.addEventListener('input', function () {
+            this.value = this.value.replace(/\D/g, '').slice(0, 6);
+        });
+    }
+
+    var form = document.getElementById('verifyForm');
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            if (!/^\d{6}$/.test(codeInput ? codeInput.value : '')) {
+                e.preventDefault();
+                alert('Enter the 6-digit code from your email.');
+            }
+        });
+    }
+
+    // Resend uses the same email the user typed
+    var resendForm = document.getElementById('resendForm');
+    var emailInput = document.getElementById('email');
+    if (resendForm && emailInput) {
+        resendForm.addEventListener('submit', function () {
+            document.getElementById('resendEmail').value = emailInput.value;
+        });
+    }
+});
+</script>

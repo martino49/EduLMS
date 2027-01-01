@@ -76,19 +76,19 @@ class EmailService {
 <strong style="color:#0f172a;">Role:</strong> ${role}
 </td></tr>
 </table>`,
-                button: data.verificationLink ? { text: 'Verify Email Address', url: data.verificationLink } : null,
-                note: data.verificationLink
-                    ? 'This verification link expires in 24 hours. You can log in right away — verifying your email helps keep your account secure.'
+                code: data.code ? String(data.code) : null,
+                note: data.code
+                    ? 'Enter this code on the "Verify Your Email" page — it expires in 24 hours. You can log in right away.'
                     : 'You can log in now and start exploring the platform.'
             },
             'password-reset': {
-                title: 'Reset Your Password',
-                preheader: `Set a new password for your ${siteName} account.`,
-                heading: 'Reset Your Password',
+                title: 'Password Reset Code',
+                preheader: `Your 6-digit ${siteName} password reset code.`,
+                heading: 'Your Password Reset Code',
                 body: `<p style="margin:0 0 16px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">Hi <strong style="color:#0f172a;">${name}</strong>,</p>
 <p style="margin:0 0 20px;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">You can set a new password for your ${esc(siteName)} account. Click the button below to choose a new password:</p>`,
-                button: data.resetLink ? { text: 'Set New Password', url: data.resetLink } : null,
-                note: "This link expires in 1 hour. If you didn't request this, you can safely ignore this email — nothing will change."
+                code: data.code ? String(data.code) : null,
+                note: "Enter this code on the reset page — it expires in 15 minutes. If you didn't request this, you can safely ignore this email."
             }
         };
 
@@ -97,29 +97,19 @@ class EmailService {
             preheader: `A notification from your ${siteName} account.`,
             heading: 'Notification',
             body: `<p style="margin:0;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#334155;">${esc(data.message || `This is a notification from your ${siteName} account.`)}</p>`,
-            button: null,
+            code: null,
             note: ''
         };
 
-        // Bulletproof button: VML for Outlook (desktop/Windows), normal
-        // anchor-link button everywhere else via the standard mso conditional
-        const buttonHtml = t.button ? `
-<!--[if mso]>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px 0 22px;"><tr>
-<td align="center" style="border-radius:8px;background-color:#004289;">
-<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${esc(t.button.url)}" style="height:46px;v-text-anchor:middle;width:230px;" arcsize="17%" stroke="f" fillcolor="#004289">
-<w:anchorlock/>
-<center style="color:#ffffff;display:block;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;line-height:46px;text-align:center;">${esc(t.button.text)}</center>
-</v:roundrect>
-</td></tr></table>
-<![endif]-->
-<!--[if !mso]><!-->
+        // Prominent 6-digit code box (replaces the old link buttons — codes
+        // survive link-mangling clients; monospace, no letter-spacing for
+        // Outlook compatibility)
+        const codeHtml = t.code ? `
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px 0 22px;">
-<tr><td style="border-radius:8px;background-color:#004289;">
-<a href="${esc(t.button.url)}" target="_blank" style="display:inline-block;padding:13px 34px;font-family:${FONT};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;">${esc(t.button.text)}</a>
+<tr><td align="center" style="background-color:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:14px 30px;">
+<span style="font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:bold;color:#004289;">${esc(t.code)}</span>
 </td></tr>
-</table>
-<!--<![endif]-->` : '';
+</table>` : '';
         const noteHtml = t.note ? `<p style="margin:0;font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:#64748b;">${esc(t.note)}</p>` : '';
         const supportHtml = supportEmail ? ` &middot; <a href="mailto:${esc(supportEmail)}" style="color:#004289;text-decoration:none;">${esc(supportEmail)}</a>` : '';
 
@@ -155,7 +145,7 @@ class EmailService {
 <td style="padding:32px;">
 <h1 style="margin:0 0 18px;font-family:${FONT};font-size:22px;line-height:28px;mso-line-height-rule:exactly;color:#0f172a;">${esc(t.heading)}</h1>
 ${t.body}
-${buttonHtml}
+${codeHtml}
 ${noteHtml}
 </td>
 </tr>
@@ -185,17 +175,17 @@ Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}"
 
         if (templateName === 'welcome') {
             let text = `Welcome to ${siteName}!\n\nHi ${name},\n\nYour ${data.role || 'student'} account has been created.\nEmail: ${data.email || ''}\nRole: ${data.role || 'student'}\n`;
-            if (data.verificationLink) {
-                text += `\nVerify your email address (link expires in 24 hours):\n${data.verificationLink}\n\nYou can log in right away - verifying helps keep your account secure.`;
+            if (data.code) {
+                text += `\nYour verification code (expires in 24 hours):\n\n    ${data.code}\n\nEnter it on the "Verify Your Email" page. You can log in right away.`;
             } else {
                 text += '\nYou can log in now and start exploring the platform.';
             }
             return text + footer;
         }
         if (templateName === 'password-reset') {
-            let text = `Reset your password\n\nHi ${name},\n\nYou can set a new password for your ${siteName} account.\n`;
-            if (data.resetLink) {
-                text += `\nSet a new password (link expires in 1 hour):\n${data.resetLink}\n\nIf you didn't request this, you can safely ignore this email.`;
+            let text = `Password reset code\n\nHi ${name},\n\nUse this code to set a new password for your ${siteName} account:\n`;
+            if (data.code) {
+                text += `\n    ${data.code}\n\nIt expires in 15 minutes. Enter it on the reset page.\n\nIf you didn't request this, you can safely ignore this email.`;
             }
             return text + footer;
         }
@@ -205,14 +195,14 @@ Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}"
     /**
      * Send welcome email to new user
      */
-    async sendWelcomeEmail(user, verificationLink = null) {
+    async sendWelcomeEmail(user, verificationCode = null) {
         const subject = `Welcome to ${process.env.SITE_NAME || 'EduLMS'}`;
 
         const templateData = {
             name: user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim(),
             email: user.email,
             role: user.role,
-            verificationLink: verificationLink
+            code: verificationCode
         };
 
         return this.sendEmail(
@@ -226,13 +216,12 @@ Automated message &mdash; please do not reply. &middot; <a href="${esc(appUrl)}"
     /**
      * Send password reset email
      */
-    async sendPasswordResetEmail(user, resetToken) {
-        const subject = 'Password Reset Request';
-        const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}`;
+    async sendPasswordResetEmail(user, code) {
+        const subject = 'Password Reset Code';
 
         const templateData = {
             name: user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim(),
-            resetLink: resetUrl
+            code: code
         };
 
         return this.sendEmail(

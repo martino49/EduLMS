@@ -54,31 +54,31 @@ const cookieOf = (res) => {
   const logout = await fetch(`${BASE}/auth/logout`, { headers: { Cookie: cookie, 'X-Forwarded-For': xff() }, redirect: 'manual' });
   ok('logout redirects to login', logout.status === 302 && (logout.headers.get('location') || '').includes('/auth/login'), `${logout.status}`);
 
-  // 5. reset flow: request, then use the logged link token
+  // 5. reset flow: request, then redeem the emailed 6-digit code
   const forgot = await fetch(`${BASE}/auth/forgot-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': xff() },
     body: new URLSearchParams({ email }),
     redirect: 'manual'
   });
-  ok('forgot-password answers generically', forgot.status === 302 && forgot.headers.get('location') === '/auth/forgot-password', `${forgot.status}`);
+  ok('forgot-password answers generically', forgot.status === 302 && forgot.headers.get('location') === '/auth/reset-password', `${forgot.status} -> ${forgot.headers.get('location')}`);
 
   const db = require('../config/database');
-  const rows = await db.query("SELECT setting_key, setting_value FROM system_settings WHERE setting_key LIKE 'password_reset:%'");
-  ok('reset token persisted', rows.length > 0, 'no token stored');
+  const rows = await db.query("SELECT setting_key, setting_value FROM system_settings WHERE setting_key LIKE 'password_reset_code:%' AND setting_value LIKE ?", [`%"email":"${email}"%`]);
+  ok('reset code persisted', rows.length > 0, 'no code stored');
 
   if (rows.length > 0) {
-    const token = rows[0].setting_key.replace('password_reset:', '');
+    const code = rows[0].setting_key.replace('password_reset_code:', '');
     const reset = await fetch(`${BASE}/auth/reset-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': xff() },
-      body: new URLSearchParams({ token, password: 'N3wSecurePass!', confirmPassword: 'N3wSecurePass!' }),
+      body: new URLSearchParams({ email, code, password: 'N3wSecurePass!', confirm_password: 'N3wSecurePass!' }),
       redirect: 'manual'
     });
-    ok('reset-password completes', reset.status === 302 && reset.headers.get('location') === '/auth/login', `${reset.status} ${reset.headers.get('location')}`);
+    ok('reset-password completes', reset.status === 302 && reset.headers.get('location') === '/auth/login', `${reset.status} ${reset.location}`);
 
-    const remaining = await db.query("SELECT COUNT(*) as count FROM system_settings WHERE setting_key LIKE 'password_reset:%'");
-    ok('token consumed after reset', remaining[0].count === 0, `${remaining[0].count} tokens left`);
+    const remaining = await db.query("SELECT COUNT(*) as count FROM system_settings WHERE setting_key LIKE 'password_reset_code:%' AND setting_value LIKE ?", [`%"email":"${email}"%`]);
+    ok('code consumed after reset', remaining[0].count === 0, `${remaining[0].count} codes left`);
 
     const relogin = await fetch(`${BASE}/auth/login`, {
       method: 'POST',

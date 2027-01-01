@@ -438,20 +438,20 @@ const AdminController = {
         await cohortService.assignOpenCohort(userResult.insertId);
       }
 
-      // Welcome email with a password-setup link (same token mechanism as
-      // forgot-password, 1h expiry to match the template's promise); the
-      // temporary password flashed to the admin stays as the in-person fallback
+      // Welcome email with a 6-digit password-setup code (same mechanism as
+      // forgot-password, 15-min expiry); the temporary password flashed to
+      // the admin stays as the in-person fallback
       try {
         const crypto = require('crypto');
         const SystemSetting = require('../../models/SystemSetting');
         const emailService = require('../../services/emailService');
-        const welcomeToken = crypto.randomBytes(32).toString('hex');
+        const welcomeCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
         await SystemSetting.set(
-          `password_reset:${welcomeToken}`,
-          JSON.stringify({ userId: userResult.insertId, email: cleanEmail, expiresAt: Date.now() + 60 * 60 * 1000 })
+          `password_reset_code:${welcomeCode}`,
+          JSON.stringify({ userId: userResult.insertId, email: cleanEmail, expiresAt: Date.now() + 15 * 60 * 1000, attempts: 0 })
         );
-        await emailService.sendPasswordResetEmail({ name, email: cleanEmail }, welcomeToken);
-        console.log(`Welcome password-setup link for ${cleanEmail}: ${process.env.APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${welcomeToken}`);
+        await emailService.sendPasswordResetEmail({ name, email: cleanEmail }, welcomeCode);
+        console.log(`Welcome password-setup code for ${cleanEmail}: ${welcomeCode}`);
       } catch (mailError) {
         console.error('Welcome email failed for created user:', mailError.message);
       }

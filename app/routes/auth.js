@@ -245,18 +245,13 @@ router.post('/forgot-password',
     safeHandler(passwordController.forgotPassword, 'passwordController.forgotPassword')
 );
 
-// GET /auth/reset-password
+// GET /auth/reset-password — code entry page (email + 6-digit code)
 router.get('/reset-password',
     safeHandler(ensureGuest, 'ensureGuest'),
     (req, res) => {
-        const { token } = req.query;
-        if (!token) {
-            req.flash('error_msg', 'Invalid or missing reset token');
-            return res.redirect('/auth/forgot-password');
-        }
         res.render('auth/reset-password', {
             title: 'Reset Password - EduLMS',
-            token: token,
+            email: req.query.email || '',
             error_msg: req.flash('error_msg'),
             success_msg: req.flash('success_msg'),
             layout: 'layouts/auth-layout',
@@ -272,19 +267,12 @@ router.post('/reset-password',
 
 // ==================== EMAIL VERIFICATION ROUTES ====================
 
-// GET /auth/verify-email/:token — consume the token and render the outcome
-router.get('/verify-email/:token',
-    safeHandler(authController.verifyEmail, 'authController.verifyEmail')
-);
-
-// GET /auth/verify-email
+// GET /auth/verify-email — code entry page
 router.get('/verify-email',
     safeHandler(ensureGuest, 'ensureGuest'),
     (req, res) => {
-        const { token } = req.query;
         res.render('auth/verify-email', {
             title: 'Verify Email - EduLMS',
-            token: token || '',
             email: req.query.email || '',
             error_msg: req.flash('error_msg'),
             success_msg: req.flash('success_msg'),
@@ -292,6 +280,11 @@ router.get('/verify-email',
             pageStyles: ['/css/auth.css']
         });
     }
+);
+
+// POST /auth/verify-email — consume the 6-digit code
+router.post('/verify-email',
+    safeHandler(authController.verifyEmail, 'authController.verifyEmail')
 );
 
 // POST /auth/resend-verification
