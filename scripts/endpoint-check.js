@@ -38,7 +38,8 @@ const perRole = {
     '/finance/reports/generate?report_type=revenue_summary',
     '/finance/reports/generate?report_type=outstanding_fees&format=csv',
     '/finance/reports/generate?report_type=payment_methods&format=pdf',
-    '/finance/reports/generate?report_type=fee_collection&format=excel'
+    '/finance/reports/generate?report_type=fee_collection&format=excel',
+    '/system/audit-logs', '/system/audit-logs/export'
   ]
 };
 
