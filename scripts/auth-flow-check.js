@@ -28,7 +28,7 @@ const cookieOf = (res) => {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': xff() },
     body: new URLSearchParams({
       first_name: 'Flow', last_name: 'Tester', email,
-      password: 'Str0ngPass!', confirmPassword: 'Str0ngPass!', phone: '0712345678'
+      password: 'Str0ngPass!', confirm_password: 'Str0ngPass!', role_id: '2', phone: '0712345678'
     }),
     redirect: 'manual'
   });

@@ -29,9 +29,9 @@ const perRole = {
     '/instructor/notifications'
   ],
   'admin@edulms.com': [
-    '/admin/dashboard', '/admin/users', '/admin/users/students', '/admin/users/instructors',
-    '/admin/courses', '/admin/academic/enrollments', '/admin/academic/assignments',
-    '/admin/academic/grades-overview', '/admin/finance/overview', '/admin/finance/payments',
+    '/admin/dashboard', '/admin/users', '/admin/users?role=student', '/admin/users?role=instructor',
+    '/admin/courses', '/admin/enrollments', '/admin/assignments',
+    '/admin/grades', '/admin/finance/overview', '/admin/finance/payments',
     '/admin/finance/fee-structure', '/admin/system/settings', '/admin/system/audit-logs',
     '/admin/reports/generate', '/admin/profile', '/finance/dashboard',
     '/finance/payments/records', '/finance/fees', '/finance/reports',
