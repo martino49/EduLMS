@@ -67,12 +67,10 @@ class EmailService {
         const supportEmail = process.env.SUPPORT_EMAIL || '';
         const year = new Date().getFullYear();
         const FONT = 'Arial, Helvetica, sans-serif';
-        // Header branding: the embedded white wordmark (logo-email.png, rasterized
-        // from logo-dark.svg) reads on the navy band — the navy logo.png would
-        // vanish on it. Plain white text is the fallback if the image is missing.
-        const logoImg = this.logoEmbedded
-            ? `<img src="cid:edulms-logo" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">`
-            : `<span style="color:#ffffff;font-size:20px;font-weight:bold;font-family:${FONT};">${esc(siteName)}</span>`;
+        // Header branding: embed logo-email.png (email-optimized version of the real logo.png)
+        // so it displays even where clients block remote images
+        const logoUrl = `${appUrl}/img/logo.png`;
+        const logoSrc = this.logoEmbedded ? 'cid:edulms-logo' : logoUrl;
         const name = esc(String(data.name || '').trim()) || 'there';
 
         const templates = {
@@ -143,9 +141,9 @@ class EmailService {
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
 <tr>
-<td style="background-color:#004289;padding:24px 32px;border-radius:12px 12px 0 0;">
-${logoImg}
-</td>
+<td style="background-color:#ffffff;padding:24px 32px;border-radius:12px 12px 0 0;">
+        <img src="${logoSrc}" alt="${esc(siteName)}" height="30" style="height:30px;border:0;display:block;">
+        </td>
 </tr>
 <tr><td style="height:4px;line-height:4px;font-size:0;background-color:#35A321;">&nbsp;</td></tr>
 <tr>
